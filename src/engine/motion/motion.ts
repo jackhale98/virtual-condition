@@ -1,8 +1,10 @@
 import { featureBounds } from '../bounds/bounds'
 import { controlsOn, findFeature, firstSegment } from '../model/lookup'
-import type { FeatureState, Part, StepLimit, Vec2 } from '../model/types'
+import type { FeatureState, FimLimit, Part, StepLimit, Vec2 } from '../model/types'
 import type { Verdict } from '../judge/judge'
 import type { WorstStep } from '../judge/edge'
+import { runoutFrames } from '../judge/inspect'
+import { indicatorMovement, type WorstFim } from '../judge/turned'
 import type { WorstPair } from '../judge/worst'
 import { type Freedom, stoppedBy } from '../rules/audit'
 
@@ -42,10 +44,18 @@ export type ReleaseStep =
   | { kind: 'section'; margin: number; contacts: Contact[] }
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
   | ({ kind: 'step' | 'step-section' } & StepResult)
+  /** An indicator checks the surface against one frame on the player's drawing. */
+  | ({ kind: 'indicate' } & IndicatorReading)
+  /** The worst legal surface turns against what touches it. */
+  | ({ kind: 'turn' | 'turn-section' } & TurnResult)
   /** A part that works, but that this drawing rejects. */
   | { kind: 'scrap'; state: FeatureState }
 
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
+/** How far the indicator moved, against the value in the frame. */
+export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
+/** `movement` is how far the surface moves in and out in one turn. */
+export type TurnResult = FimLimit & { movement: number; margin: number }
 
 /** What the stage plays after release. Empty when the drawing is sent back, because no part gets made. */
 export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict): ReleaseStep[] {
@@ -55,8 +65,17 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
   switch (worst.type) {
     case 'assembles': return [...fitSteps(drawing, featureId, outcome === 'jams', margin, worst), ...scrap]
     case 'max-step': return [...seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left })), ...edgeSteps(worst, margin), ...scrap]
-    case 'max-fim': throw new Error(`There is no release sequence for "${worst.type}" yet`)
+    case 'max-fim': return [...seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left })), ...turnSteps(drawing, featureId, worst, margin), ...scrap]
   }
+}
+
+function turnSteps(drawing: Part, featureId: string, { sections, over, limit }: WorstFim, margin: number): ReleaseStep[] {
+  const checks = runoutFrames(drawing, featureId).map(({ kind, value }): ReleaseStep => {
+    const by = kind === 'circular' ? 'any-one-section' : 'whole-surface'
+    return { kind: 'indicate', over: by, reading: indicatorMovement(sections, by), allowed: value }
+  })
+  const result: TurnResult = { over, limit, movement: indicatorMovement(sections, over), margin }
+  return [...checks, { kind: 'turn', ...result }, { kind: 'turn-section', ...result }]
 }
 
 function edgeSteps({ part, against, allowed }: WorstStep, margin: number): ReleaseStep[] {

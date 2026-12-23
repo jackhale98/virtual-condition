@@ -1,15 +1,18 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { edgePlate, holesPlate } from '../../handbook/load'
-import type { EdgeExample, HolesExample, Page, PinExample } from '../../handbook/schema'
+import { edgePlate, holesPlate, turnedShaft } from '../../handbook/load'
+import type { EdgeExample, HolesExample, Page, PinExample, ShaftExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
 import { axisFrames, leanRoom } from '../../stage/example'
 import { chooseFactor, exaggerate } from '../../stage/exaggerate'
+import { exampleShaft, shaftPlan } from '../../stage/shaft-example'
+import { shaftShape } from '../../stage/shaft-shape'
 import { edgeSliders, lettersOn, usualEdge } from './edge'
 import { edgeNotes } from './edge-words'
 import { exampleWords } from './holes-words'
+import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
 import type { EdgePlan, HolesPlan, PinScene, Scene, Slider } from './types'
 
 type Modifier = 'M' | 'L' | undefined
@@ -25,7 +28,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'edge' in example ? edgeOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -39,6 +42,44 @@ function pinOn({ pin: { size } }: PinExample): Example {
         slider: { kind: 'part', key: 'size', label: 'Pin size, as made', value, ...size, step: 0.005, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` },
         words: bend < 5e-4 ? `At ⌀${formatMm(size.max)} the pin has to be perfectly straight.` : `At ⌀${formatMm(value)} the pin may bend by up to ${formatMm(bend)}. It still fits a perfect ⌀${formatMm(size.max)} envelope.`,
       }
+    },
+  }
+}
+
+function shaftOn(example: ShaftExample): Example {
+  const { slide } = example
+  const whole = turnedShaft(example)
+  const plan = { ...shaftPlan(whole, 'roller', 'blade'), letters: lettersOnShaft(whole, 'roller') }
+  const starts = { off: 0.6, taper: 0.6, journals: 0.6, control: 0 }
+  // The wider of the two frames sets the factor, so that changing one for the other does not change the scale.
+  const shape = shaftShape(plan, liveFactor(turnedShaft(example, 'circular-runout'), 'roller'))
+
+  return {
+    feature: 'roller', modifiers: false, start: { value: starts[slide], modifier: undefined },
+    show(value) {
+      const part = slide === 'control' ? turnedShaft(example, value ? 'total-runout' : 'circular-runout') : whole
+      const usual = usualShaft(part, 'roller')
+      // The taper takes whatever the drawing leaves it, except where the page is about the wobble of single rings.
+      const taper = part.controls.some((c) => c.target.feature === 'roller' && c.characteristic === 'total-runout') || slide === 'control' ? 1 : 0
+      const made = { ...usual, taper, ...(slide === 'off' && { off: value }), ...(slide === 'taper' && { off: 0, taper: value }), ...(slide === 'journals' && { wobble: value }) }
+      const view = slide === 'journals' ? 'journals' : 'surface'
+      const { movement, taper: change, hold } = exampleShaft(part, 'roller', made)
+      const sliders = shaftSliders(view, part, 'roller', made, false)
+      const [wobbles, tapers] = [formatMm(Number(movement.toFixed(3))), formatMm(Number(change.toFixed(3)))]
+      const slider = slide === 'control'
+        ? { kind: 'drawing' as const, key: slide, label: 'Control in the frame', value, min: 0, max: 1, step: 1, ends: ['circular', 'total'] as const, spoken: value ? 'Total runout' : 'Circular runout', readout: value ? 'total' : 'circular' }
+        : { kind: 'part' as const, ...(sliders.find((s) => s.key === (slide === 'journals' ? 'wobble' : slide)) as Slider) }
+      const words = {
+        off: hold.whole !== undefined
+          ? `Wobble takes ${wobbles} of the ${formatMm(hold.whole)}. That leaves ${tapers} for taper.`
+          : `At every ring the indicator moves ${wobbles}. The frame allows ${formatMm(hold.ring ?? 0)}.`,
+        taper: `One end is ${tapers} larger on radius than the other. At each ring the indicator still ${movement < 5e-4 ? 'does not move' : `moves ${wobbles}`}.`,
+        journals: `Each journal moves ${formatMm(Number((made.wobble * 0.01).toFixed(4)))} about the axis that the two make together.`,
+        control: value
+          ? `Total runout holds the whole surface at once. Wobble and taper together may take only ${formatMm(hold.whole ?? 0)}.`
+          : `Circular runout holds each ring by itself, so a taper of ${tapers} on radius passes too.`,
+      }[slide]
+      return { part, slider, words, scene: { kind: 'shaft', plan, shape, mode: 'live', part, feature: 'roller', made, view } }
     },
   }
 }

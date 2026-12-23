@@ -4,7 +4,7 @@ import type { Names } from '../puzzle/load'
 
 /** What is said the same way about every kind of part. Each act has its own words beside it, in `acts`. */
 
-export type Note = { head: string; body: string; about: 'zone' | 'boundary' | 'loose' | 'lean' | 'outline' | 'face' | 'sides' | 'held' }
+export type Note = { head: string; body: string; about: 'zone' | 'journals' | 'lengths' | 'boundary' | 'loose' | 'lean' | 'outline' | 'face' | 'sides' | 'held' }
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 

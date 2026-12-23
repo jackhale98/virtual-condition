@@ -68,10 +68,10 @@ export function curvedPlate(controls: Control[]): Part {
 /** A shaft that turns in two bearings, with one surface between them. */
 export function shaft(controls: Control[]): Part {
   const turned = (id: string, min: number, max: number, length: number) =>
-    ({ kind: 'turned', id, size: { min, max }, length }) as const
+    ({ kind: 'turned', id, size: { min, max }, length: { min: length - 0.1, max: length + 0.1 } }) as const
   return {
     id: 'shaft',
-    features: [turned('left-journal', 19.98, 20, 15), turned('right-journal', 19.98, 20, 15), turned('tested', 29.9, 30, 80)],
+    features: [turned('left-journal', 19.98, 20, 15), turned('tested', 29.9, 30, 80), turned('right-journal', 19.98, 20, 15)],
     datumFeatures: [
       { letter: 'A', feature: 'left-journal', attach: 'size' },
       { letter: 'B', feature: 'right-journal', attach: 'size' },

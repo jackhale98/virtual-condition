@@ -34,6 +34,9 @@ const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
   step: 'The step',
   section: 'Cut through',
   'step-section': 'Cut through',
+  indicate: 'Check it',
+  turn: 'Turn it',
+  'turn-section': 'Cut it',
   scrap: 'Scrap bin',
 }
 export const labelOf = (step: ReleaseStep): string => (step.kind === 'seat' ? `Seat on ${step.datum}` : LABELS[step.kind])
@@ -112,8 +115,7 @@ export function makeTimeline({ steps, worst, centers, factor, reference }: Scrip
         go('tip', t + 6, 0.6, 1)
         t += 7.4
         break
-      case 'step':
-      case 'step-section':
+      default:
         throw new Error(`A plate with holes has no "${step.kind}"`)
     }
     stops.push({ at: t, label: labelOf(step), step })

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createJudge, inspect, releaseSteps, seatingSteps, sectionLine } from '../../src/engine'
+import { createJudge, indicatorMovement, inspect, releaseSteps, seatingSteps, sectionLine } from '../../src/engine'
 import { curvedPlate, frame, located, plate, shaft } from '../../src/engine/rules/examples'
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
@@ -79,6 +79,66 @@ describe('release sequence for a step between two edges', () => {
   it('shows a good part being scrapped when the drawing is wasteful', () => {
     const last = step('p13-flush-edge', { value: 0.2 }).at(-1)
     expect(last).toMatchObject({ kind: 'scrap', state: { kind: 'edge' } })
+  })
+})
+
+const turn = (file: string, answer: Answer) => {
+  const own = loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${file}/puzzle.yaml`), 'utf8'))
+  const drawing = answerToPart(own, answer)
+  const verdict = createJudge(own.problem)(drawing)
+  return { drawing, verdict, steps: releaseSteps(drawing, 'roller', verdict) }
+}
+const toAxis = (value: number) => ({ value, datums: [{ letter: 'A-B' }] })
+const about = (value: number) => expect.closeTo(value, 5) as number
+
+describe('release sequence for a surface that turns', () => {
+  it('sits in its bearings, passes its own drawing, turns, and is cut open', () => {
+    const { steps } = turn('p15-wiped-roller', { 'total-runout': toAxis(0.05) })
+    expect(steps.map((s) => s.kind)).toEqual(['seat', 'indicate', 'turn', 'turn-section'])
+    expect(steps).toMatchObject([
+      { datum: 'A-B', left: 2 },
+      { over: 'whole-surface', allowed: 0.05, reading: about(0.05) },
+      { over: 'whole-surface', limit: 0.05, movement: about(0.05), margin: about(0) },
+      { margin: about(0) },
+    ])
+  })
+
+  it('shows a part whose rings are all good while the whole surface is not', () => {
+    const { steps } = turn('p15-wiped-roller', { 'circular-runout': toAxis(0.05) })
+    expect(steps).toMatchObject([
+      { kind: 'seat' },
+      { kind: 'indicate', over: 'any-one-section', allowed: 0.05, reading: about(0.05) },
+      { kind: 'turn', movement: about(0.1), margin: about(-0.05) },
+      { kind: 'turn-section', movement: about(0.1) },
+    ])
+  })
+
+  it('checks every frame on the surface', () => {
+    const { steps } = turn('p15-wiped-roller', { 'circular-runout': toAxis(0.02), 'total-runout': toAxis(0.05) })
+    const checks = steps.filter((s) => s.kind === 'indicate')
+    expect(checks.map((s) => s.over)).toEqual(['any-one-section', 'whole-surface'])
+    for (const { reading, allowed } of checks) expect(reading).toBeLessThanOrEqual(allowed + 1e-6)
+  })
+
+  it('has the same worst ring all along the part when only one ring matters', () => {
+    const { drawing, verdict, steps } = turn('p16-seal-line', { 'circular-runout': toAxis(0.05) })
+    if (verdict.worst?.type !== 'max-fim') throw new Error('Expected a worst surface')
+    const { sections } = verdict.worst
+    expect(sections[0]).toEqual(sections[1])
+    // It has to be a part that inspection accepts.
+    expect(inspect(drawing, 'roller', { kind: 'turned', sections })).toBe(true)
+    expect(steps.at(-1)).toMatchObject({ kind: 'turn-section', over: 'any-one-section', movement: about(0.05) })
+  })
+
+  it('shows a tapered shaft being scrapped when total runout is too much to ask', () => {
+    const { drawing, steps } = turn('p16-seal-line', { 'total-runout': toAxis(0.05) })
+    const last = steps.at(-1)
+    if (last?.kind !== 'scrap') throw new Error('Expected a scrapped part')
+    expect(last.state.kind).toBe('turned')
+    expect(inspect(drawing, 'roller', last.state)).toBe(false)
+    // One that is only a hair outside would leave the player nothing to see.
+    if (last.state.kind !== 'turned') throw new Error('Expected a shaft')
+    expect(indicatorMovement(last.state.sections, 'whole-surface')).toBeGreaterThan(0.075)
   })
 })
 

@@ -39,7 +39,7 @@ describe('step between two edges', () => {
 })
 
 const surface = (min: number, max: number): TurnedSurface => ({
-  kind: 'turned', id: 'roller', size: { min, max }, length: 80,
+  kind: 'turned', id: 'roller', size: { min, max }, length: { min: 79.8, max: 80.2 },
 })
 const runout = fc.record({ kind: fc.constantFrom('circular' as const, 'total' as const), value: mm(0.005, 0.3) })
 

@@ -204,6 +204,56 @@ export function bow(outline: readonly Vec2[], holes: readonly ShownCylinder[], z
   return solid
 }
 
+/** A length of a round part that lies along the bench. `center` is how far each end is off the axis: sideways, toward the viewer, and up. */
+export type Round = { u: readonly [number, number]; radius: readonly [number, number]; center: readonly [Vec2, Vec2] }
+
+/** Round lengths end to end about one axis. `along` points down the axis, `side` across it. The cut takes away everything on that side. */
+export function shaft(lengths: readonly Round[], along: Vec2, side: Vec2, cut = false): Solid {
+  type P = [number, number, number]
+  const place = (u: number, s: number, z: number): P => [along[0] * u + side[0] * s, along[1] * u + side[1] * s, z]
+  const [from, sweep] = cut ? [Math.PI, Math.PI] : [0, 2 * Math.PI]
+  const angle = (i: number) => from + (sweep * i) / SEGMENTS
+  const [body, section] = [new Mesher(), new Mesher()]
+  for (const { u, radius, center } of lengths) {
+    const on = (end: 0 | 1, i: number): P => place(u[end], center[end][0] + radius[end] * Math.sin(angle(i)), center[end][1] + radius[end] * Math.cos(angle(i)))
+    const out = (i: number): P => place(0, Math.sin(angle(i)), Math.cos(angle(i)))
+    for (let i = 0; i < SEGMENTS; i++) {
+      const [n, m] = [out(i), out(i + 1)]
+      body.triangle([on(0, i), on(0, i + 1), on(1, i + 1)], [n, m, m])
+      body.triangle([on(0, i), on(1, i + 1), on(1, i)], [n, m, n])
+      for (const end of [0, 1] as const) {
+        const face = place(end ? 1 : -1, 0, 0)
+        body.triangle([place(u[end], ...center[end]), on(end, i), on(end, i + 1)], [face, face, face])
+      }
+    }
+    if (cut) {
+      const [a, b, c, d] = [on(0, 0), on(1, 0), on(1, SEGMENTS), on(0, SEGMENTS)]
+      const face = place(0, 1, 0)
+      section.triangle([a, b, c], [face, face, face])
+      section.triangle([a, c, d], [face, face, face])
+    }
+  }
+  return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
+}
+
+/** A straight length of one outline, drawn across the axis: sideways first, then up. */
+export function rail(outline: readonly Vec2[], u: readonly [number, number], along: Vec2, side: Vec2, hole?: readonly Vec2[]): THREE.BufferGeometry {
+  const path = (points: readonly Vec2[]) => points.map(([x, y]) => new THREE.Vector2(x, y))
+  const shape = new THREE.Shape(path(outline))
+  if (hole) shape.holes.push(new THREE.Path(path(hole)))
+  const g = new THREE.ExtrudeGeometry(shape, { depth: u[1] - u[0], bevelEnabled: false })
+  // Runs back from the far end, which keeps the three directions right-handed so that light falls on the right side.
+  const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...side, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-along[0], -along[1], 0))
+  return g.applyMatrix4(m).translate(along[0] * u[1], along[1] * u[1], 0)
+}
+
+/** Flat four-sided shapes, for tints that need no light. */
+export function sheets(list: readonly (readonly [Point, Point, Point, Point])[]): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([a, b, c, d]) => [...a, ...b, ...c, ...a, ...c, ...d]), 3))
+  return g
+}
+
 /** A band between two outlines, standing on `z0`. */
 export function band(outer: readonly Vec2[], inner: readonly Vec2[], z0: number, height: number): THREE.BufferGeometry {
   const path = (points: readonly Vec2[]) => points.map(([x, y]) => new THREE.Vector2(x, y))

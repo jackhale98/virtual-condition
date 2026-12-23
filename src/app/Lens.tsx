@@ -3,7 +3,7 @@ import type { Vec2 } from '../engine'
 import { type Circle, crescent } from '../stage/exaggerate'
 
 /** What the lens shows, seen from above and drawn like the stage. Everything is in mm on the stage. */
-export type LensView = { center: Vec2; caption: string; bad?: boolean } & (HoleView | EdgeView)
+export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView)
 
 type HoleView = {
   kind: 'hole'
@@ -27,6 +27,16 @@ type EdgeView = {
   zone?: readonly Vec2[] | undefined
   /** Where the step is past its limit. */
   beyond?: readonly Vec2[]
+}
+
+/** One ring of a part that turns, seen along its axis. */
+type RingView = {
+  kind: 'ring'
+  body: Circle
+  /** The two circles it must stay between. */
+  zone?: { inner: number; outer: number; center: Vec2 } | undefined
+  /** Whether to show where it does not reach the inner one. */
+  short?: boolean
 }
 
 type Props = {
@@ -81,6 +91,23 @@ function EdgeGlass({ center: [cx, cy], cover, housing, profile, zone, beyond }: 
   )
 }
 
+const round = ([x, y]: Vec2, r: number) => `M${x - r},${-y}a${r},${r} 0 1 0 ${2 * r},0a${r},${r} 0 1 0 ${-2 * r},0Z`
+
+/** The surface hides the part of the inner circle that it reaches, so whatever is left of that circle is what is missing. */
+function RingGlass({ center: [cx, cy], body, zone, short }: LensView & RingView) {
+  return (
+    <>
+      <rect x={cx - 30} y={-cy - 30} width={60} height={60} className="bare" />
+      {zone && <path d={round(zone.center, zone.outer) + round(zone.center, zone.inner)} fillRule="evenodd" className="zone" />}
+      {zone && short && <path d={round(zone.center, zone.inner)} className="clash" />}
+      <path d={round(body.at, body.radius)} className="dowel" />
+      {zone && <path d={round(zone.center, zone.outer) + round(zone.center, zone.inner)} fillRule="evenodd" className="zone" />}
+      <path d={`M${cx - 4},${-cy}h8M${cx},${-cy - 4}v8`} className="cross" />
+      <circle cx={body.at[0]} cy={-body.at[1]} r={0.8} className="axis" />
+    </>
+  )
+}
+
 export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: Props) {
   const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
   const { center: [cx, cy], caption, bad } = view
@@ -121,8 +148,8 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: 
           <circle r={radius + 1} className="glass" />
           <clipPath id="lens-glass"><circle r={radius} /></clipPath>
           <g clipPath="url(#lens-glass)">
-            <g transform={`scale(${radius / REACH}) translate(${-cx},${cy})`}>
-              {view.kind === 'hole' ? <HoleGlass {...view} /> : <EdgeGlass {...view} />}
+            <g transform={`scale(${radius / (view.reach ?? REACH)}) translate(${-cx},${cy})`}>
+              {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : <RingGlass {...view} />}
             </g>
           </g>
           <circle r={radius} className="rim" />

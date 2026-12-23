@@ -1,0 +1,23 @@
+id: choosing-the-looser-control
+title: The loosest one that works
+order: 14
+symbol: { text: "✓" }
+short: Why asking for more than you need costs money
+says: >-
+  Every control rejects some parts. If a drawing asks for more than the job needs, parts that would work are thrown
+  away. So look first at what the part has to do, then choose the control that stops only the errors that matter.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { circular-runout: { value: 0.08, datums: [A-B] } }
+  slide: control
+  try: Change the control and keep the number. The rings become one sleeve, and tapered parts are no longer accepted.
+use:
+  - Ask where the part is touched, along all of it or in one place.
+  - Give the number that the job allows, not the smallest one the shop can manage.
+  - If two controls both work, take the one that accepts more good parts.
+mixed_up:
+  - with: Being safe
+    but: A tighter drawing does not make a part work better if the looser one already works every time.
+  - with: Leaving it out
+    but: Loose is not the same as nothing. Every feature still needs a control.
+see: [circular-runout, total-runout]

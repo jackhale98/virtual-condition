@@ -1,4 +1,4 @@
-import { controlsOn, datumLetters, requireFeature } from '../model/lookup'
+import { controlsOn, datumLetters, isRunout, requireFeature } from '../model/lookup'
 import type { Part } from '../model/types'
 import { type Freedom, matters, stoppedBy } from './audit'
 
@@ -43,4 +43,21 @@ export function edgeHold(part: Part, featureId: string): EdgeHold {
   const frames = controlsOn(part, featureId).filter((c) => c.characteristic === 'profile-of-a-surface').flatMap((c) => c.segments)
   const stopped = stoppedBy(part, frames.flatMap(datumLetters))
   return { zoned: frames.length > 0, free: matters(edge).filter((f) => !stopped.has(f)) }
+}
+
+/** What the drawing does for a surface that turns, for the live view to act out. */
+export type TurnedHold = {
+  /** How far each ring may move by itself, and how far the whole surface may move together. Absent when no frame says. */
+  ring: number | undefined
+  whole: number | undefined
+  /** The ways the surface can still move, because no frame ties it to an axis. */
+  free: Freedom[]
+}
+
+export function turnedHold(part: Part, featureId: string): TurnedHold {
+  const surface = requireFeature(part, featureId, 'turned')
+  const frames = controlsOn(part, featureId).filter(isRunout)
+  const value = (name: string) => frames.find((c) => c.characteristic === name)?.segments[0]?.value
+  const stopped = stoppedBy(part, frames.flatMap((c) => c.segments).flatMap(datumLetters))
+  return { ring: value('circular-runout'), whole: value('total-runout'), free: matters(surface).filter((f) => !stopped.has(f)) }
 }

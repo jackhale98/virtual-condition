@@ -4,7 +4,7 @@ import { checkDrawing } from '../rules/check'
 import type { RuleHit } from '../rules/types'
 import { makeBatch } from './batch'
 import { EPSILON } from './conform'
-import { inspect } from './inspect'
+import { clearestReject, inspect } from './inspect'
 import { prepareCheck, type WorstCase } from './requirements'
 
 export type Outcome = 'sent-back' | 'jams' | 'wasteful' | 'solved'
@@ -76,7 +76,7 @@ export function createJudge(problem: Problem): (drawing: Part) => Verdict {
 
     const score = working.filter(accepts(drawing)).length / good.length
     const outcome = margin < -EPSILON ? 'jams' : score < solvedAt ? 'wasteful' : 'solved'
-    const rejected = outcome === 'wasteful' ? good.find((state) => !accepts(drawing)(state)) : undefined
+    const rejected = outcome === 'wasteful' ? clearestReject(drawing, player.feature, good.filter((state) => !accepts(drawing)(state))) : undefined
     return { outcome, rules, margin, worst, score, ...(rejected && { rejected }) }
   }
 }

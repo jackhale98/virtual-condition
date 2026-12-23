@@ -1,0 +1,23 @@
+id: concentricity
+title: Concentricity
+order: 15
+symbol: { characteristic: concentricity }
+short: An old symbol, no longer in the standard
+says: >-
+  You may see this symbol on older drawings. It controlled the middle points of a round surface, which are hard to
+  find and rarely matter. The 2018 edition took it out, together with symmetry, so the shop sends it back in this game.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { circular-runout: { value: 0.08, datums: [A-B] } }
+  slide: off
+  try: This frame uses circular runout, which often does the job people wanted. Slide the wobble and watch the indicator.
+use:
+  - Use runout for a surface that turns about an axis.
+  - Use position for a round feature that must fit over another one on the same axis.
+  - Use profile where the shape and the place of a surface both matter.
+mixed_up:
+  - with: Circularity
+    but: One circle by itself is circularity, which means roundness. It is still in the standard, and it takes no datum.
+  - with: Two circles in one line
+    but: Features that share an axis are called coaxial. That is a word for the design, and not a symbol.
+see: [circular-runout, total-runout, position]

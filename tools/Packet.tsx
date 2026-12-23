@@ -87,6 +87,7 @@ function Approve({ path, content }: { path: string; content: string }) {
 /** What the live example on a page is made of. */
 const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(example.pin.size.min)} to ⌀${formatMm(example.pin.size.max)} pin` : 'edge' in example
   ? `a ${example.edge.size.map(formatMm).join(' × ')} plate with an R${formatMm(example.edge.radius)} corner`
+  : 'shaft' in example ? `a ⌀${formatMm(example.shaft.size.min)} to ⌀${formatMm(example.shaft.size.max)} surface between two journals`
   : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes`)
 
 function Pages({ pages }: { pages: readonly ReviewedPage[] }) {

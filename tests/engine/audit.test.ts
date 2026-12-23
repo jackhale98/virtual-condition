@@ -28,7 +28,7 @@ describe.each(complete)('under-control audit: %s', (_name, part) => {
     const extras: Feature[] = [
       { kind: 'plane', id: 'extra', normal: 'x' },
       { kind: 'edge', id: 'extra', stations: [[0, 0]], squareTo: 'face' },
-      { kind: 'turned', id: 'extra', size: { min: 1, max: 2 }, length: 5 },
+      { kind: 'turned', id: 'extra', size: { min: 1, max: 2 }, length: { min: 4.9, max: 5.1 } },
       { kind: 'cylinders', id: 'extra', material: 'internal', centers: [[0, 0]], size: { min: 1, max: 2 }, statedCount: 1, squareTo: 'face' },
     ]
     for (const extra of extras) expect(looseFeatures({ ...part, features: [...part.features, extra] })).toEqual(['extra'])
@@ -52,6 +52,26 @@ describe('the sizes that no frame gives', () => {
     })
     expect(findLoose(pins())).toEqual([{ feature: 'tested', detail: 'Nothing says how far it stands out.' }])
     expect(findLoose(pins({ min: 25.5, max: 26.5 }))).toEqual([])
+  })
+
+  it('every surface that turns must say how long it is', () => {
+    const part = shaft([frame('total-runout')])
+    const without = (id: string): Part => ({ ...part, features: part.features.map((f) => {
+      if (f.id !== id || f.kind !== 'turned') return f
+      const { length, ...rest } = f
+      expect(length).toBeDefined()
+      return rest
+    }) })
+    for (const { id } of part.features) {
+      expect(findLoose(without(id))).toEqual([{ feature: id, detail: 'Nothing says how long it is.' }])
+      expect(checkDrawing(without(id)).map((h) => h.rule)).toEqual(['uncontrolled'])
+    }
+  })
+
+  it('lengths must be in order too', () => {
+    const part = shaft([frame('total-runout')])
+    const wrong = { ...part, features: part.features.map((f) => (f.kind === 'turned' && f.id === 'tested' ? { ...f, length: { min: 80, max: 79 } } : f)) }
+    expect(checkDrawing(wrong)).toMatchObject([{ rule: 'size-limits-in-order', feature: 'tested' }])
   })
 
   it('limits must be in order there too', () => {

@@ -18,12 +18,15 @@ export function indicatorMovement(sections: readonly Section[], over: FimLimit['
   return Math.max(...reach.map((r) => r.high)) - Math.min(...reach.map((r) => r.low))
 }
 
+/** How much further the indicator moves than a frame allows, for the frame that is missed by the most. Negative when all are met. */
+export const runoutMiss = (frames: readonly RunoutFrame[], sections: readonly Section[]): number =>
+  Math.max(...frames.map(({ kind, value }) => indicatorMovement(sections, kind === 'circular' ? 'any-one-section' : 'whole-surface') - value))
+
 /** Would inspection accept this surface? */
 export function inspectTurned(feature: TurnedSurface, frames: readonly RunoutFrame[], sections: readonly Section[]): boolean {
   const { min, max } = feature.size
   if (sections.some((s) => s.size < min - EPSILON || s.size > max + EPSILON)) return false
-  return frames.every(({ kind, value }) =>
-    indicatorMovement(sections, kind === 'circular' ? 'any-one-section' : 'whole-surface') <= value + EPSILON)
+  return runoutMiss(frames, sections) <= EPSILON
 }
 
 /**
@@ -37,7 +40,8 @@ export function fimClosedForm(feature: TurnedSurface, frames: readonly RunoutFra
   return limit - worst
 }
 
-export type WorstFim = { margin: number; sections: [Section, Section] }
+/** A legal surface that moves the indicator the most, from one end to the other. */
+export type WorstFim = FimLimit & { margin: number; sections: [Section, Section] }
 
 /**
  * Looks for the worst legal part by changing the size and offset of each end, a little at a time,
@@ -45,6 +49,9 @@ export type WorstFim = { margin: number; sections: [Section, Section] }
  *
  * It starts from a straight part and from the steepest taper inspection accepts each way. A straight
  * start alone can stall, because with equal ends no single change moves the indicator further.
+ *
+ * When only one ring matters, the part it returns has its worst ring all the way along. A part inspection
+ * accepts at one ring is accepted when every ring is like it, and then it does not matter where the ring is.
  */
 export function searchFim(feature: TurnedSurface, frames: readonly RunoutFrame[], { over, limit }: FimLimit): WorstFim {
   const middle = (feature.size.min + feature.size.max) / 2
@@ -93,5 +100,8 @@ export function searchFim(feature: TurnedSurface, frames: readonly RunoutFrame[]
   const best = [[middle, middle, 0, 0], steepest(1), steepest(-1)]
     .map(climb)
     .reduce((a, b) => (b.movement > a.movement ? b : a))
-  return { margin: limit - best.movement, sections: build(best.values) }
+  const sections = build(best.values)
+  const [one, other] = sections
+  const ring = indicatorMovement([one], over) >= indicatorMovement([other], over) ? one : other
+  return { margin: limit - best.movement, over, limit, sections: over === 'any-one-section' ? [ring, ring] : sections }
 }

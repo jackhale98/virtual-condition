@@ -78,7 +78,6 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const answer = history.present
   const own = useMemo(() => answerToPart(puzzle, answer), [puzzle, answer])
   const mate = problem.parts.find((p) => p.id !== problem.player.part)
-  if (!mate) throw new Error('This screen needs a part to fit')
 
   useEffect(() => { storeProgress(puzzle.id, { draft: answer, tries: [...tries], solved }) }, [puzzle.id, answer, tries, solved])
 
@@ -90,7 +89,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   /** Every datum on the drawing, and one letter that is not, so that a frame can go wrong. */
   const letters = useMemo(() => {
     const used = [...own.datumFeatures.map((d) => d.letter), ...own.features.flatMap((f) => (f.kind === 'edge' ? f.between ?? [] : []))]
-    return [...own.datumFeatures.map((d) => d.letter), [...'ABCDEFGH'].find((l) => !used.includes(l)) ?? 'J']
+    // Letters joined by a hyphen, such as A-B, go in one box of the frame.
+    const joined = own.seating.filter((entry) => entry.includes('-'))
+    return [...joined, ...own.datumFeatures.map((d) => d.letter), [...'ABCDEFGH'].find((l) => !used.includes(l)) ?? 'J']
   }, [own])
   const lockedView = (id: string) => {
     const control = own.controls.find((c) => c.id === id)

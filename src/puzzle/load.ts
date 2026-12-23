@@ -9,7 +9,7 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
   names: Names
 }
 
-/** What to call things when talking about this puzzle: the player's part, and the pin it goes over or the part it must match. */
+/** What to call things when talking about this puzzle: the player's part, and the pin it goes over, the part it must match or what it turns against. */
 export type Names = { part: string; mate: string }
 
 const ROUND: readonly Characteristic[] = ['position', 'perpendicularity', 'concentricity']
@@ -98,7 +98,10 @@ export function loadPuzzle(text: string): Puzzle {
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
-  const mate = pin ?? parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ') ?? 'pin'
+  const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
+  // Nothing on a drawing meets a surface that turns, so it goes by what it runs against.
+  const against = file.must_hold.flatMap((r) => ('max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
+  const mate = pin ?? other ?? against ?? 'pin'
   return {
     ...file,
     names: { part: player.part.replaceAll('-', ' '), mate },
@@ -122,4 +125,5 @@ export function answerToPart(puzzle: Puzzle, answer: Answer): Part {
 export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>): string[] => [...new Set([...teaches, ...player.tools])]
 
 /** Whether this version can draw a puzzle and act it out. */
-export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => r.type === 'assembles' || r.type === 'max-step')
+export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'max-step': true, 'max-fim': true }

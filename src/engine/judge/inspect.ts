@@ -2,7 +2,7 @@ import { controlsOn, findFeature, firstSegment, onlySegment } from '../model/loo
 import type { FeatureState, Part } from '../model/types'
 import { conforms } from './conform'
 import { inspectEdge } from './edge'
-import { inspectTurned, type RunoutFrame } from './turned'
+import { inspectTurned, type RunoutFrame, runoutMiss } from './turned'
 
 export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
   return controlsOn(part, featureId).map((control) => {
@@ -12,6 +12,19 @@ export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
     }
     return { kind: characteristic === 'circular-runout' ? 'circular' : 'total', value: firstSegment(control).value }
   })
+}
+
+/**
+ * Of some features that inspection rejected, the one to show the player. Where the miss is a single
+ * number, that is the largest miss, because one that is only a hair outside shows nothing. The rest
+ * are in the batch's own order.
+ */
+export function clearestReject(part: Part, featureId: string, states: readonly FeatureState[]): FeatureState | undefined {
+  const [first] = states
+  if (first?.kind !== 'turned') return first
+  const frames = runoutFrames(part, featureId)
+  const miss = (state: FeatureState) => (state.kind === 'turned' ? runoutMiss(frames, state.sections) : -Infinity)
+  return states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
 }
 
 /** Would inspection accept this manufactured feature against the drawing? */

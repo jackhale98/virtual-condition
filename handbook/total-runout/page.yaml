@@ -1,0 +1,24 @@
+id: total-runout
+title: Total runout
+order: 11
+symbol: { characteristic: total-runout }
+short: How far a whole surface may wobble as it turns
+says: >-
+  Turn the part about its datum axis and move an indicator along the whole surface without setting it again. Total
+  runout says how far the indicator may move from start to finish. The surface has to stay between two sleeves
+  around the axis, and the number is the space between them.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { total-runout: { value: 0.08, datums: [A-B] } }
+  slide: off
+  try: Slide the wobble. The more the surface is off the axis, the less it may taper, because both use the same space.
+use:
+  - Use it where something touches the whole length of a turning part, such as a blade or a belt.
+  - Name a datum axis, because the part has to turn about something.
+  - It controls wobble, roundness, straightness and taper together.
+mixed_up:
+  - with: Circular runout
+    but: The two symbols differ by one arrow. Circular runout checks one ring at a time, and lets the size change along the part.
+  - with: Size
+    but: Total runout does not say how large the surface is. The size limits still do that.
+see: [circular-runout, taper, choosing-the-looser-control]

@@ -106,6 +106,7 @@ export function findLoose(part: Part): Loose[] {
       return loose('Nothing holds its members to each other.')
     }
     if (feature.kind === 'cylinders' && feature.material === 'external' && !feature.height) return loose('Nothing says how far it stands out.')
+    if (feature.kind === 'turned' && !feature.length) return loose('Nothing says how long it is.')
     return []
   })
 }

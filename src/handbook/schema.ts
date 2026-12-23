@@ -34,9 +34,18 @@ const pinExample = z.strictObject({
   callout: answer.default({}),
   try: sentence,
 })
+/** A live shaft that turns in two bearings, and one rule to slide. */
+const shaftExample = z.strictObject({
+  shaft: z.strictObject({ size: range }),
+  callout: answer,
+  /** What the rule changes: the surface's wobble or taper, the wobble of the two journals, or which runout the frame asks for. */
+  slide: z.enum(['off', 'taper', 'journals', 'control']),
+  try: sentence,
+})
 export type PinExample = z.output<typeof pinExample>
 export type HolesExample = z.output<typeof holesExample>
 export type EdgeExample = z.output<typeof edgeExample>
+export type ShaftExample = z.output<typeof shaftExample>
 
 /** One page of the handbook. Ⓜ, Ⓛ, Ⓤ and ⌀ can be typed in any sentence. */
 export const page = z.strictObject({
@@ -44,14 +53,14 @@ export const page = z.strictObject({
   title: z.string().min(1).max(40),
   order: z.number().int().positive(),
   symbol: z.union([
-    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'profile-of-a-surface']) }),
+    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
     z.strictObject({ modifier: z.enum(['M', 'L', 'U']) }),
     z.strictObject({ text: z.string().max(4) }),
   ]),
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

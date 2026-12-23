@@ -56,9 +56,9 @@ describe('a wrong puzzle is caught', () => {
 
   // Puzzles that cannot be played yet may still be waiting for their pages.
   it('says which pages are still to come when the puzzle is not in the game yet', () => {
-    const { problems, notes } = check(change('teaches: [position,', 'teaches: [taper,'), { needed: false })
+    const { problems, notes } = check(change('teaches: [position,', 'teaches: [bent-pins,'), { needed: false })
     expect(problems).toEqual([])
-    expect(notes.join()).toMatch(/taper/)
+    expect(notes.join()).toMatch(/bent.pins/)
   })
 })
 

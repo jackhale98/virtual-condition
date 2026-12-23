@@ -74,16 +74,21 @@ export function BasicDimension({ from, to, at, text, size, upright = from[0] ===
   )
 }
 
-/** A plain size with limits, above a view that starts at `top`. Where there is no room between its lines, the arrows point in from outside. */
-export function SizeAcross({ from, to, at, text, x, top, size }: PlacedSize & { top: number; size: number }) {
+/**
+ * A plain size with limits, above a view that starts at `top`, or below one that ends there. Where there is no
+ * room between its lines, the arrows point in from outside.
+ */
+export function SizeAcross({ from, to, at, text, x, top, size }: PlacedSize & { top: number | readonly [number, number]; size: number }) {
   const inside = to - from > 30
   const reach = inside ? 0 : 17
+  const [a, b] = typeof top === 'number' ? [top, top] : top
+  const out = at > a ? 1 : -1
   return (
     <g>
-      <path d={`M${from},${top - 3}V${at - 5}M${to},${top - 3}V${at - 5}M${from - reach},${at}H${inside ? to : from}M${to},${at}h${reach}`} className="thin" />
+      <path d={`M${from},${a + 3 * out}V${at + 5 * out}M${to},${b + 3 * out}V${at + 5 * out}M${from - reach},${at}H${inside ? to : from}M${to},${at}h${reach}`} className="thin" />
       <Arrow from={[inside ? to : from - 20, at]} to={[from, at]} />
       <Arrow from={[inside ? from : to + 20, at]} to={[to, at]} />
-      <text x={x} y={at - 9} fontSize={size} textAnchor="middle">{text}</text>
+      <text x={x} y={out > 0 ? at + size + 3 : at - 9} fontSize={size} textAnchor="middle">{text}</text>
     </g>
   )
 }

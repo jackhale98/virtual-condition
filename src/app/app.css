@@ -15,6 +15,7 @@ a { color: inherit; }
 .rail.top { display: flex; align-items: center; gap: 20px; padding: 0 24px; border-bottom: 2px solid #1c110b; position: relative; z-index: 5; }
 .rail.top h1 { font: 400 1.7rem/1 var(--drawn); white-space: nowrap; }
 .rail.top .brief { flex: 1; min-width: 0; }
+@media (max-width: 1150px) { .rail.top .brief { font-size: 0.95rem; line-height: 1.15; } }
 .rail.top nav { display: flex; gap: 6px; }
 .rail.top nav > * { min-height: 44px; padding: 0 11px; display: flex; align-items: center; text-decoration: none; border-radius: 4px; white-space: nowrap; }
 .rail.top nav > :hover:not(:disabled), .rail.top nav > [aria-expanded='true'] { background: rgb(246 236 216 / 0.14); }
@@ -106,6 +107,8 @@ a { color: inherit; }
 .made-views [aria-pressed='true'] { border-color: var(--brass); background: rgb(246 236 216 / 0.14); }
 .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
 .rule-name { line-height: 1.15; }
+.made .rule-head { flex-wrap: wrap; gap: 0 10px; }
+.made .rule-name { max-width: 100%; }
 .reading { font: 1.35rem/1 var(--drawn); white-space: nowrap; }
 .readout { width: 86px; height: 40px; font-size: 1.35rem; border: 2px solid var(--blue); border-radius: 5px; box-shadow: 0 0 0 2px var(--white); }
 .rule-body { position: relative; height: 68px; }
@@ -149,6 +152,15 @@ a { color: inherit; }
 .tag p { font-size: 1rem; line-height: 1.3; margin-top: 4px; }
 .tag::after { content: ''; position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); right: 10px; top: calc(50% - 4px); }
 .tag.second::after { top: 10px; right: 16px; }
+/* On a small screen a tag is only its head until it is tapped. The whole tag is the button. */
+.tag.folds { width: max-content; max-width: 250px; padding: 0 32px 0 12px; }
+.tag.folds.open { width: 250px; padding-bottom: 11px; }
+.tag.folds h3 { font-size: 1.2rem; }
+.tag.folds h3 button { min-height: 44px; font: inherit; color: inherit; text-align: left; pointer-events: auto; display: flex; align-items: center; gap: 9px; }
+.tag.folds h3 button::before { content: ''; flex: none; width: 13px; height: 13px; background: linear-gradient(currentColor, currentColor) center / 100% 2.2px no-repeat, linear-gradient(currentColor, currentColor) center / 2.2px 100% no-repeat; }
+.tag.folds.open h3 button::before { background-size: 100% 2.2px, 0 0; }
+.tag.folds h3 button::after { content: ''; position: absolute; inset: 0; }
+.tag.folds p { margin-top: 0; font-size: 0.97rem; }
 .reset { position: absolute; right: 18px; top: 18px; }
 .flag { position: absolute; left: -13px; top: -34px; width: 26px; height: 26px; display: grid; place-items: center; background: var(--tag); border: 1.8px solid var(--ink); font: 400 1.1rem/1 var(--drawn); pointer-events: none; z-index: 1; }
 .flag::after { content: ''; position: absolute; left: 11px; top: 25px; width: 1.8px; height: 9px; background: var(--ink); }
@@ -183,7 +195,7 @@ a { color: inherit; }
 .lens.bad .lens-caption { background: var(--red); color: #fff; }
 
 /* ---- what the shop says ---- */
-.shop-slip { position: absolute; top: 18px; width: min(330px, calc(100% - 24px)); padding: 16px 20px 18px; background: var(--tag); box-shadow: 5px 6px 0 rgb(43 30 22 / 0.32); font: 1.2rem/1.3 var(--hand); transform: rotate(-0.8deg); animation: land 0.35s ease-out; border-top: 6px solid var(--pencil); }
+.shop-slip { position: absolute; z-index: 2; top: 18px; width: min(330px, calc(100% - 24px)); padding: 16px 20px 18px; background: var(--tag); box-shadow: 5px 6px 0 rgb(43 30 22 / 0.32); font: 1.2rem/1.3 var(--hand); transform: rotate(-0.8deg); animation: land 0.35s ease-out; border-top: 6px solid var(--pencil); }
 .shop-slip h2 { font: 400 1.75rem/1.1 var(--hand); }
 .shop-slip p { margin-top: 7px; }
 .shop-slip .small { font: 0.9rem/1.35 'Cabin', sans-serif; color: var(--pencil); }
@@ -218,7 +230,6 @@ a { color: inherit; }
 .tall .page { box-shadow: none; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
 .tall .page-top { grid-column: 1; }
 .tall .panel { grid-area: 1 / 2 / 3 / 3; width: 398px; align-content: center; gap: 16px; }
-.tall .tag { width: 212px; }
 .tall .rail.bottom { gap: 22px; padding: 14px 20px; }
 .tall .rules { gap: 22px; }
 .tall .rail.bottom { align-items: flex-end; }
@@ -251,11 +262,12 @@ a { color: inherit; }
 .switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); border-bottom: 1px solid var(--pencil); }
 .switch button { min-height: 44px; font: 1.1rem/1 var(--drawn); border-bottom: 4px solid transparent; color: var(--pencil); }
 .switch [aria-pressed='true'] { border-color: var(--ink); color: var(--ink); }
-.phone .tag { width: 158px; padding: 9px 26px 9px 11px; }
-.phone .tag h3 { font-size: 1.15rem; }
-.phone .tag p { font-size: 0.93rem; }
+.phone .tag.folds { max-width: 226px; padding-right: 28px; }
+.phone .tag.folds.open { width: 226px; }
+.phone .tag.folds h3 { font-size: 1.08rem; }
 .phone .tag.first { top: 10px; }
-.phone .tag.second { bottom: 10px; }
+/* Above the lens's own label. */
+.phone .tag.second { bottom: 46px; }
 .phone .rail.bottom { flex-direction: column; align-items: stretch; gap: 14px; padding: 0 14px 20px; }
 .phone .panel { margin: 0 -14px; padding: 12px 14px 16px; background: var(--paper); color: var(--ink); }
 .phone .rules { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -264,6 +276,7 @@ a { color: inherit; }
 .phone .made-views button { min-width: 0; text-align: center; }
 .phone .tool { padding: 0 9px 0 6px; }
 .phone .tools { gap: 6px; flex-wrap: nowrap; }
+.phone .tools:has(> .tool:not(.plain):nth-child(3)) { flex-wrap: wrap; }
 .phone .send { width: auto; }
 .phone .release { flex-wrap: wrap; padding-top: 16px; gap: 10px 16px; }
 .phone .release-steps { flex-basis: 100%; order: 3; }

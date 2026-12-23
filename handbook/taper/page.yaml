@@ -1,0 +1,22 @@
+id: taper
+title: Taper
+order: 13
+symbol: { text: "1:50" }
+short: One end larger than the other
+says: >-
+  A turned surface is tapered when its size changes steadily from one end to the other. Size limits allow it, as long
+  as every part of the surface is within them. On radius, the change can be up to half of the size tolerance.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { circular-runout: { value: 0.08, datums: [A-B] } }
+  slide: taper
+  try: Slide the taper. The rings of blue change size with the surface, so circular runout never notices.
+use:
+  - Ask what the part has to do. A seal on one ring does not mind a taper, and a straight blade does.
+  - Use total runout, or closer size limits, when the taper matters.
+mixed_up:
+  - with: Wobble
+    but: A tapered surface can run perfectly true. Every ring of it can be round and right on the axis.
+  - with: Diameter and radius
+    but: Limits 0.2 apart on diameter let the radius change by 0.1. An indicator reads the radius.
+see: [total-runout, circular-runout]

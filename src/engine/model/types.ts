@@ -70,8 +70,8 @@ export type Edge = {
   between?: readonly [string, string]
 }
 
-/** An outside surface of revolution that turns about the part's datum axis. */
-export type TurnedSurface = { kind: 'turned'; id: string; size: SizeLimits; length: number }
+/** An outside surface of revolution that turns about the part's datum axis. Those of one part are listed from end to end. */
+export type TurnedSurface = { kind: 'turned'; id: string; size: SizeLimits; length?: SizeLimits }
 
 export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface
 

@@ -81,6 +81,16 @@ Puzzles 13 and 14:
 | Face A | Bow of the seating face, thickness of the plate |
 | Sides B, C | How far each side is from square |
 
+Puzzles 15 and 16:
+
+| View | Part sliders |
+|---|---|
+| Surface | Size, wobble and taper of the surface between the journals. With total runout, taper gets what wobble leaves |
+| Journals A, B | Size and wobble of the two journals |
+| Lengths | How long the surface and the journals are |
+
+**The tags beside the part** say what the drawing allows. On a desktop they are open. On a tablet or phone, where they took up most of the bench, each is only its headline until it is tapped, and one is open at a time. So a headline must make sense by itself, such as "Moves 0.05 at most".
+
 - A profile zone is drawn as the whole surface envelope, from the seating face to the top of the plate.
 - A bowed face uses up some of the thickness: the plate must fit between two planes as far apart as its upper limit (Rule #1), and be no thinner than its lower limit anywhere.
 
@@ -314,7 +324,9 @@ This is shortened. The complete files are in `puzzles/`.
 | `src/app/acts/edge-bench.ts` | Where the lens looks and what the strings point at |
 | `src/stage/edge-scenery.ts` | The solids and zones, built from the pose it is given |
 
-Holes have the same files. Turned surfaces, for puzzles 15 and 16, come next. Their engine side is done.
+Holes and turned surfaces (`shaft`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids and the dial indicator's scene.
+
+**Not covered yet:** an act controls one surface on a part. The shaft's act expects one surface between two journals. A part where the player controls several kinds of feature needs acts that can be combined. Do that when a puzzle needs it, not before.
 
 **A drawing must be complete.** It shows the outer sizes as basic dimensions where a profile locates the outline, the thickness with its limits, and how far pins stand out. The first version of puzzle 8 left these out and the owner noticed. The audit now refuses a plate with no thickness.
 
@@ -329,7 +341,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | Bolt circles of 6 and 12, five holes at uneven places, two holes in a row | Works | Not yet: the file can only ask for four holes in a rectangle |
 | One cover that must fit two other parts | Works, one pair at a time | Not yet |
 | A curved edge between two points | Works | Works since puzzles 13 and 14 |
-| Shafts in two bearings | Works, but their lengths have no tolerance yet | M4, puzzles 15 and 16 |
+| Shafts in two bearings | Works, with one surface between two journals | Works since puzzles 15 and 16 |
 | A single pin and hole | Refused: tilt decides and is not modelled | M4, puzzle 5 |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
 | Slots, tabs and thicknesses (width features) | A plate's thickness has limits, but no frame can be attached to it | M4 needs that for puzzles 3 and 6. **Slots and tabs are in no package yet** |
@@ -390,7 +402,7 @@ Each page fits one screen on a desktop: the symbol, what it says, a live plate w
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts: position, pattern-count, mmc, bonus, perpendicularity, profile-of-a-surface, datum-reference-frame, unequally-disposed and envelope-rule (Rule #1, which the owner asked for). An example can be a plate with holes, a plate with a curved edge, or a pin by itself. The runout pages in M4 need a shaft.
+Written so far, all drafts: position, pattern-count, mmc, bonus, perpendicularity, profile-of-a-surface, datum-reference-frame, unequally-disposed, envelope-rule (Rule #1, which the owner asked for), circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
 ### Package 1: first 16 puzzles
 
@@ -562,10 +574,10 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `src/app/acts/edge.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of puzzles 13 and 14: ___. Fix that first, then go on with M4: puzzles 15 and 16, with turned surfaces as the next act.
+> Read PLAN.md, then `src/app/acts/shaft.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of puzzles 13 to 16: ___. Fix that first, then go on with M4: the remaining 11 puzzles, in groups.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).
-- Puzzles 15 and 16 need a drawing layout, scenery and an act for shafts, release steps for `max_fim`, and tolerances on the shaft's lengths.
+- Runout about one journal by itself is good practice on some shafts, but the engine only judges A-B. The game says it cannot judge it yet.
 - A second frame that adds nothing, such as perpendicularity looser than the position above it, still gets full marks. The owner was asked about this in puzzle 8's packet and approved the puzzle without a comment on it, so it stays as it is.
 - Runout is accepted on the size dimension as well as on the surface. The owner is asked about this in the packets for puzzles 15 and 16.

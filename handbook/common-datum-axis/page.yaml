@@ -1,0 +1,23 @@
+id: common-datum-axis
+title: Common datum axis
+order: 12
+symbol: { text: A-B }
+short: One axis made by two features together
+says: >-
+  Two letters joined by a hyphen, such as A-B, sit in one box of the frame. They say that both features find the
+  axis together, and that neither comes before the other. A shaft in two bearings turns about exactly this axis.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { circular-runout: { value: 0.08, datums: [A-B] } }
+  slide: journals
+  try: Slide the wobble of the two journals. Each one is held to the axis that both of them make.
+use:
+  - Use it when a part runs in two bearings, or is held at both ends.
+  - Control the two features to the same A-B, so that they line up with each other too.
+  - Pick the surfaces that carry the part when it is in use.
+mixed_up:
+  - with: A and B in two boxes
+    but: Two boxes put them in order. A then finds the axis alone, which is a poor choice if it is a short journal.
+  - with: The line in the middle of the drawing
+    but: That line only shows where the center is meant to be. The datum axis comes from the real journals.
+see: [circular-runout, datum-reference-frame]

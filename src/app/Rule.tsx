@@ -28,11 +28,13 @@ export function Rule({ kind, label, value, min, max, step, readout, ends, spoken
   const box = useRef<HTMLDivElement>(null)
   const { width } = useSize(box)
   const at = (v: number) => INSET + ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * (width - 2 * INSET)
-  const marks = ends ? Array.from({ length: 11 }, (_, i) => ({ value: min + ((max - min) * i) / 10, label: i % 5 === 0 ? ' ' : undefined })) : ticks(min, max, step)
+  const all = ends ? step === 1 ? ticks(min, max, 1) : Array.from({ length: 11 }, (_, i) => ({ value: min + ((max - min) * i) / 10, label: i % 5 === 0 ? ' ' : undefined })) : ticks(min, max, step)
+  // On a narrow rule the small ticks would run together.
+  const marks = width < 6 * all.length ? all.filter((t) => t.label) : all
   const x = at(value)
-  // On a narrow rule every other number is left out.
+  // A narrow rule leaves numbers out, evenly.
   const numbered = marks.filter((t) => t.label)
-  const every = width < 58 * numbered.length ? 2 : 1
+  const every = Math.max(1, Math.ceil((50 * (numbered.length - 1)) / Math.max(1, width - 2 * INSET)))
   return (
     <div className={`rule by-${kind}${disabled ? ' idle' : ''}`}>
       <div className="rule-head"><span className="rule-name">{label}</span>{readout}</div>

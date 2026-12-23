@@ -1,8 +1,11 @@
-import type { SizeLimits } from '../../model/types'
+import type { Feature, SizeLimits } from '../../model/types'
 import { located, plate } from '../examples'
 import { type Rule, unconfirmed } from '../types'
 
 const inOrder = (limits: SizeLimits | undefined) => !limits || (limits.min > 0 && limits.min < limits.max)
+
+const limitsOn = (f: Feature): (SizeLimits | undefined)[] =>
+  f.kind === 'cylinders' ? [f.size, f.height] : f.kind === 'turned' ? [f.size, f.length] : []
 
 export const sizeLimitsInOrder: Rule = {
   id: 'size-limits-in-order',
@@ -10,7 +13,7 @@ export const sizeLimitsInOrder: Rule = {
   message: 'The lower size limit must be smaller than the upper one.',
   clause: unconfirmed,
   find: ({ features, thickness }) => [
-    ...features.filter((f) => (f.kind === 'cylinders' || f.kind === 'turned') && !(inOrder(f.size) && inOrder('height' in f ? f.height : undefined))).map((f) => ({ feature: f.id })),
+    ...features.filter((f) => !limitsOn(f).every(inOrder)).map((f) => ({ feature: f.id })),
     ...(inOrder(thickness) ? [] : [{ detail: 'Look at the thickness.' }]),
   ],
   examples: {

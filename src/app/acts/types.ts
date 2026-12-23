@@ -1,7 +1,9 @@
-import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstStep } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstFim, WorstStep } from '../../engine'
 import type { EdgeLines, EdgePose } from '../../stage/edge-film'
 import type { EdgeShape } from '../../stage/edge-shape'
 import type { Exaggeration } from '../../stage/exaggerate'
+import type { ShaftPose } from '../../stage/shaft-film'
+import type { ShaftPlan, ShaftShape } from '../../stage/shaft-shape'
 import type { Pose, Stop, Timeline } from '../../stage/timeline'
 import type { FrameName } from '../attempt'
 import type { Note, ShopNote } from '../words'
@@ -78,7 +80,10 @@ export type HolesScene = { kind: 'holes'; plan: HolesPlan; show: Exaggeration } 
 export type EdgePlan = { shape: EdgeShape; letters: Readonly<Record<'x' | 'y' | 'z', string>>; ends: readonly [string, string] }
 export type EdgeScene = { kind: 'edge'; plan: EdgePlan; shape: EdgeShape } & (Live | (Release<EdgePose> & { lines: EdgeLines; worst: WorstStep }))
 
-export type Scene = HolesScene | EdgeScene
+export type ShaftScenePlan = ShaftPlan & { letters: readonly [string, string] }
+export type ShaftScene = { kind: 'shaft'; plan: ShaftScenePlan; shape: ShaftShape } & (Live | (Release<ShaftPose> & { worst: WorstFim }))
+
+export type Scene = HolesScene | EdgeScene | ShaftScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

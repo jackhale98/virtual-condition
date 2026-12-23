@@ -4,6 +4,7 @@ import type { Shot } from '../stage/stage'
 import type { Director } from './acts/director'
 import { edgeDirector } from './acts/edge-bench'
 import { holesDirector } from './acts/holes-bench'
+import { shaftDirector } from './acts/shaft-bench'
 import type { Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
 import { Lens } from './Lens'
@@ -24,9 +25,11 @@ type Props<S> = {
 
 /** The bench with its lens and tags. The half of the act that knows this kind of part says what is on it. */
 export default function Bench({ scene, ...rest }: Props<Scene>) {
-  return scene.kind === 'holes'
-    ? <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
-    : <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
+  switch (scene.kind) {
+    case 'holes': return <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
+    case 'edge': return <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
+    case 'shaft': return <BenchView key="shaft" scene={scene} director={shaftDirector} {...rest} />
+  }
 }
 
 function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, small, calm, children }: Props<S> & { director: Director<S, L> }) {
@@ -39,6 +42,8 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
   const [turned, setTurned] = useState(false)
   const [picked, setPicked] = useState(0)
   const [held, setHeld] = useState<Vec2>()
+  /** On a small screen the tags show only their heads, and one at a time opens. */
+  const [opened, setOpened] = useState<number>()
   const { width, height } = useSize(box)
   const plan: S['plan'] = scene.plan
   const spots = useMemo(() => director.spots(plan), [director, plan])
@@ -109,7 +114,7 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
   useLayoutEffect(() => {
     follow.current = followNow
     followNow()
-  }, [followNow, width, height])
+  }, [followNow, width, height, opened, small])
 
   const orbit = (dx: number, dy: number) => {
     stage?.orbit(dx, dy)
@@ -158,9 +163,9 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
       {failed && <p className="slip-note">This browser cannot show the 3D bench. The drawing, the lens and the shop still work.</p>}
       {stage && now.flags?.map(({ letter }, i) => <span key={letter} ref={(e) => { letters.current[i] = e }} className="flag" aria-hidden="true">{letter}</span>)}
       {notes.map((note, i) => (
-        <div key={i} ref={(e) => { tags.current[i] = e }} className={`tag ${i === 0 ? 'first' : 'second'} ${note.about}`} style={{ left: covered + (small ? 12 : 24) }}>
-          <h3>{note.head}</h3>
-          <p>{note.body}</p>
+        <div key={i} ref={(e) => { tags.current[i] = e }} className={`tag ${i === 0 ? 'first' : 'second'} ${note.about}${small ? opened === i ? ' folds open' : ' folds' : ''}`} style={{ left: covered + (small ? 12 : 24) }}>
+          <h3>{small ? <button type="button" aria-expanded={opened === i} onClick={() => { setOpened(opened === i ? undefined : i) }}>{note.head}</button> : note.head}</h3>
+          {(!small || opened === i) && <p>{note.body}</p>}
         </div>
       ))}
       <svg className="strings" aria-hidden="true">

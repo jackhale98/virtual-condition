@@ -191,6 +191,28 @@ test.describe('with the bench drawn', () => {
     await expect(page.getByText('⌀10.1 always clear')).toBeVisible()
   })
 
+  // Asked for by the owner: beside a small bench the tags took up most of the room.
+  test('the tags are short on a small screen, and a tap opens one', async ({ page }) => {
+    await draw(page, { modifier: 'M' })
+    await toBench(page)
+    const explained = page.getByText(/⌀10\.3 less 0\.2/)
+    const tag = page.getByRole('button', { name: '⌀10.1 always clear' })
+    await expect(page.getByText('⌀10.1 always clear')).toBeVisible()
+    if ((page.viewportSize()?.width ?? 0) > 1100) {
+      await expect(tag).toHaveCount(0)
+      await expect(explained).toBeVisible()
+      return
+    }
+    await expect(explained).toHaveCount(0)
+    await tag.click()
+    await expect(explained).toBeVisible()
+    // Only one is open at a time.
+    await page.getByRole('button', { name: '⌀0.3 zone' }).click()
+    await expect(explained).toHaveCount(0)
+    await page.getByRole('button', { name: '⌀0.3 zone' }).click()
+    await expect(page.locator('.tag p')).toHaveCount(0)
+  })
+
   test('everything the drawing limits can be varied on the part', async ({ page }) => {
     await draw(page, { modifier: 'M' })
     await toBench(page)

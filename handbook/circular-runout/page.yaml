@@ -1,0 +1,25 @@
+id: circular-runout
+title: Circular runout
+order: 10
+symbol: { characteristic: circular-runout }
+short: How far each ring may wobble as the part turns
+says: >-
+  Turn the part about its datum axis and hold an indicator still against the surface. Circular runout says how far
+  the indicator may move in one turn. Each ring is checked by itself, and the indicator starts again at the next.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { circular-runout: { value: 0.08, datums: [A-B] } }
+  slide: off
+  try: Slide the wobble. Each ring has a blue space of its own, and the lens shows one of them from the end.
+use:
+  - Use it where something touches a turning part in one narrow place, such as a seal lip.
+  - Name a datum axis, because the part has to turn about something.
+  - It catches a ring that is off the axis and a ring that is not round.
+mixed_up:
+  - with: Total runout
+    but: Circular runout never compares one ring with the next, so the surface can still be tapered.
+  - with: How far off the axis it is
+    but: A ring 0.04 off the axis moves the indicator by 0.08, from 0.04 high to 0.04 low.
+  - with: Ⓜ after the number
+    but: Runout does not depend on size, so neither Ⓜ nor Ⓛ can go in the frame.
+see: [total-runout, common-datum-axis, taper]

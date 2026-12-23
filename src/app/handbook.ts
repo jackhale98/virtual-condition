@@ -28,4 +28,7 @@ export const RULE_PAGES: Readonly<Record<string, string>> = {
   'no-material-condition': 'mmc',
   'unequal-within-total': 'unequally-disposed',
   uncontrolled: 'datum-reference-frame',
+  'runout-needs-axis': 'common-datum-axis',
+  'runout-datum-as-made': 'common-datum-axis',
+  'removed-in-2018': 'concentricity',
 }
