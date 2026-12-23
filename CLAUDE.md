@@ -1,0 +1,12 @@
+# Virtual Condition
+
+A free puzzle game that teaches GD&T, based on ASME Y14.5-2018.
+
+- Read PLAN.md first. Work on one milestone at a time and stop at its review point.
+- The engine folder never imports browser, React or three.js code.
+- The 3D model never decides pass or fail.
+- If closed form and search disagree, stop and report it. Do not adjust a tolerance to hide it.
+- Never state a clause number as confirmed. Never mark a puzzle approved.
+- Never commit text, figures or tables from the ASME standard.
+- Write the failing test first for engine and rule changes.
+- Check interface work in a real browser at desktop, tablet and phone sizes.
