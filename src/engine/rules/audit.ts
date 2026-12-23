@@ -17,7 +17,7 @@ function stops(feature: Feature): Freedom[] {
   }
 }
 
-function stoppedBy(part: Part, letters: readonly string[]): Set<Freedom> {
+export function stoppedBy(part: Part, letters: readonly string[]): Set<Freedom> {
   return new Set(letters.flatMap((letter) => {
     const datum = part.datumFeatures.find((d) => d.letter === letter)
     const feature = datum && findFeature(part, datum.feature)

@@ -1,6 +1,6 @@
 import { zoneDiameter } from '../bounds/bounds'
 import type { CylinderPattern, CylinderState, Segment, Vec2 } from '../model/types'
-import { bestFit } from './fit'
+import { bestFit, type Fit } from './fit'
 
 /** Exactly zero clearance counts as a fit. This only absorbs rounding in the arithmetic, in mm. */
 export const EPSILON = 1e-6
@@ -39,9 +39,7 @@ export function conforms(
         Math.hypot(a[0] - b[0], a[1] - b[1]) <= zoneDiameter(feature, segment, size) + EPSILON)
     }
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
-    const { points, offsets } = axisEnds(feature.centers, states)
-    const radii = perEnd(states, (s) => zoneDiameter(feature, segment, s.size) / 2)
-    return bestFit(points, offsets, radii).value <= EPSILON
+    return outsideZone(feature, segment, states) <= EPSILON
   })
 }
 
@@ -54,4 +52,22 @@ export function conforms(
 export function passesGauge(centers: readonly Vec2[], states: readonly CylinderState[], pinDiameter: number): boolean {
   const { points, offsets } = axisEnds(centers, states)
   return bestFit(points, offsets, perEnd(states, (s) => (s.size - pinDiameter) / 2)).value <= EPSILON
+}
+
+/** The movement that lines up holes over pins as well as possible. `value` is the overlap left on radius. */
+export function lineUp(centers: readonly Vec2[], holes: readonly CylinderState[], pins: readonly CylinderState[]): Fit {
+  const { points, offsets } = axisEnds(centers, holes.map(({ size, ends: [a, b] }, i) => {
+    const [pa, pb] = (pins[i] as CylinderState).ends
+    return { size, ends: [[a[0] - pa[0], a[1] - pa[1]], [b[0] - pb[0], b[1] - pb[1]]] }
+  }))
+  return bestFit(points, offsets, holes.flatMap((h, i) => {
+    const clearance = (h.size - (pins[i] as CylinderState).size) / 2
+    return [clearance, clearance]
+  }))
+}
+
+/** How far the worst axis lies outside its zone, on radius, once the zones have settled on the pattern as well as they can. */
+export function outsideZone(feature: CylinderPattern, segment: Segment, states: readonly CylinderState[]): number {
+  const { points, offsets } = axisEnds(feature.centers, states)
+  return Math.max(0, bestFit(points, offsets, perEnd(states, (s) => zoneDiameter(feature, segment, s.size) / 2)).value)
 }

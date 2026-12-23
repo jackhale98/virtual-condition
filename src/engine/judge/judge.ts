@@ -1,5 +1,5 @@
 import { requirePlayable } from '../model/lookup'
-import type { Part, Problem } from '../model/types'
+import type { FeatureState, Part, Problem } from '../model/types'
 import { checkDrawing } from '../rules/check'
 import type { RuleHit } from '../rules/types'
 import { makeBatch } from './batch'
@@ -19,6 +19,8 @@ export type Verdict = {
   worst?: WorstCase
   /** Working parts accepted, as a share of those the reference answer accepts. */
   score?: number
+  /** When wasteful: a part that works and that the reference answer accepts, but this drawing rejects. */
+  rejected?: FeatureState
 }
 
 /** The two methods gave different answers, so one of them is wrong. Never resolve this by picking one. */
@@ -54,9 +56,9 @@ export function createJudge(problem: Problem): (drawing: Part) => Verdict {
   const referenceChecks = checksFor(reference)
   const working = makeBatch(problem.batch, requirePlayable(reference, player.feature)).filter((state) =>
     referenceChecks.every((check) => check.works(state)))
-  const accepted = (drawing: Part) => working.filter((state) => inspect(drawing, player.feature, state)).length
-  const referenceAccepts = accepted(reference)
-  if (referenceAccepts === 0) throw new Error('The reference answer accepts no part in the batch')
+  const accepts = (drawing: Part) => (state: FeatureState) => inspect(drawing, player.feature, state)
+  const good = working.filter(accepts(reference))
+  if (good.length === 0) throw new Error('The reference answer accepts no part in the batch')
 
   return (drawing) => {
     const rules = checkDrawing(drawing)
@@ -72,8 +74,9 @@ export function createJudge(problem: Problem): (drawing: Part) => Verdict {
     }
     if (!worst) throw new Error('The puzzle has no requirements')
 
-    const score = accepted(drawing) / referenceAccepts
+    const score = working.filter(accepts(drawing)).length / good.length
     const outcome = margin < -EPSILON ? 'jams' : score < solvedAt ? 'wasteful' : 'solved'
-    return { outcome, rules, margin, worst, score }
+    const rejected = outcome === 'wasteful' ? good.find((state) => !accepts(drawing)(state)) : undefined
+    return { outcome, rules, margin, worst, score, ...(rejected && { rejected }) }
   }
 }
