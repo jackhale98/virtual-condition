@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
-import { PlateDrawing } from '../drawing/PlateDrawing'
-import { answerToPart, topicsOf } from '../puzzle/load'
+import { PartDrawing } from '../drawing/PartDrawing'
+import { answerToPart } from '../puzzle/load'
 import { Words } from './Book'
 import { pages } from './handbook'
 import { entries, type Entry } from './puzzles'
@@ -17,7 +17,7 @@ function Card({ entry }: { entry: Entry }) {
   const { draft, words } = useProgress(entry)
   return (
     <a className="puzzle-card" href={`#/${puzzle.id}`}>
-      <PlateDrawing part={answerToPart(puzzle, draft)} width={420} height={330} />
+      <PartDrawing part={answerToPart(puzzle, draft)} width={420} height={330} />
       <span className="card-words">
         <b>{puzzle.title}</b>
         <span>{puzzle.brief}</span>
@@ -65,14 +65,11 @@ export function Home() {
   )
 }
 
-/** Everything still waiting for review, with what the reviewer needs. A page is reviewed in the packet of a puzzle that uses it. */
+/** Everything still waiting for review, with what the reviewer needs. Handbook pages have one packet together. */
 export function Drafts() {
   const drafts = entries.filter((e) => !e.approved)
   const unplayable = drafts.filter((e) => !e.playable)
-  const toRead = pages.filter((p) => !p.approved).flatMap(({ page }) => {
-    const user = entries.find((e) => topicsOf(e.puzzle).includes(page.id))
-    return user ? [{ page, packet: `review/${user.puzzle.id}.html#${page.id}` }] : []
-  })
+  const toRead = pages.filter((p) => !p.approved)
   return (
     <Shelf title="Drafts" words="These have not been reviewed yet, so something in them may be wrong. Each review packet shows the answer and how it was worked out.">
       {drafts.filter((e) => e.playable).map((entry) => (
@@ -84,7 +81,7 @@ export function Drafts() {
       <div className="waiting">
         {toRead.length > 0 && <>
           <h2>Handbook pages</h2>
-          <ul>{toRead.map(({ page, packet }) => <li key={page.id}><b>{page.title}</b><span><Words>{page.short}</Words></span><a href={packet}>Review this page</a></li>)}</ul>
+          <ul>{toRead.map(({ page }) => <li key={page.id}><b>{page.title}</b><span><Words>{page.short}</Words></span><a href={`review/handbook.html#${page.id}`}>Review this page</a></li>)}</ul>
         </>}
         {unplayable.length > 0 && <>
           <h2>Puzzles written, but not playable yet</h2>

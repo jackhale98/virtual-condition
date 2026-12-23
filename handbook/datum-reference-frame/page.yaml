@@ -1,0 +1,24 @@
+id: datum-reference-frame
+title: Datum reference frame
+order: 7
+symbol: { text: ABC }
+short: How the datum letters hold a part still
+says: >-
+  The datum letters in a frame say what the part rests against while it is checked, and in what order. When all
+  three are flat sides, the first stops three movements, the second stops two and the last stops one. That makes
+  six, so the zone has one exact place.
+example:
+  edge: { size: [90, 72], radius: 44 }
+  callout: { profile-of-a-surface: { value: 0.5, datums: [A, B, C] } }
+  slide: datums
+  try: Take letters out of the frame one at a time. The zone comes loose, and the edge goes with it.
+use:
+  - Put the face that seats the part first, then the side that lines it up, then the end that stops it.
+  - Pick the surfaces that locate the part when it is in use, not the ones that are easiest to measure.
+  - Flat sides are the most common datums. Holes can be one too, on a part that dowels hold in place.
+mixed_up:
+  - with: The order of the letters
+    but: Real sides are never quite square. The one named first gets the better contact, so swapping two letters moves the zone.
+  - with: The surface itself
+    but: The real surface is the datum feature. The datum is the perfect plane that it rests against.
+see: [profile-of-a-surface, position]

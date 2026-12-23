@@ -1,9 +1,12 @@
-import { featureBounds, type Part, patternHold, requireFeature, type Vec2, zoneDiameter } from '../engine'
-import { axisFrames, bodyLimits, exampleState } from '../stage/example'
-import type { Exaggeration } from '../stage/exaggerate'
-import type { Body, Bounds } from '../stage/stage'
-import { HEIGHTS, type Pose } from '../stage/timeline'
-import type { View } from './words'
+import { featureBounds, type Part, patternHold, requireFeature, type Vec2, zoneDiameter } from '../../engine'
+import { axisFrames, bodyLimits, exampleState } from '../../stage/example'
+import { exampleThickness } from '../../stage/thickness'
+import type { Exaggeration } from '../../stage/exaggerate'
+import type { Body, Bounds } from '../../stage/plate-scenery'
+import { HEIGHTS, type Pose } from '../../stage/timeline'
+
+/** What the as-made rules are varying: size and place, size and lean, the seating face with the thickness, or the outline. */
+export type View = 'place' | 'lean' | 'face' | 'outline'
 
 /** The one example part that the as-made rules describe. Everything but the size is a share of what the drawing allows. */
 export type Made = {
@@ -12,6 +15,8 @@ export type Made = {
   lean: number
   /** How far the seating face bows, from 0 for flat to 1. */
   face: number
+  /** How thick the plate is, from 0 for the thinnest to 1. */
+  thick: number
   /** Where the outline is, from -1 for the inside of its band to 1 for the outside. */
   outline: number
 }
@@ -38,11 +43,12 @@ export function readLive(part: Part, feature: string, size: number, view: View, 
     : undefined
   const inner = segment && hold.located === 'round' ? featureBounds(pattern, segment).inner.diameter : 0
   const clear = inner > 0 && view !== 'lean' ? { radius: show.radius(inner), members } : undefined
-  const k = { face: bodyFactor(limits.face), outline: bodyFactor(limits.outside + limits.inside) }
-  const bounds: Bounds = view === 'body'
-    ? { face: k.face * limits.face, outline: { outside: k.outline * limits.outside, inside: k.outline * limits.inside } }
+  const { half } = exampleThickness(part, 0, 0) ?? { half: 0 }
+  const k = { face: bodyFactor(limits.face), outline: bodyFactor(limits.outside + limits.inside), thick: bodyFactor(2 * half) }
+  const bounds: Bounds = view === 'face' ? { face: k.face * limits.face, top: k.thick * half }
+    : view === 'outline' ? { outline: { outside: k.outline * limits.outside, inside: k.outline * limits.inside } }
     : { ...(zone && { zone }), ...(clear && { clear }) }
-  return { pattern, hold, frames, zone, clear, limits, k, bounds, view }
+  return { part, pattern, hold, frames, zone, clear, limits, k, bounds, view }
 }
 
 /** The example part where the stage should draw it, with the base below unless `alone`. */
@@ -55,7 +61,11 @@ export function livePose(live: Live, made: Made, show: Exaggeration, phase: numb
       base: { pins: pattern.centers.map((c) => ({ top: c, bottom: c, radius: show.radius(show.reference) })), aside: alone ? 1 : 0 },
       gauge: { radius: 0, rise: 0, aside: -1 }, crate: { aside: -1 }, mark: 0, cut: false, view: 0, clash: 0, left: 6,
     },
-    // These errors have a factor of their own, so they are only drawn in the view that says what it is.
-    body: view !== 'body' ? { face: 0, outline: 0 } : { face: k.face * limits.face * made.face, outline: k.outline * made.outline * (made.outline > 0 ? limits.outside : limits.inside) },
+    // These errors have factors of their own, so each is only drawn in the view that says what it is.
+    body: {
+      face: view === 'face' ? k.face * limits.face * made.face : 0,
+      top: view === 'face' ? k.thick * (exampleThickness(live.part, made.thick, made.face * limits.face)?.off ?? 0) : 0,
+      outline: view === 'outline' ? k.outline * made.outline * (made.outline > 0 ? limits.outside : limits.inside) : 0,
+    },
   }
 }

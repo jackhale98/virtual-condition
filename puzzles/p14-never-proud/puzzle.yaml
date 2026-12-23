@@ -1,12 +1,13 @@
 id: p14-never-proud
 title: Never proud
 standard: ASME-Y14.5-2018
-teaches: [profile, unequally-disposed]
+teaches: [profile-of-a-surface, unequally-disposed]
 brief: The cover edge may stand proud of the housing by 0.1 at most, but can sit back by up to 0.5.
 
 parts:
   housing:
     use: plate-with-curved-edge
+    layout: { size: [100, 80], radius: 50, thickness: [15.8, 16.2] }
     edge:
       controls: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } }
   cover:

@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { answer, range } from '../puzzle/schema'
+import { answer, curved, range } from '../puzzle/schema'
 
 const sentence = z.string().min(1).max(260)
 const point = z.tuple([z.number(), z.number()])
 
 /** A live plate with holes and one rule to slide. */
-const example = z.strictObject({
+const holesExample = z.strictObject({
   /** Width and height of the plate. */
   plate: z.tuple([z.number().positive().max(130), z.number().positive().max(100)]),
   holes: z.strictObject({ at: z.array(point).min(1), size: range }),
@@ -19,20 +19,39 @@ const example = z.strictObject({
   try: sentence,
 })
 
-/** One page of the handbook. Ⓜ, Ⓛ and ⌀ can be typed in any sentence. */
+/** A live plate with one curved edge, held against its stops, and one rule to slide. */
+const edgeExample = z.strictObject({
+  edge: curved,
+  callout: answer,
+  /** What the rule changes: the edge on the part, the share outside after Ⓤ, or how many datums the frame names. */
+  slide: z.enum(['edge', 'unequal', 'datums']),
+  try: sentence,
+})
+/** A live pin with nothing on it but its size, which is what the rule changes. */
+const pinExample = z.strictObject({
+  pin: z.strictObject({ size: range }),
+  slide: z.literal('size'),
+  callout: answer.default({}),
+  try: sentence,
+})
+export type PinExample = z.output<typeof pinExample>
+export type HolesExample = z.output<typeof holesExample>
+export type EdgeExample = z.output<typeof edgeExample>
+
+/** One page of the handbook. Ⓜ, Ⓛ, Ⓤ and ⌀ can be typed in any sentence. */
 export const page = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1).max(40),
   order: z.number().int().positive(),
   symbol: z.union([
-    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity']) }),
-    z.strictObject({ modifier: z.enum(['M', 'L']) }),
+    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'profile-of-a-surface']) }),
+    z.strictObject({ modifier: z.enum(['M', 'L', 'U']) }),
     z.strictObject({ text: z.string().max(4) }),
   ]),
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example,
+  example: z.union([holesExample, edgeExample, pinExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

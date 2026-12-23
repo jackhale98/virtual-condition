@@ -1,0 +1,84 @@
+import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstStep } from '../../engine'
+import type { EdgeLines, EdgePose } from '../../stage/edge-film'
+import type { EdgeShape } from '../../stage/edge-shape'
+import type { Exaggeration } from '../../stage/exaggerate'
+import type { Pose, Stop, Timeline } from '../../stage/timeline'
+import type { FrameName } from '../attempt'
+import type { Note, ShopNote } from '../words'
+
+/*
+ * An act is everything the puzzle screen needs for one kind of feature that the player controls. The
+ * screen and the bench know nothing about holes or edges themselves. A new kind brings four files: its
+ * act, its words, what it looks like while the drawing is edited, and its bench half, which alone loads
+ * the 3D. `index.ts` picks the act for a puzzle and `Bench.tsx` picks the bench half for a scene.
+ */
+
+/** Where the player has set the as-made rules. Each act names its own, and whatever is left out takes its usual place. */
+export type Chosen = Readonly<Record<string, number>>
+
+/** One as-made rule. */
+export type Slider = {
+  key: string
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  /** Words for the two ends, in place of numbers. */
+  ends?: readonly [string, string]
+  spoken: string
+  readout: string
+}
+
+export type ActView = {
+  id: string
+  label: string
+  /** Shows what the player's own frames do. The other views show the locked ones. */
+  own: boolean
+}
+
+/** What the screen shows while the drawing is being edited. */
+export type Desk = { sliders: readonly Slider[]; notes: readonly Note[]; scene: Scene; /** How much larger errors are drawn. */ scale: string }
+
+/** What plays after the shop has made the worst part. */
+export type Film = {
+  duration: number
+  stops: readonly Stop[]
+  leftAt: (time: number) => number
+  /** The step that shows what the shop's note says, so the note can wait for it. */
+  tells: Stop | undefined
+  sceneAt: (time: number, playing: boolean, scrapping: boolean) => Scene
+  scale: string
+}
+
+export type Act = {
+  /** The first view is where the screen starts, and where it goes back to. */
+  views: readonly ActView[]
+  /** The view that shows what a frame does. */
+  viewOf: (frame: FrameName | Control['characteristic'], locked: boolean) => string
+  /** Whether callouts on this feature say how many of it there are. */
+  counted: boolean
+  /** What to do once a control has been picked, or a place for it. */
+  whereTo: string
+  placeName: (attach: 'size' | 'surface') => string
+  desk: (part: Part, view: string, chosen: Chosen, small: boolean) => Desk
+  film: (drawing: Part, verdict: Verdict) => Film | undefined
+  verdict: (verdict: Verdict, drawing: Part) => ShopNote
+  step: (step: ReleaseStep) => string
+}
+
+/** One part the drawing allows, held above what it goes on. `alone` leaves everything else off the bench. */
+type Live = { mode: 'live'; part: Part; feature: string; made: Chosen; view: string; alone?: boolean }
+type Release<P> = { mode: 'release'; timeline: Timeline<P>; time: number; playing: boolean; focus: number; scrapping: boolean }
+
+export type HolesPlan = { outline: readonly Vec2[]; centers: readonly Vec2[]; /** What one thing in a hole is called. */ mate: string }
+export type HolesScene = { kind: 'holes'; plan: HolesPlan; show: Exaggeration } & (Live | (Release<Pose> & { section: SectionLine }))
+
+/** The shape at true size, for the stops, and the letters that stand on them. */
+export type EdgePlan = { shape: EdgeShape; letters: Readonly<Record<'x' | 'y' | 'z', string>>; ends: readonly [string, string] }
+export type EdgeScene = { kind: 'edge'; plan: EdgePlan; shape: EdgeShape } & (Live | (Release<EdgePose> & { lines: EdgeLines; worst: WorstStep }))
+
+export type Scene = HolesScene | EdgeScene
+
+/** A pin by itself, for the handbook. No puzzle has one. */
+export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

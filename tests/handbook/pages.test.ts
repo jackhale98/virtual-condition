@@ -5,7 +5,7 @@ import { checkDrawing } from '../../src/engine'
 import { pages, RULE_PAGES } from '../../src/app/handbook'
 import { entries } from '../../src/app/puzzles'
 import { rules } from '../../src/engine'
-import { examplePlate, loadPage } from '../../src/handbook/load'
+import { edgePlate, exampleOn, holesPlate, loadPage } from '../../src/handbook/load'
 import { topicsOf } from '../../src/puzzle/load'
 
 const root = join(import.meta.dirname, '../../handbook')
@@ -19,8 +19,13 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
   })
 
   it('shows a drawing that is complete and allowed', () => {
-    expect(checkDrawing(examplePlate(page))).toEqual([])
-    if (page.example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(examplePlate(page, { modifier }))).toEqual([])
+    const { example } = page
+    // A pin by itself has nothing to be placed from, and its page is only about its size.
+    expect(checkDrawing(exampleOn(page).part).map((h) => h.rule)).toEqual('pin' in example ? ['uncontrolled'] : [])
+    if ('edge' in example) {
+      const width = example.callout['profile-of-a-surface']?.value ?? 0
+      if (example.slide === 'unequal') for (const unequal of [0, width]) expect(checkDrawing(edgePlate(example, { unequal }))).toEqual([])
+    } else if ('holes' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(holesPlate(example, { modifier }))).toEqual([])
   })
 
   it('only points to pages that exist, and not to itself', () => {
@@ -32,10 +37,10 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
   it('uses numbers of its own', () => {
     for (const { puzzle } of entries.filter((e) => e.puzzle.teaches.includes(page.id))) {
       const [own, theirs] = [page.example.callout, puzzle.reference]
-      expect(own.count).not.toBe(theirs.count)
-      for (const name of ['position', 'perpendicularity'] as const) if (own[name] && theirs[name]) expect(own[name].value).not.toBe(theirs[name].value)
+      if (own.count !== undefined) expect(own.count).not.toBe(theirs.count)
+      for (const name of ['position', 'perpendicularity', 'profile-of-a-surface'] as const) if (own[name] && theirs[name]) expect(own[name].value).not.toBe(theirs[name].value)
       const sizes = puzzle.problem.parts.flatMap((p) => p.features.flatMap((f) => ('size' in f ? [f.size.min, f.size.max] : [])))
-      expect(sizes).not.toContain(page.example.holes.size.min)
+      if ('holes' in page.example) expect(sizes).not.toContain(page.example.holes.size.min)
     }
   })
 })

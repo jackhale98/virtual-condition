@@ -1,0 +1,23 @@
+id: unequally-disposed
+title: Unequally disposed
+order: 8
+symbol: { modifier: U }
+short: What Ⓤ does in a profile frame
+says: >-
+  Moves a profile zone to one side of the true profile. The number before Ⓤ is still the full width. The number
+  after it says how much of that width is outside, on the side that adds metal. The rest is inside.
+example:
+  edge: { size: [90, 72], radius: 44 }
+  callout: { profile-of-a-surface: { value: 0.5, unequal: 0.15, datums: [A, B, C] } }
+  slide: unequal
+  try: Slide the number after Ⓤ. The zone keeps its width and only moves in or out.
+use:
+  - Use it when standing out is worse than sitting back, or the other way round.
+  - Anything from 0 to the full value works. At 0 the whole zone is inside the true profile.
+  - Leave it out when both directions matter the same.
+mixed_up:
+  - with: An ordinary frame
+    but: With no Ⓤ, the zone is split into equal halves.
+  - with: A plus and a minus amount
+    but: The two numbers are not added. 0.5 Ⓤ 0.15 means 0.15 out and 0.35 in, which is 0.5 in all.
+see: [profile-of-a-surface]

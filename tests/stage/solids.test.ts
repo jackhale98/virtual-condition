@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../src/engine'
-import { pin, plate, type Solid } from '../../src/stage/solids'
+import { curvedPlate, pin, plate, type Solid } from '../../src/stage/solids'
 
 /** Volume from the surface alone. It is only right when the surface is closed and faces outward. */
 function volume({ body, section }: Solid): number {
@@ -29,6 +29,14 @@ describe('solid shapes', () => {
     const v = volume(plate(square, leaning, 0, 10))
     expect(v).toBeGreaterThan(10 * (120 * 120 - disc(8)) - 40)
     expect(v).toBeLessThan(10 * 120 * 120)
+  })
+
+  it('makes a closed plate whose walls lean', () => {
+    const under = square.map(([x, y]): Vec2 => [x + 3, y])
+    expect(volume(curvedPlate(square, 0, 10))).toBeCloseTo(10 * 120 * 120, 2)
+    // Leaning over does not change the volume between two faces of the same size.
+    expect(volume(curvedPlate(square, 0, 10, { under }))).toBeCloseTo(10 * 120 * 120, 2)
+    expect(() => curvedPlate(square, 0, 10, { under: under.slice(1) })).toThrow(/same number/)
   })
 
   // Half the plate remains: two whole half-holes on the diagonal and one full hole behind it.

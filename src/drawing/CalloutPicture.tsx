@@ -1,7 +1,7 @@
 import { controlsOn, type Part } from '../engine'
 import { frameShape, frameWords } from './cells'
 import { formatLimits } from './format'
-import { FrameShapes } from './PlateDrawing'
+import { FrameShapes } from './shapes'
 
 /** A size callout with the frames under it, as it would look on a drawing. */
 export function CalloutPicture({ part, feature, size = 22 }: { part: Part; feature: string; size?: number }) {

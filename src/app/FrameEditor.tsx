@@ -17,7 +17,8 @@ type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; se
 
 /** The feature control frame the player is working on, large enough to use with a finger. */
 export function FrameEditor({ name, frame, letters, send, onRead }: Props) {
-  const { value, modifier, datums, diameter = false } = frame
+  const { value, modifier, datums, diameter = false, unequal } = frame
+  const moved = unequal !== undefined
   const set = (changes: Extract<Change, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
   const setDatum = (index: number, datum?: FrameSpec['datums'][number]) => {
     set({ datums: datum ? datums.map((d, i) => (i === index ? datum : d)) : datums.filter((_, i) => i !== index) })
@@ -37,24 +38,29 @@ export function FrameEditor({ name, frame, letters, send, onRead }: Props) {
           </>
         )}
       </Choice>
-      {datums.map((datum, i) => (
-        <Choice key={i} label={`Datum ${datum.letter}`} className="cell" face={<>{datum.letter}{datum.boundary && <ModifierIcon letter={datum.boundary} size={24} />}</>}>
-          {(close) => (
-            <>
-              <span className="option-row">{letters.map((letter) => <Option key={letter} on={letter === datum.letter} onPick={() => { setDatum(i, { ...datum, letter }) }}>{letter}</Option>)}</span>
-              {BOUNDARY.map(([m, words]) => (
-                <Option key={words} on={m === datum.boundary} onPick={() => { setDatum(i, { letter: datum.letter, ...(m && { boundary: m }) }); close() }}>{icon(m)}{words}</Option>
-              ))}
-              <Option onPick={() => { setDatum(i); close() }}>Remove datum</Option>
-            </>
-          )}
-        </Choice>
-      ))}
-      {datums.length < 3 && (
-        <Choice label="Add a datum" className="cell off" face={<span className="add">+</span>}>
-          {(close) => <span className="option-row">{letters.map((letter) => <Option key={letter} onPick={() => { set({ datums: [...datums, { letter }] }); close() }}>{letter}</Option>)}</span>}
-        </Choice>
-      )}
+      {name.startsWith('profile') && <button type="button" className={`cell${moved ? '' : ' off'}`} aria-pressed={moved} aria-label="Unequally disposed" title="Unequally disposed" onClick={() => { set({ unequal: moved ? undefined : value / 2 }) }}><ModifierIcon letter="U" /></button>}
+      {moved && <MmEntry className="cell value" label="How much of the tolerance is outside the true profile, in mm" value={unequal} onChange={(v) => { set({ unequal: v }, 'type-unequal') }} />}
+      {/* They go on to a second row together. */}
+      <span className="datums">
+        {datums.map((datum, i) => (
+          <Choice key={i} label={`Datum ${datum.letter}`} className="cell" face={<>{datum.letter}{datum.boundary && <ModifierIcon letter={datum.boundary} size={24} />}</>}>
+            {(close) => (
+              <>
+                <span className="option-row">{letters.map((letter) => <Option key={letter} on={letter === datum.letter} onPick={() => { setDatum(i, { ...datum, letter }) }}>{letter}</Option>)}</span>
+                {BOUNDARY.map(([m, words]) => (
+                  <Option key={words} on={m === datum.boundary} onPick={() => { setDatum(i, { letter: datum.letter, ...(m && { boundary: m }) }); close() }}>{icon(m)}{words}</Option>
+                ))}
+                <Option onPick={() => { setDatum(i); close() }}>Remove datum</Option>
+              </>
+            )}
+          </Choice>
+        ))}
+        {datums.length < 3 && (
+          <Choice label="Add a datum" className="cell off" face={<span className="add">+</span>}>
+            {(close) => <span className="option-row">{letters.map((letter) => <Option key={letter} onPick={() => { set({ datums: [...datums, { letter }] }); close() }}>{letter}</Option>)}</span>}
+          </Choice>
+        )}
+      </span>
     </div>
   )
 }

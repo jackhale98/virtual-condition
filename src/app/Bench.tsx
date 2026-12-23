@@ -1,26 +1,19 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Part, SectionLine, Vec2 } from '../engine'
-import type { Names } from '../puzzle/load'
-import { formatMm } from '../drawing/format'
-import { atTop, clearance, type Exaggeration } from '../stage/exaggerate'
-import { type Look, type Point3, Stage } from '../stage/stage'
-import { HEIGHTS, type Pose, type Timeline } from '../stage/timeline'
+import type { Vec2 } from '../engine'
+import type { Shot } from '../stage/stage'
+import type { Director } from './acts/director'
+import { edgeDirector } from './acts/edge-bench'
+import { holesDirector } from './acts/holes-bench'
+import type { Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
-import { Lens, type LensView } from './Lens'
-import { livePose, type Made, readLive } from './live'
-import type { Note, View } from './words'
+import { Lens } from './Lens'
+import { useStage } from './useStage'
+import type { Note } from './words'
 
-export type Scene =
-  | { kind: 'live'; part: Part; made: Made; view: View }
-  | { kind: 'release'; timeline: Timeline; section: SectionLine; time: number; playing: boolean; focus: number; scrapping: boolean }
-
-type Props = {
-  scene: Scene
-  names: Names
-  feature: string
-  outline: readonly Vec2[]
-  centers: readonly Vec2[]
-  show: Exaggeration
+type Props<S> = {
+  scene: S
+  /** What the player's part is called. */
+  part: string
   notes: readonly Note[]
   /** How much of the left side is covered by the drawing. */
   covered: number
@@ -29,96 +22,74 @@ type Props = {
   children?: ReactNode
 }
 
-const two = (mm: number) => formatMm(Math.round(mm * 100) / 100)
+/** The bench with its lens and tags. The half of the act that knows this kind of part says what is on it. */
+export default function Bench({ scene, ...rest }: Props<Scene>) {
+  return scene.kind === 'holes'
+    ? <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
+    : <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
+}
 
-export default function Bench({ scene, names, feature, outline, centers, show, notes, covered, small, calm, children }: Props) {
+function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, small, calm, children }: Props<S> & { director: Director<S, L> }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const tags = useRef<(HTMLDivElement | null)[]>([])
   const strings = useRef<(SVGGElement | null)[]>([])
+  const letters = useRef<(HTMLSpanElement | null)[]>([])
   const link = useRef<SVGPathElement>(null)
-  const [stage, setStage] = useState<Stage>()
-  const [failed, setFailed] = useState(false)
   const [turned, setTurned] = useState(false)
   const [picked, setPicked] = useState(0)
   const [held, setHeld] = useState<Vec2>()
   const { width, height } = useSize(box)
-  const part = scene.kind === 'live' ? scene.part : undefined
-  const phase = useDrift(scene.kind === 'live' ? JSON.stringify([scene.part.controls, scene.made]) : '', scene.kind === 'live' && !calm)
+  const plan: S['plan'] = scene.plan
+  const spots = useMemo(() => director.spots(plan), [director, plan])
+  const playing = scene.mode === 'release'
+  const phase = useDrift(playing ? '' : JSON.stringify([scene.part.controls, scene.made]), !playing && !calm)
+  const now = useMemo(() => director.moment(scene, phase), [director, scene, phase])
 
-  const live = useMemo(() => (part && scene.kind === 'live' ? readLive(part, feature, scene.made.size, scene.view, show) : undefined), [part, scene, feature, show])
-  const { pose, body } = useMemo(() => {
-    if (scene.kind === 'release') return { pose: scene.timeline.poseAt(scene.time) as Pose, body: undefined }
-    if (!live) throw new Error('Nothing to show')
-    return livePose(live, scene.made, show, phase)
-  }, [scene, live, phase, show])
-
-  // ---- what the lens shows ----
-  const release = scene.kind === 'release' ? scene.timeline : undefined
-  const focus = scene.kind === 'release' ? scene.focus : undefined
+  // ---- the lens ----
+  const release = playing ? scene.timeline : undefined
+  const focus = playing ? scene.focus : undefined
   useEffect(() => {
-    // Each release starts with the lens back in its place, on the hole that decides the result.
+    // Each release starts with the lens back in its place, on the spot that decides the result.
     if (!release || focus === undefined) return
     setHeld(undefined)
     setPicked(focus)
   }, [release, focus])
-  const hole = picked
-  const center = centers[hole] as Vec2
-  const wall = pose.cover.holes[hole]
-  const lensView: LensView | undefined = useMemo(() => {
-    if (!wall) return undefined
-    const top = atTop(wall)
-    if (scene.kind === 'release') {
-      const dowel = Math.abs(pose.base.aside) < 0.5 ? pose.base.pins[hole] : undefined
-      const gauge = Math.abs(pose.gauge.aside) < 0.5 && pose.gauge.rise > 0.5 ? { top: center, bottom: center, radius: pose.gauge.radius } : undefined
-      const pin = dowel ?? gauge
-      // On diameter, like every other number in the game.
-      const gap = pin && (2 * clearance(pin, wall)) / show.factor
-      const bad = gap !== undefined && gap < -5e-4 && pose.clash > 0.5
-      const caption = scene.scrapping ? 'fits, but scrapped' : gap === undefined ? 'as the shop made it' : gap > 5e-4 ? `${formatMm(gap)} to spare`
-        : gap > -5e-4 ? 'just touches' : bad ? `overlap ${formatMm(-gap)}` : `${names.mate} in the way`
-      return { center, hole: top, pin: pin && atTop(pin), gauge: !dowel, caption, bad }
-    }
-    const off = Math.hypot(top.at[0] - center[0], top.at[1] - center[1]) / show.factor
-    const covers = live?.zone?.members.includes(hole)
-    return {
-      center, hole: top,
-      ...(Math.hypot(wall.top[0] - wall.bottom[0], wall.top[1] - wall.bottom[1]) > 0.05 && { far: { at: wall.bottom, radius: wall.radius } }),
-      zone: covers ? live?.zone : undefined,
-      clear: covers ? live?.clear?.radius : undefined,
-      caption: !covers ? 'free to wander' : scene.view === 'lean' ? `${two(off)} off, leans ${two(Math.hypot(wall.top[0] - wall.bottom[0], wall.top[1] - wall.bottom[1]) / show.factor)}` : `axis ${two(off)} off`,
-    }
-  }, [wall, pose, scene, live, hole, center, show])
+  const place = spots[picked]
+  const view = useMemo(() => now.lens(picked), [now, picked])
 
-  // ---- layout ----
   const radius = Math.min(92, Math.max(48, (width - covered) * 0.108))
   const rest: Vec2 = [width - radius - (small ? 16 : 24), height - radius - 46]
   const at = held ?? rest
 
-  /** Runs after every picture, so that strings and tags follow the parts. */
+  // ---- the 3D stage ----
+  const lastPhase = useRef(phase)
+  const shot = useMemo((): Shot<L> => {
+    const moving = playing ? scene.playing : phase !== lastPhase.current
+    return { moment: now.look, view: now.view, moving }
+  }, [now, scene, phase, playing])
+  useEffect(() => { lastPhase.current = phase }, [phase])
+  /** Runs after every picture, so that strings, tags and letters follow the parts. */
   const follow = useRef<() => void>(() => undefined)
+  const open = useCallback(() => director.scenery(plan), [director, plan])
+  const { stage, failed } = useStage(canvas, open, shot, () => { follow.current() })
+  useEffect(() => {
+    if (stage && width > 0 && height > 0) stage.resize(width, height, { x: covered, y: 0, width: width - covered, height })
+  }, [stage, width, height, covered])
+
   const followNow = useCallback(() => {
     const frame = box.current?.getBoundingClientRect()
     if (!stage || !frame) return
     const local = (r: DOMRect) => ({ left: r.left - frame.left, right: r.right - frame.left, top: r.top - frame.top, bottom: r.bottom - frame.top })
-    const { holes, lift } = pose.cover
-    const top = lift + HEIGHTS.cover
-    const reachOf = live?.hold.covered ?? 0
-    const held = holes.map((h, i) => ({ i, x: stage.project([h.top[0], h.top[1], top])[0] })).sort((a, b) => a.x - b.x)
+    now.flags?.forEach(({ at: point }, i) => {
+      const [x, y] = stage.project(point)
+      const letter = letters.current[i]
+      if (letter) letter.style.transform = `translate(${x}px, ${y}px)`
+    })
     notes.forEach((note, n) => {
       const [tag, string] = [tags.current[n], strings.current[n]]
-      if (!tag || !string) return
-      // A tag about loose holes hangs from a loose one, and the others from a hole that is held.
-      const wanted = held.find(({ i }) => (note.about === 'loose' && reachOf < holes.length ? i >= reachOf : i < reachOf)) ?? held[0]
-      if (!wanted) return
-      const target = centers[wanted.i] as Vec2
-      const axis = (holes[wanted.i]?.top ?? target) as Vec2
-      const [ex, ey] = outline.reduce(([a, b], [x, y]) => [Math.max(a, x), Math.max(b, y)], [0, 0])
-      const point: Point3 = note.about === 'outline' ? [-ex, -ey * 0.4, top]
-        : note.about === 'face' ? [-ex * 0.45, -ey, lift]
-        : note.about === 'zone' ? [target[0], target[1], top + (live?.zone?.short ? 1 : 24)]
-        : note.about === 'boundary' ? [target[0] - Math.SQRT1_2 * (live?.clear?.radius ?? 0), target[1] - Math.SQRT1_2 * (live?.clear?.radius ?? 0), top + 0.6]
-        : [axis[0], axis[1], top]
+      const point = tag && string && now.tie(note, (p) => stage.project(p))
+      if (!point) return
       const [x, y] = stage.project(point)
       const edge = local(tag.getBoundingClientRect())
       const [sx, sy] = n === 0 ? [edge.right - 14, (edge.top + edge.bottom) / 2] : [edge.right - 20, edge.top + 14]
@@ -127,42 +98,18 @@ export default function Bench({ scene, names, feature, outline, centers, show, n
       for (const path of string.querySelectorAll('path')) path.setAttribute('d', d)
       string.querySelector('circle')?.setAttribute('transform', `translate(${x},${y})`)
     })
-    if (link.current) {
-      const [x, y] = stage.project([wall?.top[0] ?? center[0], wall?.top[1] ?? center[1], top])
+    const spot = now.spot(picked)
+    if (link.current && spot) {
+      const [x, y] = stage.project(spot.now)
       const d = Math.hypot(x - at[0], y - at[1]) || 1
       const from = (radius + 12) / d
       link.current.setAttribute('d', d < radius + 26 ? '' : `M${at[0] + (x - at[0]) * from},${at[1] + (y - at[1]) * from}L${x - ((x - at[0]) / d) * 9},${y - ((y - at[1]) / d) * 9}m-0.1,0h0.2`)
     }
-  }, [stage, pose, live, notes, centers, center, wall, at, radius, outline])
+  }, [stage, now, notes, picked, at, radius])
   useLayoutEffect(() => {
     follow.current = followNow
     followNow()
   }, [followNow, width, height])
-
-  // ---- the 3D stage ----
-  useEffect(() => {
-    if (!canvas.current) return
-    let made: Stage
-    try {
-      made = new Stage(canvas.current, { outline, centers }, () => { follow.current() })
-    } catch (error) {
-      console.error(error)
-      setFailed(true)
-      return
-    }
-    setStage(made)
-    return () => { made.dispose() }
-  }, [outline, centers])
-  useEffect(() => {
-    if (stage && width > 0 && height > 0) stage.resize(width, height, { x: covered, y: 0, width: width - covered, height })
-  }, [stage, width, height, covered])
-  const lastPhase = useRef(phase)
-  useEffect(() => {
-    const moving = scene.kind === 'release' ? scene.playing : phase !== lastPhase.current
-    lastPhase.current = phase
-    const look: Look = { pose, moving, axes: scene.kind === 'live', ...(live && { bounds: live.bounds }), ...(body && { body }), ...(scene.kind === 'release' && { section: scene.section }) }
-    stage?.show(look)
-  }, [stage, pose, body, live, scene, phase])
 
   const orbit = (dx: number, dy: number) => {
     stage?.orbit(dx, dy)
@@ -172,9 +119,12 @@ export default function Bench({ scene, names, feature, outline, centers, show, n
 
   const nearest = (to: Vec2) => {
     if (!stage) return undefined
-    const top = pose.cover.lift + HEIGHTS.cover
-    return centers.map((c, i) => ({ i, p: stage.project([c[0], c[1], top]) }))
-      .map(({ i, p }) => ({ i, p, d: Math.hypot(p[0] - to[0], p[1] - to[1]) })).sort((a, b) => a.d - b.d)[0]
+    return spots.flatMap((_, i) => {
+      const spot = now.spot(i)
+      if (!spot) return []
+      const p = stage.project(spot.home)
+      return [{ i, p, d: Math.hypot(p[0] - to[0], p[1] - to[1]) }]
+    }).sort((a, b) => a.d - b.d)[0]
   }
   const moveLens = (to: Vec2) => {
     const inside: Vec2 = [Math.max(covered + 30, Math.min(width - 30, to[0])), Math.max(30, Math.min(height - 30, to[1]))]
@@ -190,7 +140,7 @@ export default function Bench({ scene, names, feature, outline, centers, show, n
 
   return (
     <div className="bench" ref={box}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`The ${names.part} and what it goes on, on the bench. Use the arrow keys to turn the view.`}
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`The ${part} and what it goes on, on the bench. Use the arrow keys to turn the view.`}
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = [e.clientX, e.clientY] }}
         onPointerMove={(e) => {
           const from = drag.current
@@ -206,6 +156,7 @@ export default function Bench({ scene, names, feature, outline, centers, show, n
           orbit(by[0] ?? 0, by[1] ?? 0)
         }} />
       {failed && <p className="slip-note">This browser cannot show the 3D bench. The drawing, the lens and the shop still work.</p>}
+      {stage && now.flags?.map(({ letter }, i) => <span key={letter} ref={(e) => { letters.current[i] = e }} className="flag" aria-hidden="true">{letter}</span>)}
       {notes.map((note, i) => (
         <div key={i} ref={(e) => { tags.current[i] = e }} className={`tag ${i === 0 ? 'first' : 'second'} ${note.about}`} style={{ left: covered + (small ? 12 : 24) }}>
           <h3>{note.head}</h3>
@@ -220,9 +171,9 @@ export default function Bench({ scene, names, feature, outline, centers, show, n
           </g>
         ))}
       </svg>
-      {lensView && width > 0 && (
-        <Lens view={lensView} index={hole} total={centers.length} at={at} radius={radius} room={width - at[0]} onMove={moveLens} onDrop={dropLens}
-          onNext={() => { setPicked((picked + 1) % centers.length); setHeld(undefined) }} />
+      {view && place && width > 0 && (
+        <Lens view={view} place={place} at={at} radius={radius} room={width - at[0]} onMove={moveLens} onDrop={dropLens}
+          onNext={() => { setPicked((picked + 1) % spots.length); setHeld(undefined) }} />
       )}
       {turned && <button type="button" className="paper-button reset" onClick={() => { stage?.resetView(); setTurned(false) }}>Reset view</button>}
       {children}

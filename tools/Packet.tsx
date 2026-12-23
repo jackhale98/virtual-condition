@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { answerToPart, type Puzzle } from '../src/puzzle/load'
+import type { Page } from '../src/handbook/schema'
 import type { Answer } from '../src/puzzle/schema'
 import { controlsOn, createJudge, type Part, rules, type Verdict } from '../src/engine'
 import { CalloutPicture } from '../src/drawing/CalloutPicture'
 import { formatMm } from '../src/drawing/format'
-import { PlateDrawing } from '../src/drawing/PlateDrawing'
+import { PartDrawing, shapeOf } from '../src/drawing/PartDrawing'
 import { describeAnswer } from './describe'
 import { explain } from './explain'
 import type { ReviewedPage } from './files'
@@ -20,9 +21,8 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 function Drawings({ puzzle }: { puzzle: Puzzle }) {
   const { problem, player } = puzzle
   const parts = [problem.reference, ...problem.parts.filter((p) => p.id !== player.part)]
-  const plates = parts.every((p) => p.features.some((f) => f.kind === 'cylinders'))
-  if (plates) {
-    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PlateDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.feature })} /><figcaption>The {part.id}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
+  if (parts.every(shapeOf)) {
+    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.feature })} /><figcaption>The {part.id}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
   }
   return (
     <>
@@ -84,6 +84,44 @@ function Approve({ path, content }: { path: string; content: string }) {
   )
 }
 
+/** What the live example on a page is made of. */
+const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(example.pin.size.min)} to ⌀${formatMm(example.pin.size.max)} pin` : 'edge' in example
+  ? `a ${example.edge.size.map(formatMm).join(' × ')} plate with an R${formatMm(example.edge.radius)} corner`
+  : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes`)
+
+function Pages({ pages }: { pages: readonly ReviewedPage[] }) {
+  return pages.map(({ page, review, content }) => {
+    const approved = /^status: approved/m.test(review)
+    const callout = 'pin' in page.example ? '' : `${describeAnswer(page.example.callout)}, on `
+    const example = `${callout}${on(page.example)}`
+    return (
+      <details key={page.id} id={page.id} open={!approved}>
+        <summary>{page.title}{approved ? ', approved' : ', draft'}</summary>
+        <p>{page.says}</p>
+        <h3>When to use it</h3>
+        <ul>{page.use.map((u) => <li key={u}>{u}</li>)}</ul>
+        <h3>Often mixed up with</h3>
+        <ul>{page.mixed_up.map((m) => <li key={m.with}><b>{m.with}.</b> {m.but}</li>)}</ul>
+        <h3>Its live example</h3>
+        <p>{example.charAt(0).toUpperCase() + example.slice(1)}. {page.example.try} <a href={`../#/handbook/${page.id}`}>See it in the game</a></p>
+        {!approved && <Approve path={`handbook/${page.id}/review.yaml`} content={content} />}
+      </details>
+    )
+  })
+}
+
+/** Every handbook page together. Some, such as Rule #1, belong to no puzzle, so no other packet has them. */
+export const HandbookPacket = ({ pages }: { pages: readonly ReviewedPage[] }) => (
+  <main>
+    <header>
+      <p>Review packet</p>
+      <h1>Handbook</h1>
+      <p className="brief">Please check each page against your copy of the standard. Each one is approved by itself, with the lines at its end.</p>
+    </header>
+    <Pages pages={pages} />
+  </main>
+)
+
 export type PacketProps = { puzzle: Puzzle; sweep: Sweep; content: string; status: string; questions: readonly string[]; pages: readonly ReviewedPage[]; missing: readonly string[] }
 
 /** Everything the reviewer needs to approve a puzzle or send it back, on one page. */
@@ -93,7 +131,6 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
   const { reference, expect } = puzzle
   const used = new Set([...sweep.sentBack.map((s) => s.rule), ...expect.flatMap((e) => e.rule ?? [])])
   const [single, double] = [sweep.forms.filter((f) => f.exact), sweep.forms.filter((f) => !f.exact)]
-  const pageRows = pages.map(({ page, review, content: mark }) => ({ page, mark, approved: /^status: approved/m.test(review) }))
   return (
     <main>
       <header>
@@ -148,19 +185,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
 
       <Section title="Handbook pages">
         {missing.length > 0 && <p>Still to be written: {missing.join(', ')}.</p>}
-        {pageRows.map(({ page, mark, approved }) => (
-          <details key={page.id} id={page.id} open={!approved}>
-            <summary>{page.title}{approved ? ', approved' : ', draft'}</summary>
-            <p>{page.says}</p>
-            <h3>When to use it</h3>
-            <ul>{page.use.map((u) => <li key={u}>{u}</li>)}</ul>
-            <h3>Often mixed up with</h3>
-            <ul>{page.mixed_up.map((m) => <li key={m.with}><b>{m.with}.</b> {m.but}</li>)}</ul>
-            <h3>Its live example</h3>
-            <p>{describeAnswer(page.example.callout)}, on ⌀{formatMm(page.example.holes.size.min)} to ⌀{formatMm(page.example.holes.size.max)} holes. {page.example.try} <a href={`../#/handbook/${page.id}`}>See it in the game</a></p>
-            {!approved && <Approve path={`handbook/${page.id}/review.yaml`} content={mark} />}
-          </details>
-        ))}
+        <Pages pages={pages} />
       </Section>
 
       <Section title="Checklist">

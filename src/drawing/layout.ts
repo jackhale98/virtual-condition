@@ -1,10 +1,13 @@
-import { type Control, controlsOn, type CylinderPattern, type Edge, type Part, type Vec2 } from '../engine'
+import { type Control, controlsOn, type CylinderPattern, type Edge, type Part, type SizeLimits, type Vec2 } from '../engine'
 import { type FrameShape, frameShape } from './cells'
-import { formatLimits } from './format'
+import { formatAbout, formatLimits, formatMm } from './format'
 import { textWidth } from './glyphs'
 
 export type Box = { x: number; y: number; width: number; height: number }
 export type PlacedFrame = { control: Control; shape: FrameShape; x: number; y: number }
+
+/** A datum feature symbol, and where it touches what it identifies. */
+export type PlacedDatum = { letter: string; at: Vec2; toward: 'left' | 'right' | 'down' }
 
 export type PlateLayout = {
   width: number
@@ -25,19 +28,48 @@ export type PlateLayout = {
   /** Frames under the size callout, then frames that point at the surface. */
   onSize: PlacedFrame[]
   onSurface: PlacedFrame[]
+  /** How thick the plate is, and how far its pins stand out. */
+  sizes: PlacedSize[]
+  /** The outer width and height, and where each one runs. */
+  outer: { across: number; up: number; below: number; beside: number }
   /** `lead` is where its leader comes down on the outline. */
   profile: (PlacedFrame & { lead: number }) | undefined
   flatness: PlacedFrame | undefined
-  /** Where each datum feature symbol touches what it identifies. */
-  datums: { letter: string; at: Vec2; toward: 'left' | 'right' | 'down' }[]
+  datums: PlacedDatum[]
   /** Everything that must stay on the sheet and off the other callouts. */
   boxes: Record<string, Box>
 }
 
-const THICKNESS = 14
-const PIN_HEIGHT = 26
+const middle = ({ min, max }: SizeLimits) => (min + max) / 2
+/** Room between the views for the outer height. */
+const BETWEEN = 58
 /** Height taken by a datum feature symbol, from its point to the far side of its box. */
 export const DATUM_SIZE = 41
+
+export const datumBox = ({ at, toward }: PlacedDatum): Box => (toward === 'down'
+  ? { x: at[0] - 13, y: at[1], width: 26, height: DATUM_SIZE }
+  : { x: toward === 'right' ? at[0] : at[0] - DATUM_SIZE, y: at[1] - 13, width: DATUM_SIZE, height: 26 })
+
+/** A plain size, such as a thickness, measured across a side view: where it runs and where its words are centered. */
+export type PlacedSize = { name: string; from: number; to: number; at: number; text: string; x: number }
+
+/** Height taken by a row of sizes above a side view. */
+export const SIZE_ROW = 40
+
+/**
+ * Sizes across a side view, in a row above it. They touch each other, so their words are set to either
+ * side of where they meet. `clear` is how far left the words may reach.
+ */
+export function sizeRow(top: number, text: number, sizes: readonly { name: string; from: number; to: number; limits: SizeLimits }[], clear: number, right: number): PlacedSize[] {
+  const words = sizes.map((s) => ({ ...s, text: formatAbout(s.limits) })).map((s) => ({ ...s, width: textWidth(s.text, text) }))
+  const [first, second] = words
+  if (!first) return []
+  const whole = words.reduce((sum, w) => sum + w.width + 12, -12)
+  const wanted = second ? second.from - first.width - 6 : (first.from + first.to) / 2 - first.width / 2
+  const start = Math.min(right - whole, Math.max(clear, wanted))
+  return words.map(({ name, from, to, text: t, width }, i) => ({ name, from, to, at: top - 12, text: t, x: start + (i ? (first.width + 12) : 0) + width / 2 }))
+}
+export const sizeBox = ({ x, at, text: words }: PlacedSize, text: number): Box => ({ x: x - textWidth(words, text) / 2, y: at - 26, width: textWidth(words, text), height: 20 })
 
 /** The first place from `from` onward, up to `to`, that is at least `clear` away from every hole. */
 function leadBetween(from: number, holes: readonly number[], clear: number, to: number): number {
@@ -64,12 +96,14 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   const least = 38 + 2 * line + DATUM_SIZE + 8
 
   // The views take all the room the callouts leave.
-  const depth = THICKNESS + (pins ? PIN_HEIGHT : 0)
-  const scale = Math.max(60 / Math.max(across, up), Math.min((height - least - bottom) / up, (width - left - right) / (1.27 * across + depth)))
+  const { thickness } = part
+  const [thick, stand] = [thickness ? middle(thickness) : 14, pattern.height ? middle(pattern.height) : 0]
+  const depth = thick + stand
+  const scale = Math.max(60 / Math.max(across, up), Math.min((height - least - bottom) / up, (width - left - right) / (1.27 * across + depth), (width - left - right - BETWEEN) / (across + depth)))
   const [plateWidth, plateHeight] = [across * scale, up * scale]
   const spare = Math.max(0, height - least - bottom - plateHeight)
   const top = least + spare * 0.6
-  const between = Math.max(0.27 * plateWidth, Math.min(110, width - left - right - plateWidth - depth * scale))
+  const between = Math.max(BETWEEN, 0.27 * plateWidth, Math.min(110, width - left - right - plateWidth - depth * scale))
   const front: Box = { x: left, y: top, width: plateWidth, height: plateHeight }
   const side: Box = { x: left + plateWidth + between, y: top, width: depth * scale, height: plateHeight }
   const holes = pattern.centers.map(([x, y]): Vec2 => [front.x + plateWidth / 2 + x * scale, front.y + plateHeight / 2 - y * scale])
@@ -81,7 +115,9 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   const limits = `⌀${formatLimits(pattern.size)}`
   const calloutWidth = textWidth(`${count}${count && ' '}${limits}`, text + 1)
   const widest = Math.max(calloutWidth, ...sizeFrames.map((f) => f.width))
-  const callout = { x: Math.max(24, Math.min(first[0] + 20, width - widest - 10)), y: top - least + 28, count, limits }
+  // The datum symbol under the callout must clear the words of the sizes above the side view.
+  const row = [pattern.height, thickness].reduce((sum, s) => sum + (s ? textWidth(formatAbout(s), text) + 12 : 0), 0)
+  const callout = { x: Math.max(24, Math.min(first[0] + 20, width - widest - 10, width - row - 37)), y: top - least + 28, count, limits }
 
   const controls = controlsOn(part, pattern.id)
   const place = (attach: 'size' | 'surface', x: number, y: number): PlacedFrame[] =>
@@ -112,10 +148,24 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   // Usually under the start of the frame, but moved along if a long frame reaches over the profile callout.
   const clearOfProfile = profile ? profile.x + profile.shape.width + 20 : 0
   if (own) datums.push({ letter: own.letter, at: [Math.max(callout.x + 20, clearOfProfile), frameEnd], toward: 'down' })
-  if (face) datums.push({ letter: face.letter, at: [pins ? side.x + PIN_HEIGHT * scale : side.x + side.width, side.y + plateHeight / 2], toward: pins ? 'left' : 'right' })
+  if (face) datums.push({ letter: face.letter, at: [pins ? side.x + stand * scale : side.x + side.width, side.y + plateHeight / 2], toward: pins ? 'left' : 'right' })
+
+  const outer = { across, up, below: top + plateHeight + 51, beside: front.x + plateWidth + between * 0.42 }
+  const under = datums.find((d) => d.toward === 'down')
+  const sizes = sizeRow(top, text, [
+    ...(pattern.height ? [{ name: 'pin height', from: side.x, to: side.x + stand * scale, limits: pattern.height }] : []),
+    ...(thickness ? [{ name: 'thickness', from: side.x + stand * scale, to: side.x + side.width, limits: thickness }] : []),
+  ], under ? under.at[0] + 13 + 8 : 0, width - 4)
+  const basic = (value: number, x: number, y: number): Box => ({ x: x - textWidth(formatMm(value), text) / 2 - 6, y: y - 13, width: textWidth(formatMm(value), text) + 12, height: 26 })
+  const spacing = [0, 1].map((k) => 2 * (pattern.centers[0]?.[k as 0 | 1] ?? 0)) as [number, number]
 
   const boxes: Record<string, Box> = {
     plate: front,
+    ...(spacing[0] && { 'across holes': basic(spacing[0], front.x + plateWidth / 2, top + plateHeight + 20) }),
+    ...(spacing[1] && { 'up holes': basic(spacing[1], 26, top + plateHeight / 2) }),
+    width: basic(across, front.x + plateWidth / 2, outer.below),
+    height: basic(up, outer.beside, top + plateHeight / 2),
+    ...Object.fromEntries(sizes.map((s) => [s.name, sizeBox(s, text)])),
     callout: { x: callout.x, y: callout.y - text, width: calloutWidth, height: text + 6 },
   }
   const frames = [...onSize, ...(profile ? [profile] : []), ...(flatness ? [flatness] : [])]
@@ -123,8 +173,7 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   // Frames that point at the surface sit over the plate, so they are only kept on the sheet.
   for (const { control, shape: s, x, y } of onSurface) boxes[control.id] = { x, y, width: s.width, height: s.height - 1 }
   for (const { letter, at, toward } of datums) {
-    boxes[`datum ${letter}`] = toward === 'down' ? { x: at[0] - 13, y: at[1], width: 26, height: DATUM_SIZE }
-      : { x: toward === 'right' ? at[0] : at[0] - DATUM_SIZE, y: at[1] - 13, width: DATUM_SIZE, height: 26 }
+    boxes[`datum ${letter}`] = datumBox({ letter, at, toward })
   }
-  return { width, height, text, scale, pattern, front, side, faceRight: !pins, holes, radius, callout, onSize, onSurface, profile, flatness, datums, boxes }
+  return { width, height, text, scale, pattern, front, side, faceRight: !pins, holes, radius, callout, onSize, onSurface, sizes, outer, profile, flatness, datums, boxes }
 }

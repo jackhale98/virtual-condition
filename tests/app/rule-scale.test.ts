@@ -15,6 +15,10 @@ describe('rule scale', () => {
     expect(long(10.3, 10.5)).toEqual(['10.3', '10.35', '10.4', '10.45', '10.5'])
   })
 
+  it('marks a rule that counts whole things with only those', () => {
+    expect(ticks(0, 3, 1).map((t) => t.label)).toEqual(['0', '1', '2', '3'])
+  })
+
   it('always has a few numbers, and no crowd of ticks', async () => {
     await fc.assert(fc.property(fc.double({ min: 0, max: 99.999, noNaN: true }), (value) => {
       const max = drawingMax(value)

@@ -1,0 +1,26 @@
+id: profile-of-a-surface
+title: Profile of a surface
+order: 6
+symbol: { characteristic: profile-of-a-surface }
+short: How far a surface may stray from its true shape
+says: >-
+  Says how far a surface may be from its true profile, which is the exact shape that basic dimensions give. The
+  zone is the space between two copies of that shape, and it covers the whole surface, from the seating face to the
+  top.
+example:
+  edge: { size: [90, 72], radius: 44 }
+  callout: { profile-of-a-surface: { value: 0.5, datums: [A, B, C] } }
+  slide: edge
+  try: Slide the edge in and out. It can ripple inside the blue zone, but no part of it may leave.
+use:
+  - Use it for curved surfaces, and for any surface that must line up with the part beside it.
+  - Point the leader at the surface, and say where the control starts and stops, such as between D and E.
+  - Name datums when it matters where the surface is. Without them, only its shape is controlled.
+mixed_up:
+  - with: The number
+    but: 0.5 is the full width of the zone. Unless the frame says otherwise, that is 0.25 outside the true profile and 0.25 inside.
+  - with: Position
+    but: Position needs an axis or a center plane, as a hole or a slot has. A single curved edge has neither.
+  - with: Ⓜ after the number
+    but: Ⓜ needs a size to work from, and a surface has none.
+see: [datum-reference-frame, unequally-disposed]

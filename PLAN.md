@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is next. Puzzles 13 to 16 and the first five handbook pages are drafts.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 has started: puzzles 13 and 14 can be played and wait for the owner's review. Puzzles 13 to 16 and all nine handbook pages are drafts.
 
 ## 1. Decisions already made
 
@@ -70,7 +70,19 @@ Moving the actual size away from MMC on a control with the MMC modifier must vis
 |---|---|---|
 | Place | Hole size, hole position | 20× |
 | Lean | Hole size, hole lean | 20× |
-| Face, edge | Bow of the seating face, size of the outline | Each at its own factor, stated on screen |
+| Face A | Bow of the seating face, thickness of the plate | Each at its own factor, stated on screen |
+| Outline | Size of the outline | Its own factor, stated on screen |
+
+Puzzles 13 and 14:
+
+| View | Part sliders |
+|---|---|
+| Edge | Where the edge is in its zone, and how much it ripples |
+| Face A | Bow of the seating face, thickness of the plate |
+| Sides B, C | How far each side is from square |
+
+- A profile zone is drawn as the whole surface envelope, from the seating face to the top of the plate.
+- A bowed face uses up some of the thickness: the plate must fit between two planes as far apart as its upper limit (Rule #1), and be no thinner than its lower limit anywhere.
 
 - Picking a locked frame on the drawing opens the view that shows it.
 - A slider never moves the part outside what the drawing allows. Where nothing limits it, the slider still works and reads "no limit".
@@ -126,6 +138,7 @@ src/
   drawing/    SVG drawing views, dimensions, frames, own symbol set
   stage/      three.js scene, bounds display, assembly animation
   app/        React interface, progress, routing
+    acts/       What each kind of feature shows and says: sliders, notes, live scene, release
 puzzles/      One folder per puzzle: puzzle.yaml and review.yaml
 handbook/     One folder per page: page.yaml and review.yaml
 tools/        Check, sweep, review packet and new-puzzle commands
@@ -208,6 +221,7 @@ A drawing is sent back when:
 - a feature has no control, or could still slide, tilt or turn in a way that matters
 - a callout covers fewer or more features than the pattern has, such as a missing `4X`
 - the members of a pattern are not held to each other
+- a plate has no limits on its thickness, or a pin none on how far it stands out
 - a datum feature is not held to the datums before it, or the primary face has no form control
 - the callout is one the game cannot judge yet. This is worded as a limit of the game, never as the player's mistake
 
@@ -286,13 +300,23 @@ This is shortened. The complete files are in `puzzles/`.
 | To add | Work |
 |---|---|
 | The same kind of part and function, with other sizes, spacing, words or tolerances | One `puzzle.yaml`, no code. Checked on 23 December 2026 with a 136 × 84 plate on ⌀6 studs, played through the real interface |
-| A new shape | A builder in `src/parts/`, plus its drawing layout and its solid |
+| A new shape | A builder in `src/parts/`, plus its drawing layout (`src/drawing/PartDrawing.tsx` picks one) and its solid |
 | A new kind of function, such as least wall thickness | One case in `judge/requirements.ts` with a formula and a search that must agree, plus its release step |
-| A new kind of feature | All of the above, and what holds it in `rules/audit.ts` |
+| A new kind of feature | All of the above, what holds it in `rules/audit.ts`, and an act |
 
-Puzzles 13 to 16 already run in the engine. They wait only for drawings and scenes.
+**An act** is everything the screen needs to know about one kind of feature. The puzzle screen, the bench and the handbook only talk to the act, so none of them change when one is added. For the edge of puzzles 13 and 14 it is:
 
-**For M4: draw from the features, not from the puzzle.** The engine works from a list of features, but the drawing sheet and the stage only know a plate with one pattern. Teach both to draw each feature kind (face, pattern, edge, turned surface) before adding scenes, so that later puzzles with known features stay data.
+| File | Holds |
+|---|---|
+| `src/app/acts/edge.ts` | The views, sliders and scale line, and the film of the release |
+| `src/app/acts/edge-live.ts` | What the example part looks like for the sliders' settings |
+| `src/app/acts/edge-words.ts` | The paper tags, the release captions and the shop's note |
+| `src/app/acts/edge-bench.ts` | Where the lens looks and what the strings point at |
+| `src/stage/edge-scenery.ts` | The solids and zones, built from the pose it is given |
+
+Holes have the same files. Turned surfaces, for puzzles 15 and 16, come next. Their engine side is done.
+
+**A drawing must be complete.** It shows the outer sizes as basic dimensions where a profile locates the outline, the thickness with its limits, and how far pins stand out. The first version of puzzle 8 left these out and the owner noticed. The audit now refuses a plate with no thickness.
 
 ### Shapes and assemblies
 
@@ -304,10 +328,11 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 |---|---|---|
 | Bolt circles of 6 and 12, five holes at uneven places, two holes in a row | Works | Not yet: the file can only ask for four holes in a rectangle |
 | One cover that must fit two other parts | Works, one pair at a time | Not yet |
-| Curved edges, shafts in two bearings | Works | M4 |
+| A curved edge between two points | Works | Works since puzzles 13 and 14 |
+| Shafts in two bearings | Works, but their lengths have no tolerance yet | M4, puzzles 15 and 16 |
 | A single pin and hole | Refused: tilt decides and is not modelled | M4, puzzle 5 |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
-| Slots, tabs and thicknesses (width features) | No such feature kind | M4 needs thickness for puzzles 3 and 6. **Slots and tabs are in no package yet** |
+| Slots, tabs and thicknesses (width features) | A plate's thickness has limits, but no frame can be attached to it | M4 needs that for puzzles 3 and 6. **Slots and tabs are in no package yet** |
 | Holes in a side face, or at an angle | Hole centers lie in the seating face only | **In no package yet** |
 | Tolerances that add up through several parts | Not modelled | Package 6 |
 | Freeform and flexible parts | Not modelled | Out of scope |
@@ -363,9 +388,9 @@ Each page fits one screen on a desktop: the symbol, what it says, a live plate w
 - **No spoilers.** Examples use a different part and different numbers from the puzzles that teach the topic. A test checks this.
 - **Pages arrive with puzzles.** A playable puzzle cannot teach a topic, or offer a tool, that has no page.
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
-- Pages are reviewed and approved in the same way as puzzles.
+- Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts: position, pattern-count, mmc, bonus, perpendicularity. Examples can only show plates with holes. Profile and runout pages in M4 need their own.
+Written so far, all drafts: position, pattern-count, mmc, bonus, perpendicularity, profile-of-a-surface, datum-reference-frame, unequally-disposed and envelope-rule (Rule #1, which the owner asked for). An example can be a plate with holes, a plate with a curved edge, or a pin by itself. The runout pages in M4 need a shaft.
 
 ### Package 1: first 16 puzzles
 
@@ -394,7 +419,7 @@ Notes for the reviewer:
 - **Puzzle 10** assumes 16 mm thread engagement and uses the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`.
 - **Puzzle 12** keeps its datum references locked. If the player could put LMB on datum B, that would accept more good parts than the reference.
 - **Puzzle 7** assumes the bearing centers itself in the bore at any size.
-- **Puzzle 8** makes the hole pattern datum B and locates the plate outline from it with a locked profile frame. Without that, the pattern would not be tied to the rest of the part.
+- **Puzzle 8** makes the hole pattern datum B and locates the plate outline from it with a locked profile frame. Without that, the pattern would not be tied to the rest of the part. The owner finds edges as datums B and C more common, which they are. The pattern stays for now, because the dowels locate this cover and its edges touch nothing. It does mean that a pattern as a datum is seen here before package 3 explains it.
 - **Puzzles 13 and 14** assume both parts touch the same stops with no gap, and give the housing edge a profile of 0.2.
 - **Puzzles 15 and 16** give each bearing journal a locked total runout of 0.01 to A-B.
 
@@ -537,11 +562,10 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `tools/check.ts` and `src/app/PuzzleScreen.tsx`. Here is what the test players said: ___. Fix that first, then start M4 with puzzles 13 and 14.
+> Read PLAN.md, then `src/app/acts/edge.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of puzzles 13 and 14: ___. Fix that first, then go on with M4: puzzles 15 and 16, with turned surfaces as the next act.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).
-- The stage and the drawing only know plates with a hole or pin pattern. Puzzles 13 to 16 need their own drawing layouts and scenes, and release steps for `max_step` and `max_fim`.
-- The profile drawing for puzzles 13 and 14 needs a "between" note (D ↔ E). The engine does not model it yet.
+- Puzzles 15 and 16 need a drawing layout, scenery and an act for shafts, release steps for `max_fim`, and tolerances on the shaft's lengths.
 - A second frame that adds nothing, such as perpendicularity looser than the position above it, still gets full marks. The owner was asked about this in puzzle 8's packet and approved the puzzle without a comment on it, so it stays as it is.
 - Runout is accepted on the size dimension as well as on the surface. The owner is asked about this in the packets for puzzles 15 and 16.

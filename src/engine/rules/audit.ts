@@ -42,7 +42,7 @@ function heldBy(part: Part, controls: readonly Control[]): Set<Freedom> {
 }
 
 /** The movements that would matter if this feature were left loose. */
-function matters(feature: Feature): Freedom[] {
+export function matters(feature: Feature): Freedom[] {
   switch (feature.kind) {
     case 'plane': return FACE[feature.normal]
     case 'turned': return ['x', 'y', 'u', 'v']
@@ -81,7 +81,8 @@ function describe(free: readonly Freedom[]): string {
  * Everything on the drawing that is not fully controlled.
  *
  * This is the guarantee that an under-controlled part never passes. It starts from every feature and
- * asks what holds it, so a feature nobody thought about is reported rather than missed.
+ * asks what holds it, so a feature nobody thought about is reported rather than missed. Sizes that
+ * belong to the whole part, such as its thickness, are asked for by name.
  */
 export function findLoose(part: Part): Loose[] {
   return part.features.flatMap((feature): Loose[] => {
@@ -91,7 +92,8 @@ export function findLoose(part: Part): Loose[] {
     const isPrimaryFace = feature.kind === 'plane'
       && part.datumFeatures.some((d) => d.feature === feature.id && d.letter === part.seating[0])
     if (isPrimaryFace) {
-      return controls.some((c) => c.characteristic === 'flatness') ? [] : loose('Nothing controls its flatness.')
+      if (!controls.some((c) => c.characteristic === 'flatness')) return loose('Nothing controls its flatness.')
+      return part.thickness ? [] : loose('Nothing says how thick the part is.')
     }
     if (controls.length === 0) return loose('Nothing on the drawing controls where it is.')
 
@@ -103,6 +105,7 @@ export function findLoose(part: Part): Loose[] {
     if (isPattern && !controls.some((c) => c.characteristic === 'position')) {
       return loose('Nothing holds its members to each other.')
     }
+    if (feature.kind === 'cylinders' && feature.material === 'external' && !feature.height) return loose('Nothing says how far it stands out.')
     return []
   })
 }

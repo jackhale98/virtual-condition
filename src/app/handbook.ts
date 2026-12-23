@@ -25,4 +25,7 @@ export const RULE_PAGES: Readonly<Record<string, string>> = {
   'orientation-needs-datum': 'perpendicularity',
   'modifier-needs-size': 'mmc',
   'zero-needs-modifier': 'bonus',
+  'no-material-condition': 'mmc',
+  'unequal-within-total': 'unequally-disposed',
+  uncontrolled: 'datum-reference-frame',
 }

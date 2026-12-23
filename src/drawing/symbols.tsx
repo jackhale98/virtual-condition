@@ -36,19 +36,21 @@ export function SymbolIcon({ of, size = 26 }: { of: Characteristic; size?: numbe
   )
 }
 
-/** A circled M or L. The letter is drawn, so it is right in any font. */
-export function ModifierShape({ letter, radius }: { letter: 'M' | 'L'; radius: number }) {
+export type Circled = 'M' | 'L' | 'U'
+const LETTERS: Record<Circled, string> = { M: 'M-3.9,4.4V-4.4L0,.9L3.9,-4.4V4.4', L: 'M-2.6,-4.4V4.4H3', U: 'M-3.2,-4.4V1.2A3.2,3.2 0 0 0 3.2,1.2V-4.4' }
+
+/** A circled M, L or U. The letter is drawn, so it is right in any font. */
+export function ModifierShape({ letter, radius }: { letter: Circled; radius: number }) {
   const s = radius / 9
-  const path = letter === 'M' ? 'M-3.9,4.4V-4.4L0,.9L3.9,-4.4V4.4' : 'M-2.6,-4.4V4.4H3'
   return (
     <>
       <circle r={radius} fill="none" stroke="currentColor" strokeWidth={1.3} />
-      <path d={path} transform={`scale(${s})`} fill="none" stroke="currentColor" strokeWidth={1.4 / s} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={LETTERS[letter]} transform={`scale(${s})`} fill="none" stroke="currentColor" strokeWidth={1.4 / s} strokeLinejoin="round" strokeLinecap="round" />
     </>
   )
 }
 
-export function ModifierIcon({ letter, size = 27 }: { letter: 'M' | 'L'; size?: number }) {
+export function ModifierIcon({ letter, size = 27 }: { letter: Circled; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="-11 -11 22 22" aria-hidden="true">
       <ModifierShape letter={letter} radius={9.5} />

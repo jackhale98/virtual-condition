@@ -1,7 +1,8 @@
 import { featureBounds } from '../bounds/bounds'
 import { controlsOn, findFeature, firstSegment } from '../model/lookup'
-import type { FeatureState, Part, Vec2 } from '../model/types'
+import type { FeatureState, Part, StepLimit, Vec2 } from '../model/types'
 import type { Verdict } from '../judge/judge'
+import type { WorstStep } from '../judge/edge'
 import type { WorstPair } from '../judge/worst'
 import { type Freedom, stoppedBy } from '../rules/audit'
 
@@ -39,15 +40,32 @@ export type ReleaseStep =
   | { kind: 'clash'; overlap: number }
   /** A cut through the place that decides the margin. */
   | { kind: 'section'; margin: number; contacts: Contact[] }
+  /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
+  | ({ kind: 'step' | 'step-section' } & StepResult)
   /** A part that works, but that this drawing rejects. */
   | { kind: 'scrap'; state: FeatureState }
+
+export type StepResult = { step: number; allowed: StepLimit; margin: number }
 
 /** What the stage plays after release. Empty when the drawing is sent back, because no part gets made. */
 export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict): ReleaseStep[] {
   const { outcome, margin, worst, rejected } = verdict
   if (outcome === 'sent-back' || margin === undefined || !worst) return []
-  if (worst.type !== 'assembles') throw new Error(`There is no release sequence for "${worst.type}" yet`)
+  const scrap: ReleaseStep[] = rejected ? [{ kind: 'scrap', state: rejected }] : []
+  switch (worst.type) {
+    case 'assembles': return [...fitSteps(drawing, featureId, outcome === 'jams', margin, worst), ...scrap]
+    case 'max-step': return [...seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left })), ...edgeSteps(worst, margin), ...scrap]
+    case 'max-fim': throw new Error(`There is no release sequence for "${worst.type}" yet`)
+  }
+}
 
+function edgeSteps({ part, against, allowed }: WorstStep, margin: number): ReleaseStep[] {
+  const left = (step: number) => Math.min(allowed.proud - step, allowed.recessed + step)
+  const step = part.map((d, i) => d - (against[i] as number)).reduce((a, b) => (left(b) < left(a) ? b : a))
+  return [{ kind: 'step', step, allowed, margin }, { kind: 'step-section', step, allowed, margin }]
+}
+
+function fitSteps(drawing: Part, featureId: string, jams: boolean, margin: number, worst: WorstPair): ReleaseStep[] {
   const steps: ReleaseStep[] = []
   const [first, ...rest] = seatingSteps(drawing)
   if (first) steps.push({ kind: 'seat', datum: first.datum, left: first.left })
@@ -61,9 +79,8 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
     steps.push({ kind: 'gauge', diameter: boundary.diameter, left: rest.at(-1)?.left ?? first?.left ?? ALL.length })
   }
 
-  steps.push(outcome === 'jams' ? { kind: 'clash', overlap: -margin } : { kind: 'assemble' })
+  steps.push(jams ? { kind: 'clash', overlap: -margin } : { kind: 'assemble' })
   steps.push({ kind: 'section', margin, contacts: worst.contacts })
-  if (rejected) steps.push({ kind: 'scrap', state: rejected })
   return steps
 }
 

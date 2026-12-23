@@ -64,6 +64,16 @@ describe('drawing layout', () => {
     expect(nearest).toBeGreaterThan((pattern.size.max / 2) * scale + 4)
   })
 
+  // The outline's profile frame means nothing without them, and nothing else limits the thickness.
+  it.each(parts)('gives every size a real drawing needs: %s', (_name, part) => {
+    const { boxes, sizes, outer } = layoutPlate(part, 512, 480)
+    expect(Object.keys(boxes)).toEqual(expect.arrayContaining(['across holes', 'up holes', 'width', 'height', 'thickness']))
+    const edge = part.features.find((f) => f.kind === 'edge')?.stations[0] as Vec2
+    expect([outer.across, outer.up]).toEqual([2 * edge[0], 2 * edge[1]])
+    const pins = part.features.some((f) => f.kind === 'cylinders' && f.material === 'external')
+    expect(sizes.map((s) => s.text)).toEqual(pins ? ['26 ±0.5', '16 ±0.2'] : ['14 ±0.2'])
+  })
+
   it('draws the views to one scale', () => {
     const { front, side, scale } = layoutPlate(make([located]), 512, 480)
     expect(front.width / scale).toBeCloseTo(120, 9)

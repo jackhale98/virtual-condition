@@ -1,6 +1,6 @@
 import { type ReactNode, useRef } from 'react'
 import type { Part } from '../engine'
-import { type AttachPoint, PlateDrawing } from '../drawing/PlateDrawing'
+import { type AttachPoint, PartDrawing } from '../drawing/PartDrawing'
 import { useSize } from './hooks'
 
 export type SheetName = 'own' | 'mate'
@@ -44,8 +44,8 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, r
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
         {width > 200 && height > 200 && (sheet === 'own'
-          ? <PlateDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
-          : <PlateDrawing part={mate} width={width} height={height} />)}
+          ? <PartDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
+          : <PartDrawing part={mate} width={width} height={height} />)}
       </div>
       {children}
     </div>

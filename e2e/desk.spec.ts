@@ -141,6 +141,20 @@ test('the examples in the handbook answer to their rules', async ({ page }) => {
   await expect(page.getByText('0.3 stated + 0.3 bonus = ⌀0.6 zone. Always clear: ⌀11.6.')).toBeVisible()
 })
 
+test('the examples with an edge or a pin answer to their rules', async ({ page }) => {
+  await page.goto('./#/handbook/datum-reference-frame')
+  await page.getByRole('slider', { name: 'Datums in the frame' }).fill('2')
+  await expect(page.getByText(/^Can slide along B/)).toBeVisible()
+  await page.goto('./#/handbook/unequally-disposed')
+  await page.getByRole('slider', { name: 'Outside the true profile, after U' }).fill('0')
+  await expect(page.getByText(/^0 out, 0\.5 in/)).toBeVisible()
+  await page.goto('./#/handbook/envelope-rule')
+  await page.getByRole('slider', { name: 'Pin size, as made' }).press('End')
+  await expect(page.getByText('At ⌀20 the pin has to be perfectly straight.')).toBeVisible()
+  await page.getByRole('slider', { name: 'Pin size, as made' }).press('Home')
+  await expect(page.getByText('At ⌀19.8 the pin may bend by up to 0.2.')).toBeVisible()
+})
+
 test('the game still works without 3D', async ({ page }) => {
   await without3D(page)
   await page.reload()

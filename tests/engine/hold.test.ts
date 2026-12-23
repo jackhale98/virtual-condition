@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkDrawing, patternHold } from '../../src/engine'
+import { checkDrawing, edgeHold, patternHold } from '../../src/engine'
 import type { Control, Part } from '../../src/engine'
-import { frame, plate } from '../../src/engine/rules/examples'
+import { curvedPlate, frame, plate } from '../../src/engine/rules/examples'
 
 const datums = (...names: string[]) => names.map((letter) => ({ letter }))
 const position = (options = {}) => frame('position', { value: 0.2, modifier: 'M', ...options })
@@ -38,5 +38,31 @@ describe('what holds each member of a pattern', () => {
 
   it('refuses a feature that is not a pattern', () => {
     expect(() => patternHold(plate([]), 'face')).toThrow(/no cylinders/)
+  })
+})
+
+const profile = (...letters: string[]) => frame('profile-of-a-surface', { value: 0.4, datums: datums(...letters) })
+const edges: [string, Control[], ReturnType<typeof edgeHold>][] = [
+  ['nothing on the drawing', [], { zoned: false, free: ['x', 'y', 'u', 'v', 'w'] }],
+  ['profile to A, B, C', [profile('A', 'B', 'C')], { zoned: true, free: [] }],
+  ['profile with no datum', [profile()], { zoned: true, free: ['x', 'y', 'u', 'v', 'w'] }],
+  // A alone keeps the band square to the face. It can still slide both ways and turn.
+  ['profile to A', [profile('A')], { zoned: true, free: ['x', 'y', 'w'] }],
+  ['profile to A, B', [profile('A', 'B')], { zoned: true, free: ['x'] }],
+  ['profile to A, C', [profile('A', 'C')], { zoned: true, free: ['y'] }],
+  ['profile to B, C', [profile('B', 'C')], { zoned: true, free: [] }],
+  ['a datum that is not on the drawing', [profile('A', 'B', 'D')], { zoned: true, free: ['x'] }],
+  ['a frame that makes no band', [frame('position', { datums: datums('A', 'B', 'C') })], { zoned: false, free: ['x', 'y', 'u', 'v', 'w'] }],
+]
+
+describe('what holds an edge', () => {
+  it.each(edges)('%s', (_name, controls, expected) => {
+    expect(edgeHold(curvedPlate(controls), 'tested')).toEqual(expected)
+  })
+
+  it.each(edges)('agrees with the drawing check: %s', (_name, controls, { zoned, free }) => {
+    const hits = checkDrawing(curvedPlate(controls))
+    if (zoned && !free.length) expect(hits.filter((h) => h.kind === 'incomplete')).toEqual([])
+    else expect(hits).not.toEqual([])
   })
 })

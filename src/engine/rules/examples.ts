@@ -39,6 +39,7 @@ export function plate(controls: Control[], options: { size?: SizeLimits; count?:
       { letter: 'B', feature: 'tested', attach: 'size' },
     ],
     seating: ['A', 'B'],
+    thickness: { min: 13.8, max: 14.2 },
     controls: [flat('face'), ...controls],
   }
 }
@@ -59,6 +60,7 @@ export function curvedPlate(controls: Control[]): Part {
       { letter: 'C', feature: 'end-stop', attach: 'surface' },
     ],
     seating: ['A', 'B', 'C'],
+    thickness: { min: 13.8, max: 14.2 },
     controls: [flat('face'), square('long-stop', 'A'), square('end-stop', 'A', 'B'), ...controls],
   }
 }

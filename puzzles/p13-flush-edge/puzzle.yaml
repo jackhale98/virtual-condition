@@ -1,12 +1,13 @@
 id: p13-flush-edge
 title: Flush edge
 standard: ASME-Y14.5-2018
-teaches: [profile, datum-reference-frame, total-width]
+teaches: [profile-of-a-surface, datum-reference-frame]
 brief: Cover and housing seat against the same stops. Their curved edges must match within 0.3, in or out.
 
 parts:
   housing:
     use: plate-with-curved-edge
+    layout: { size: [100, 80], radius: 50, thickness: [15.8, 16.2] }
     edge:
       controls: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } }
   cover:

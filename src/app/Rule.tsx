@@ -28,7 +28,7 @@ export function Rule({ kind, label, value, min, max, step, readout, ends, spoken
   const box = useRef<HTMLDivElement>(null)
   const { width } = useSize(box)
   const at = (v: number) => INSET + ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * (width - 2 * INSET)
-  const marks = ends ? Array.from({ length: 11 }, (_, i) => ({ value: min + ((max - min) * i) / 10, label: i % 5 === 0 ? ' ' : undefined })) : ticks(min, max)
+  const marks = ends ? Array.from({ length: 11 }, (_, i) => ({ value: min + ((max - min) * i) / 10, label: i % 5 === 0 ? ' ' : undefined })) : ticks(min, max, step)
   const x = at(value)
   // On a narrow rule every other number is left out.
   const numbered = marks.filter((t) => t.label)

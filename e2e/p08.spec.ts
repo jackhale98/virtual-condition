@@ -1,30 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, type Page, test as base } from '@playwright/test'
-import { without3D } from './without-3d'
-
-/**
- * Fails a test that leaves an error in the console, whatever else it checks. Tests that only follow the
- * rules of the game switch the 3D off, since drawing it without a graphics card takes most of their time.
- */
-const test = base.extend<{ quiet: undefined; solid: boolean }>({
-  solid: [false, { option: true }],
-  quiet: [async ({ page, solid }, use) => {
-    const problems: string[] = []
-    page.on('pageerror', (e) => problems.push(e.message))
-    page.on('console', (m) => { if (m.type() === 'error' && (solid || !/WebGL/i.test(m.text()))) problems.push(m.text()) })
-    if (!solid) await without3D(page)
-    await use(undefined)
-    expect(problems).toEqual([])
-  }, { auto: true }],
-})
+import { expect, type Page } from '@playwright/test'
+import { note, send, test, toBench, toDrawing } from './bench'
 
 type Frame = { count?: string; value?: string; diameter?: boolean; modifier?: 'M' | 'L'; datums?: string[]; on?: RegExp }
-
-const toDrawing = async (page: Page) => {
-  const tab = page.getByRole('button', { name: 'Drawing', exact: true })
-  if (await tab.isVisible()) await tab.click()
-}
 
 async function draw(page: Page, { count = '4', value = '0.2', diameter = true, modifier, datums = ['A'], on = /^Size dimension/ }: Frame) {
   await toDrawing(page)
@@ -42,9 +21,6 @@ async function draw(page: Page, { count = '4', value = '0.2', diameter = true, m
     await page.getByRole('menuitem', { name: letter, exact: true }).click()
   }
 }
-const send = (page: Page) => page.getByRole('button', { name: 'Send to the shop' }).click()
-const note = (page: Page) => page.getByRole('status').filter({ has: page.getByRole('heading') })
-
 test.beforeEach(async ({ page }) => {
   await page.goto('./#/p08-dowel-cover')
   await expect(page.getByRole('heading', { name: 'Dowel cover' })).toBeVisible()
@@ -203,8 +179,7 @@ test.describe('with the bench drawn', () => {
 
   test('the live notes follow the part sliders', async ({ page }) => {
     await draw(page, { modifier: 'M' })
-    const bench = page.getByRole('button', { name: 'Bench', exact: true })
-    if (await bench.isVisible()) await bench.click()
+    await toBench(page)
     await expect(page.getByText('⌀0.3 zone')).toBeVisible()
     const size = page.getByRole('slider', { name: /^Hole size/ })
     await size.focus()
@@ -217,10 +192,8 @@ test.describe('with the bench drawn', () => {
   })
 
   test('everything the drawing limits can be varied on the part', async ({ page }) => {
-    const bench = page.getByRole('button', { name: 'Bench', exact: true })
-    const toBench = async () => { if (await bench.isVisible()) await bench.click() }
     await draw(page, { modifier: 'M' })
-    await toBench()
+    await toBench(page)
     await page.getByRole('button', { name: 'Lean', exact: true }).click()
     await expect(page.getByText('Free to lean inside')).toBeVisible()
     await page.getByRole('slider', { name: /^Hole lean/ }).press('End')
@@ -228,8 +201,11 @@ test.describe('with the bench drawn', () => {
     // A locked frame on the drawing shows what it limits.
     await toDrawing(page)
     await page.getByRole('button', { name: /^See flatness/ }).click()
-    await toBench()
+    await toBench(page)
     await expect(page.getByText('Flat within 0.05')).toBeVisible()
+    await page.getByRole('slider', { name: /^Thickness/ }).press('End')
+    await expect(page.getByRole('slider', { name: /^Thickness/ })).toHaveAttribute('aria-valuetext', /14\.2/)
+    await page.getByRole('button', { name: 'Outline', exact: true }).click()
     await expect(page.getByText('0.5 in or out')).toBeVisible()
     await page.getByRole('slider', { name: /^Outline/ }).press('Home')
     await expect(page.getByRole('slider', { name: /^Outline/ })).toHaveAttribute('aria-valuetext', /0\.5/)
@@ -237,19 +213,17 @@ test.describe('with the bench drawn', () => {
 
   // Reported by the owner: the note called these holes upright while the picture, rightly, showed them leaning.
   test('a hole is only called square when there is a datum to be square to', async ({ page }) => {
-    const bench = page.getByRole('button', { name: 'Bench', exact: true })
-    const toBench = async () => { if (await bench.isVisible()) await bench.click() }
     await toDrawing(page)
     await page.getByLabel(/^How many holes/).fill('4')
     await page.getByRole('button', { name: 'Perpendicularity', exact: true }).click()
     await page.getByRole('button', { name: /^Size dimension/ }).click()
     await page.getByRole('button', { name: 'Diameter symbol' }).click()
-    await toBench()
+    await toBench(page)
     await expect(page.getByText('Nothing to be square to')).toBeVisible()
     await toDrawing(page)
     await page.getByRole('button', { name: 'Add a datum' }).click()
     await page.getByRole('menuitem', { name: 'A', exact: true }).click()
-    await toBench()
+    await toBench(page)
     await expect(page.getByText('Square, not placed')).toBeVisible()
   })
 

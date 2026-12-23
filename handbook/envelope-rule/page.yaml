@@ -1,0 +1,23 @@
+id: envelope-rule
+title: "Rule #1, the envelope"
+order: 9
+symbol: { text: "#1" }
+short: What a size limit says about shape
+says: >-
+  Size limits control shape as well as size. At maximum material condition, which is the largest pin or the smallest
+  hole, the shape must be perfect. That perfect shape is the envelope. A feature made further from that size may bend
+  or bow, but it must still fit inside the envelope.
+example:
+  pin: { size: [19.8, 20] }
+  slide: size
+  try: Slide the size down from ⌀20. The pin may bend by exactly as much as it has shrunk, and it never leaves the blue envelope.
+use:
+  - It applies by itself to any ordinary feature of size, such as a pin, a hole, a slot or the thickness of a plate.
+  - Each measurement straight across must also stay between the two limits, so a pin can never be thinner than the smaller one.
+  - Add a form control, such as flatness, only when the shape must be better than the size limits already make it.
+mixed_up:
+  - with: Where a feature is
+    but: The rule looks at one feature at a time. It does not say where a hole is, or how square two sides are to each other.
+  - with: A rule with no exceptions
+    but: Stock such as bar and sheet, and flexible parts that are not held, are outside it. Straightness on a size dimension or the independency symbol switches it off.
+see: [mmc, position]

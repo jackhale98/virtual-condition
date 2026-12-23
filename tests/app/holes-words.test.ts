@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createJudge, releaseSteps } from '../../src/engine'
-import { boundsNotes, stepWords, verdictNote } from '../../src/app/words'
+import type { Note } from '../../src/app/words'
+import { boundsNotes, stepWords, verdictNote } from '../../src/app/acts/holes-words'
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 
@@ -53,7 +54,7 @@ describe('live notes', () => {
   })
 
   it('describes the face and the outline from the locked frames', () => {
-    const [outline, face] = boundsNotes(answerToPart(puzzle, at({})), 'holes', 10.4, 'body')
+    const [[outline], [face]] = (['outline', 'face'] as const).map((view) => boundsNotes(answerToPart(puzzle, at({})), 'holes', 10.4, view)) as [Note[], Note[]]
     expect(outline?.head).toBe('0.5 in or out')
     expect(face?.head).toBe('Flat within 0.05')
   })

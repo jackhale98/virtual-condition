@@ -1,6 +1,6 @@
 import { controlsOn, datumLetters, requireFeature } from '../model/lookup'
 import type { Part } from '../model/types'
-import { stoppedBy } from './audit'
+import { type Freedom, matters, stoppedBy } from './audit'
 
 /** What the drawing does for the members of a pattern, for the live view to act out. */
 export type PatternHold = {
@@ -28,4 +28,19 @@ export function patternHold(part: Part, featureId: string): PatternHold {
   })
   const square = squares.some((f) => f.segment.diameter) ? 'round' : squares.length ? 'one-way' : 'no'
   return { covered: Math.max(0, Math.min(statedCount, centers.length)), located, square }
+}
+
+/** What the drawing does for an edge, for the live view to act out. */
+export type EdgeHold = {
+  /** Whether a profile frame gives the edge a band to stay in. */
+  zoned: boolean
+  /** The ways that band can still move, because no datum in the frame stops it. */
+  free: Freedom[]
+}
+
+export function edgeHold(part: Part, featureId: string): EdgeHold {
+  const edge = requireFeature(part, featureId, 'edge')
+  const frames = controlsOn(part, featureId).filter((c) => c.characteristic === 'profile-of-a-surface').flatMap((c) => c.segments)
+  const stopped = stoppedBy(part, frames.flatMap(datumLetters))
+  return { zoned: frames.length > 0, free: matters(edge).filter((f) => !stopped.has(f)) }
 }

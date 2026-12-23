@@ -23,4 +23,4 @@ mixed_up:
     but: The tolerance is then the same at every size. This is called regardless of feature size, or RFS.
   - with: Ⓜ after a datum letter
     but: There it is called MMB. It can let the whole part shift on that datum, but adds nothing to the tolerance.
-see: [bonus]
+see: [bonus, envelope-rule]

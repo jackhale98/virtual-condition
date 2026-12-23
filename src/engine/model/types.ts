@@ -54,12 +54,21 @@ export type CylinderPattern = {
    * Frames attached to the callout cover the same number.
    */
   statedCount: number
+  /** External only. How far they stand out of the face. */
+  height?: SizeLimits
   /** The face the axes are square to. */
   squareTo: string
 }
 
 /** An outside edge of a plate, square to its seating face, whose true profile is given by basic dimensions. */
-export type Edge = { kind: 'edge'; id: string; stations: Vec2[]; squareTo: string }
+export type Edge = {
+  kind: 'edge'
+  id: string
+  stations: Vec2[]
+  squareTo: string
+  /** Letters for the two ends of an edge that does not go all the way round. Frames on it apply between them. */
+  between?: readonly [string, string]
+}
 
 /** An outside surface of revolution that turns about the part's datum axis. */
 export type TurnedSurface = { kind: 'turned'; id: string; size: SizeLimits; length: number }
@@ -71,6 +80,8 @@ export type DatumFeature = { letter: string; feature: string; attach: 'surface' 
 export type Part = {
   id: string
   features: Feature[]
+  /** From the seating face to the face opposite. Any part that seats on a flat face has one. */
+  thickness?: SizeLimits
   datumFeatures: DatumFeature[]
   /** Datum letters in the order the part meets its supports in the assembly. */
   seating: string[]

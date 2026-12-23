@@ -12,6 +12,9 @@ export function formatLimits({ min, max }: SizeLimits): string {
   return `${min.toFixed(places)}–${max.toFixed(places)}`
 }
 
+/** Limits an equal amount either side of a size, such as 14 ±0.2. */
+export const formatAbout = ({ min, max }: SizeLimits): string => `${formatMm((min + max) / 2)} ±${formatMm((max - min) / 2)}`
+
 export type Read<T> = { value: T } | { problem: string }
 
 /** Reads what a person types for a length. Forgiving about a comma, a missing zero, ⌀ and mm. */

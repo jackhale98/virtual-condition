@@ -7,11 +7,14 @@ import { markRead } from './save'
 
 const BookExample = lazy(() => import('./BookExample'))
 
-/** Writes Ⓜ and Ⓛ with our own drawings of them, since most fonts do not have them. */
+const CIRCLED = { 'Ⓜ': 'M', 'Ⓛ': 'L', 'Ⓤ': 'U' } as const
+
+/** Writes circled letters with our own drawings of them, since most fonts do not have them. */
 export function Words({ children }: { children: string }) {
-  return children.split(/([ⓂⓁ])/).map((bit, i) => (
-    <Fragment key={i}>{bit === 'Ⓜ' || bit === 'Ⓛ' ? <span className="inline-symbol" role="img" aria-label={bit === 'Ⓜ' ? 'M in a circle' : 'L in a circle'}><ModifierIcon letter={bit === 'Ⓜ' ? 'M' : 'L'} size={21} /></span> : bit}</Fragment>
-  ))
+  return children.split(/([ⓂⓁⓊ])/).map((bit, i) => {
+    const letter = CIRCLED[bit as keyof typeof CIRCLED] as 'M' | 'L' | 'U' | undefined
+    return <Fragment key={i}>{letter ? <span className="inline-symbol" role="img" aria-label={`${letter} in a circle`}><ModifierIcon letter={letter} size={21} /></span> : bit}</Fragment>
+  })
 }
 
 export function PageSymbol({ symbol, size = 30 }: { symbol: Page['symbol']; size?: number }) {

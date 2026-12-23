@@ -23,7 +23,7 @@ export function stepClosedForm(part: ProfileFrame, against: ProfileFrame, { prou
   return Math.min(proud - (a.outside + b.inside), recessed - (a.inside + b.outside))
 }
 
-export type WorstStep = { margin: number; part: EdgeState; against: EdgeState }
+export type WorstStep = { margin: number; part: EdgeState; against: EdgeState; allowed: StepLimit }
 
 /**
  * Looks for the worst legal pair by asking inspection only. It pushes each edge outward and inward
@@ -43,6 +43,6 @@ export function searchStep(part: ProfileFrame, against: ProfileFrame, limit: Ste
   }
   const pairs = ([1, -1] as const).map((side) => ({ part: furthest(part, side), against: furthest(against, side === 1 ? -1 : 1) }))
   return pairs
-    .map((pair) => ({ ...pair, margin: stepMargin(pair.part, pair.against, limit) }))
+    .map((pair) => ({ ...pair, margin: stepMargin(pair.part, pair.against, limit), allowed: limit }))
     .reduce((a, b) => (b.margin < a.margin ? b : a))
 }

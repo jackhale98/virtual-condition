@@ -2,9 +2,11 @@ import { type PointerEvent, useRef } from 'react'
 import type { Vec2 } from '../engine'
 import { type Circle, crescent } from '../stage/exaggerate'
 
-/** What the lens shows of one hole, seen from above and drawn like the stage. Everything is in mm on the stage. */
-export type LensView = {
-  center: Vec2
+/** What the lens shows, seen from above and drawn like the stage. Everything is in mm on the stage. */
+export type LensView = { center: Vec2; caption: string; bad?: boolean } & (HoleView | EdgeView)
+
+type HoleView = {
+  kind: 'hole'
   hole: Circle
   /** The far end of the hole, when it leans. */
   far?: Circle
@@ -13,14 +15,24 @@ export type LensView = {
   gauge?: boolean
   zone?: { radius: number; stated: number; shape: 'round' | 'one-way' } | undefined
   clear?: number | undefined
-  caption: string
-  bad?: boolean
+}
+
+type EdgeView = {
+  kind: 'edge'
+  cover: readonly Vec2[]
+  /** The part underneath, once the cover rests on it. */
+  housing?: readonly Vec2[]
+  /** The true profile, from end to end. */
+  profile: readonly Vec2[]
+  zone?: readonly Vec2[] | undefined
+  /** Where the step is past its limit. */
+  beyond?: readonly Vec2[]
 }
 
 type Props = {
   view: LensView
-  index: number
-  total: number
+  /** `where` finishes "Magnifying lens on". `next` says what a press goes on to. */
+  place: { name: string; where: string; next: string }
   at: Vec2
   radius: number
   /** Pixels between the middle of the lens and the right edge, so that its caption stays in sight. */
@@ -32,14 +44,48 @@ type Props = {
 }
 
 const REACH = 13.5
-const outline = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}Z`
+const path = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}`
+const outline = (points: readonly Vec2[]) => `${path(points)}Z`
 
-export function Lens({ view, index, total, at, radius, room, onMove, onDrop, onNext }: Props) {
-  const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
-  const { center: [cx, cy], hole, far, pin, gauge, zone, clear, caption, bad } = view
+function HoleGlass({ center: [cx, cy], hole, far, pin, gauge, zone, clear }: LensView & HoleView) {
   const clash = pin ? crescent(pin, hole) : []
+  return (
+    <>
+      <circle cx={hole.at[0]} cy={-hole.at[1]} r={hole.radius} className="wall" />
+      {pin && <circle cx={pin.at[0]} cy={-pin.at[1]} r={pin.radius} className={gauge ? 'dowel gauge' : 'dowel'} />}
+      {zone?.shape === 'round' && <circle cx={cx} cy={-cy} r={zone.radius} className="zone" />}
+      {zone?.shape === 'one-way' && <rect x={cx - zone.radius} y={-cy - 20} width={2 * zone.radius} height={40} className="zone" />}
+      {zone?.shape === 'round' && zone.stated < zone.radius - 1e-6 && <circle cx={cx} cy={-cy} r={zone.stated} className="stated" />}
+      {clear !== undefined && clear > 0 && <circle cx={cx} cy={-cy} r={clear} className="clear" />}
+      {clash.length > 0 && <path d={outline(clash)} className="clash" />}
+      {far && <circle cx={far.at[0]} cy={-far.at[1]} r={far.radius} className="far" />}
+      {far && <path d={`M${hole.at[0]},${-hole.at[1]}L${far.at[0]},${-far.at[1]}`} className="lean" />}
+      <path d={`M${cx - 2.2},${-cy}h4.4M${cx},${-cy - 2.2}v4.4`} className="cross" />
+      <circle cx={hole.at[0]} cy={-hole.at[1]} r={0.55} className="axis" />
+    </>
+  )
+}
+
+/** The bench shows as paper, so that both parts stand out against it. */
+function EdgeGlass({ center: [cx, cy], cover, housing, profile, zone, beyond }: LensView & EdgeView) {
+  return (
+    <>
+      <rect x={cx - 20} y={-cy - 20} width={40} height={40} className="bare" />
+      {housing && <path d={outline(housing)} className="housing" />}
+      <path d={outline(cover)} className="plate" />
+      {zone && <path d={outline(zone)} className="zone" />}
+      {beyond && <path d={outline(beyond)} className="clash" />}
+      {housing && <path d={outline(housing)} className="housing-line" />}
+      {!housing && <path d={path(profile)} className="profile" />}
+    </>
+  )
+}
+
+export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: Props) {
+  const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
+  const { center: [cx, cy], caption, bad } = view
   const size = radius * 2 + 28
-  const words = `Hole ${index + 1}: ${caption}`
+  const words = `${place.name}: ${caption}`
   // About 7.7 pixels a letter, plus the paper around them.
   const over = Math.max(0, (words.length * 7.7 + 24) / 2 + 6 - room)
 
@@ -63,7 +109,7 @@ export function Lens({ view, index, total, at, radius, room, onMove, onDrop, onN
 
   return (
     <div className={`lens${bad ? ' bad' : ''}`} style={{ left: at[0] - size / 2, top: at[1] - size / 2, width: size }}>
-      <button type="button" aria-label={`Magnifying lens on hole ${index + 1} of ${total}. ${caption}. Press for the next hole, or drag it.`}
+      <button type="button" aria-label={`Magnifying lens on ${place.where}. ${caption}. Press for the next ${place.next}, or drag it.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = undefined }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNext() } }}>
         <svg width={size} height={size} viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} aria-hidden="true">
@@ -76,17 +122,7 @@ export function Lens({ view, index, total, at, radius, room, onMove, onDrop, onN
           <clipPath id="lens-glass"><circle r={radius} /></clipPath>
           <g clipPath="url(#lens-glass)">
             <g transform={`scale(${radius / REACH}) translate(${-cx},${cy})`}>
-              <circle cx={hole.at[0]} cy={-hole.at[1]} r={hole.radius} className="wall" />
-              {pin && <circle cx={pin.at[0]} cy={-pin.at[1]} r={pin.radius} className={gauge ? 'dowel gauge' : 'dowel'} />}
-              {zone?.shape === 'round' && <circle cx={cx} cy={-cy} r={zone.radius} className="zone" />}
-              {zone?.shape === 'one-way' && <rect x={cx - zone.radius} y={-cy - 20} width={2 * zone.radius} height={40} className="zone" />}
-              {zone?.shape === 'round' && zone.stated < zone.radius - 1e-6 && <circle cx={cx} cy={-cy} r={zone.stated} className="stated" />}
-              {clear !== undefined && clear > 0 && <circle cx={cx} cy={-cy} r={clear} className="clear" />}
-              {clash.length > 0 && <path d={outline(clash)} className="clash" />}
-              {far && <circle cx={far.at[0]} cy={-far.at[1]} r={far.radius} className="far" />}
-              {far && <path d={`M${hole.at[0]},${-hole.at[1]}L${far.at[0]},${-far.at[1]}`} className="lean" />}
-              <path d={`M${cx - 2.2},${-cy}h4.4M${cx},${-cy - 2.2}v4.4`} className="cross" />
-              <circle cx={hole.at[0]} cy={-hole.at[1]} r={0.55} className="axis" />
+              {view.kind === 'hole' ? <HoleGlass {...view} /> : <EdgeGlass {...view} />}
             </g>
           </g>
           <circle r={radius} className="rim" />

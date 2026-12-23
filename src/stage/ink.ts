@@ -44,7 +44,8 @@ export function wash(color: THREE.ColorRepresentation, options: { finish?: Finis
   })
 }
 
-export type Tint = 'zone' | 'clash'
+/** `line` inks the edges of a zone, so that its shape can be seen through its flat tint. */
+export type Tint = 'zone' | 'line' | 'clash'
 
 export class InkRenderer {
   private readonly gl: THREE.WebGLRenderer
@@ -72,14 +73,14 @@ export class InkRenderer {
     this.light = target({ minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
     this.tints = target({ depthBuffer: false })
 
-    const mask = (r: number, g: number) => new THREE.ShaderMaterial({
+    const mask = (r: number, g: number, b = 0) => new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
-      uniforms: { depth: { value: this.shapes.depthTexture }, tint: { value: new THREE.Vector4(r, g, 0, 1) } },
+      uniforms: { depth: { value: this.shapes.depthTexture }, tint: { value: new THREE.Vector4(r, g, b, 1) } },
       vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `precision highp float; uniform highp sampler2D depth; uniform vec4 tint; out vec4 ink;
         void main() { if (gl_FragCoord.z > texelFetch(depth, ivec2(gl_FragCoord.xy), 0).r + 1e-5) discard; ink = tint; }`,
     })
-    this.masks = { zone: mask(1, 0), clash: mask(0, 1) }
+    this.masks = { zone: mask(1, 0), line: mask(1, 0, 1), clash: mask(0, 1) }
 
     const [paint, shape] = this.shapes.textures
     this.mix = new THREE.ShaderMaterial({
@@ -203,6 +204,7 @@ void main() {
   float covered = max(tint.r, tint.g);
   c = mix(c, INK, ink);
   c = mix(c, zone, covered * mix(0.66, 0.45, ink));
+  if (tint.b > 0.5) c = mix(c, BLUE_LINE, 0.85);
   if (edge > 0.0) {
     vec2 d = 1.2 * px / size; float red = tint.g;
     red = max(red, max(max(texture(tints, uv + vec2(d.x, 0)).g, texture(tints, uv - vec2(d.x, 0)).g), max(texture(tints, uv + vec2(0, d.y)).g, texture(tints, uv - vec2(0, d.y)).g)));

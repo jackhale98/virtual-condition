@@ -1,5 +1,6 @@
 import { type CylinderState, lineUp, type ReleaseStep, type Vec2, type WorstPair } from '../engine'
 import { exaggerate, move, type ShownCylinder } from './exaggerate'
+import { latest, makeTracks } from './tracks'
 
 /** Heights on the stage in mm, measured from the bench mat. */
 export const HEIGHTS = { base: 16, pin: 26, pinTop: 42, cover: 14, float: 58, crate: 4 } as const
@@ -23,42 +24,19 @@ export type Pose = {
 }
 
 export type Stop = { at: number; label: string; step: ReleaseStep }
-export type Timeline = { duration: number; stops: Stop[]; poseAt: (t: number) => Pose }
+export type Timeline<P = Pose> = { duration: number; stops: Stop[]; poseAt: (t: number) => P }
 
 const TRACKS = { lift: HEIGHTS.float, coverAside: 0, baseAside: 0, gaugeAside: -1, crateAside: -1, rise: 0, align: 0, tip: 0, mark: 0, view: 0, clash: 0 }
-type Track = keyof typeof TRACKS
-
-const ease = (u: number) => u * u * (3 - 2 * u)
-
-/** Keeps a list of (time, value) keys for each thing that moves, and eases between them. */
-function makeTracks() {
-  const keys = Object.fromEntries(Object.entries(TRACKS).map(([k, v]) => [k, [[0, v]]])) as Record<Track, [number, number][]>
-  const last = (track: Track) => keys[track].at(-1)?.[1] ?? 0
-  return {
-    go(track: Track, from: number, seconds: number, to: number) {
-      keys[track].push([from, last(track)], [from + seconds, to])
-    },
-    jump(track: Track, at: number, to: number) {
-      keys[track].push([at, last(track)], [at, to])
-    },
-    at(track: Track, t: number): number {
-      const list = keys[track]
-      const next = list.findIndex(([time]) => time > t)
-      if (next < 0) return last(track)
-      const [[t0, v0], [t1, v1]] = [list[next - 1] ?? [0, 0], list[next] ?? [0, 0]]
-      return v0 === v1 ? v0 : v0 + (v1 - v0) * ease((t - t0) / (t1 - t0))
-    },
-  }
+const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
+  gauge: 'Gauge it',
+  assemble: 'Drop it on',
+  clash: 'Drop it on',
+  step: 'The step',
+  section: 'Cut through',
+  'step-section': 'Cut through',
+  scrap: 'Scrap bin',
 }
-
-const LABELS: Record<ReleaseStep['kind'], (step: ReleaseStep) => string> = {
-  seat: (s) => (s.kind === 'seat' ? `Seat on ${s.datum}` : ''),
-  gauge: () => 'Gauge it',
-  assemble: () => 'Drop it on',
-  clash: () => 'Drop it on',
-  section: () => 'Cut through',
-  scrap: () => 'Scrap bin',
-}
+export const labelOf = (step: ReleaseStep): string => (step.kind === 'seat' ? `Seat on ${step.datum}` : LABELS[step.kind])
 
 export type Script = { steps: ReleaseStep[]; worst: WorstPair; centers: readonly Vec2[]; factor: number; reference: number }
 
@@ -67,7 +45,7 @@ export function makeTimeline({ steps, worst, centers, factor, reference }: Scrip
   const show = exaggerate(factor, reference)
   const draw = (states: readonly CylinderState[]) => states.map((s, i) => show.cylinder(centers[i] as Vec2, s))
   const pins = draw(worst.pins)
-  const tracks = makeTracks()
+  const tracks = makeTracks(TRACKS)
   const { go, jump } = tracks
   const stops: Stop[] = []
   const counts: [number, number][] = [[0, 6]]
@@ -134,22 +112,18 @@ export function makeTimeline({ steps, worst, centers, factor, reference }: Scrip
         go('tip', t + 6, 0.6, 1)
         t += 7.4
         break
+      case 'step':
+      case 'step-section':
+        throw new Error(`A plate with holes has no "${step.kind}"`)
     }
-    stops.push({ at: t, label: LABELS[step.kind](step), step })
-  }
-
-  const latest = <T>(list: [number, T][], time: number): T => {
-    // A change at the very moment a step ends belongs to the next step.
-    const found = list.filter(([at]) => at < time).at(-1) ?? list[0]
-    if (!found) throw new Error('The timeline has no start')
-    return found[1]
+    stops.push({ at: t, label: labelOf(step), step })
   }
 
   return {
     duration: t,
     stops,
     poseAt(time) {
-      const at = (track: Track) => tracks.at(track, time)
+      const at = (track: keyof typeof TRACKS) => tracks.at(track, time)
       const scrapping = time >= swapAt
       const align = at('align')
       const { x, y, rotation } = worst.movement

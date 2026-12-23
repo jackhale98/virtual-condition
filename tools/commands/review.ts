@@ -8,7 +8,7 @@ import theme from '../../src/theme.css?raw'
 import { topicsOf } from '../../src/puzzle/load'
 import { reviewFile } from '../check'
 import { checkFolder, handbookPages, pick, root } from '../files'
-import { Packet } from '../Packet'
+import { HandbookPacket, Packet } from '../Packet'
 import styles from '../packet.css?raw'
 
 /** The letters go inside the page, so that a packet is a single file that can be kept or sent. */
@@ -21,6 +21,12 @@ export default function run(args: string[]): number {
   const out = resolve(at < 0 ? join(root, 'review') : args[at + 1] ?? 'review')
   const pages = handbookPages()
   mkdirSync(out, { recursive: true })
+  const write = (name: string, title: string, body: string) => {
+    const file = join(out, `${name}.html`)
+    writeFileSync(file, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}: review packet</title><style>${fonts}${drawing}${styles}</style></head><body>${body}</body></html>\n`)
+    console.log(`✓ ${file}`)
+  }
+  write('handbook', 'Handbook', renderToStaticMarkup(createElement(HandbookPacket, { pages })))
   let failed = 0
   for (const folder of pick(at < 0 ? args : args.filter((_, i) => i !== at && i !== at + 1))) {
     const { puzzle, sweep, content, problems, review } = checkFolder(folder)
@@ -36,9 +42,7 @@ export default function run(args: string[]): number {
       pages: pages.filter((p) => topics.includes(p.page.id)),
       missing: puzzle.teaches.filter((topic) => !pages.some((p) => p.page.id === topic)),
     }))
-    const file = join(out, `${folder}.html`)
-    writeFileSync(file, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${puzzle.title}: review packet</title><style>${fonts}${drawing}${styles}</style></head><body>${body}</body></html>\n`)
-    console.log(`✓ ${file}`)
+    write(folder, puzzle.title, body)
   }
   return failed ? 1 : 0
 }

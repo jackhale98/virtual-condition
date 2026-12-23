@@ -6,6 +6,12 @@
 .drawing .frame, .drawing .basic { fill: var(--paper); }
 .drawing .around { fill: var(--paper); }
 .drawing .hidden { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 7 4; }
+.drawing .faint { fill: none; stroke: var(--ink); stroke-width: 1; }
+.drawing .own-edge { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
+.drawing .reach-line { fill: none; stroke: transparent; stroke-width: 44; stroke-linejoin: round; }
+.drawing .pick:hover .reach-line { stroke: rgb(31 63 168 / 0.09); }
+.drawing .pick:focus-visible .reach-line { stroke: rgb(31 63 168 / 0.3); }
+.drawing.placing .reach-line.target { stroke: rgb(31 63 168 / 0.17); stroke-width: 44; stroke-dasharray: none; fill: none; }
 .drawing .center { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 14 3 4 3; }
 .drawing .yours { color: var(--blue); }
 .drawing .yours .ink { color: var(--ink); }

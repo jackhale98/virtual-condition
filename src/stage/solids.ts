@@ -11,14 +11,27 @@ const SEGMENTS = 72
 const minus = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
 const dot = (a: Vec2, b: Vec2) => a[0] * b[0] + a[1] * b[1]
 
-function flatSides(points: readonly Vec2[]): Side[] {
-  return points.map((a, i) => {
+/** Sides that meet at less than about 25 degrees count as one curve when `smooth`, so no line is inked between them. */
+function flatSides(points: readonly Vec2[], smooth = false): Side[] {
+  const sides = points.map((a, i): Side => {
     const b = points[(i + 1) % points.length] as Vec2
     const [dx, dy] = minus(b, a)
     const length = Math.hypot(dx, dy) || 1
     const n: Vec2 = [dy / length, -dx / length]
     return { a, b, na: n, nb: n }
   })
+  if (!smooth) return sides
+  const between = (one: Side, other: Side): Vec2 | undefined => {
+    if (dot(one.na, other.na) < 0.9) return undefined
+    const [x, y]: Vec2 = [one.na[0] + other.na[0], one.na[1] + other.na[1]]
+    const length = Math.hypot(x, y)
+    return [x / length, y / length]
+  }
+  return sides.map((side, i) => ({
+    ...side,
+    na: between(sides.at(i - 1) as Side, side) ?? side.na,
+    nb: between(side, sides[(i + 1) % sides.length] as Side) ?? side.nb,
+  }))
 }
 
 function roundSides(at: Vec2, radius: number): Side[] {
@@ -153,6 +166,20 @@ export function plate(outline: readonly Vec2[], holes: readonly ShownCylinder[],
   return extrude(flatSides(outline), holes, z0, z0 + height, cut)
 }
 
+/** A plate whose curved sides stay smooth. `under` is its outline at the bottom, where that differs because a wall leans. */
+export function curvedPlate(outline: readonly Vec2[], z0: number, height: number, options: { under?: readonly Vec2[] | undefined; cut?: Cut | undefined } = {}): Solid {
+  const { under, cut } = options
+  const top = flatSides(outline, true)
+  if (!under) return extrude(top, [], z0, z0 + height, cut)
+  if (under.length !== outline.length) throw new Error('Both ends of a wall need the same number of points')
+  const body = new Mesher()
+  const bottom = flatSides(under, true)
+  top.forEach((side, i) => { body.wall(side, bottom[i] as Side, z0, z0 + height) })
+  body.cap(outline, [], z0 + height, 1)
+  body.cap(under, [], z0, -1)
+  return { body: body.geometry() }
+}
+
 /** Moves every side of a convex outline out by the same distance, or in when it is negative. */
 export function offsetOutline(outline: readonly Vec2[], by: number): Vec2[] {
   const sides = flatSides(outline)
@@ -171,7 +198,7 @@ export function bow(outline: readonly Vec2[], holes: readonly ShownCylinder[], z
     return Array.from({ length: steps }, (_, n): Vec2 => [a[0] + ((b[0] - a[0]) * n) / steps, a[1] + ((b[1] - a[1]) * n) / steps])
   })
   const half = Math.max(...outline.map(([x]) => Math.abs(x)))
-  const solid = plate(fine, holes, z0, height)
+  const solid = extrude(flatSides(fine, true), holes, z0, z0 + height)
   const at = solid.body.getAttribute('position')
   for (let i = 0; i < at.count; i++) if (at.getZ(i) === z0) at.setZ(i, z0 + rise * (1 - (at.getX(i) / half) ** 2))
   return solid
@@ -204,4 +231,47 @@ export function rod(a: readonly [number, number, number], b: readonly [number, n
 export function slab(points: readonly Vec2[], z0: number, height: number, cut?: Cut): THREE.BufferGeometry | undefined {
   const sides = cut ? cutSides(flatSides(points), [], cut) : flatSides(points)
   return sides.length > 2 ? extrude(sides, [], z0, z0 + height).body : undefined
+}
+
+type Point = readonly [number, number, number]
+type Segment = readonly [Point, Point]
+
+/** A line along an outline at one height. */
+export function rim(points: readonly Vec2[], z: number, closed: boolean): Segment[] {
+  return points.flatMap(([x, y], i): Segment[] => {
+    const next = points[i + 1] ?? (closed ? points[0] : undefined)
+    return next ? [[[x, y, z], [...next, z]]] : []
+  })
+}
+
+/** The edges of an upright wall: along its foot, along its top, and up every corner that is not part of a curve. */
+export function frame(points: readonly Vec2[], z0: number, z1: number, closed: boolean): Segment[] {
+  const corner = (i: number) => {
+    const [before, at, after] = [points[i - 1] ?? (closed ? points.at(-1) : undefined), points[i], points[i + 1] ?? (closed ? points[0] : undefined)]
+    if (!before || !at || !after) return true
+    const [a, b] = [minus(at, before), minus(after, at)]
+    return dot(a, b) < 0.9 * Math.hypot(...a) * Math.hypot(...b)
+  }
+  const up = points.flatMap(([x, y], i): Segment[] => (corner(i) ? [[[x, y, z0], [x, y, z1]]] : []))
+  return [...rim(points, z0, closed), ...rim(points, z1, closed), ...up]
+}
+
+/** Thin lines that look the same from every side. Each is two crossed ribbons, which is far quicker to build than a tube. */
+export function wires(segments: readonly Segment[], width = 0.55): THREE.BufferGeometry {
+  const at: number[] = []
+  const [along, one, other] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  for (const [a, b] of segments) {
+    along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()
+    one.set(0, 0, 1)
+    if (Math.abs(along.z) > 0.9) one.set(1, 0, 0)
+    other.crossVectors(along, one).setLength(width / 2)
+    one.crossVectors(other, along).setLength(width / 2)
+    for (const { x, y, z } of [one, other]) {
+      const [p, q, r, s] = [[a[0] - x, a[1] - y, a[2] - z], [a[0] + x, a[1] + y, a[2] + z], [b[0] + x, b[1] + y, b[2] + z], [b[0] - x, b[1] - y, b[2] - z]] as const
+      at.push(...p, ...q, ...r, ...p, ...r, ...s)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  return g
 }

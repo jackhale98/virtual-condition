@@ -35,6 +35,32 @@ describe.each(complete)('under-control audit: %s', (_name, part) => {
   })
 })
 
+describe('the sizes that no frame gives', () => {
+  const plates: [string, Part][] = [['holes', plate([located])], ['a curved edge', curvedPlate([frame('profile-of-a-surface')])]]
+
+  it.each(plates)('a plate with %s must say how thick it is', (_name, part) => {
+    const { thickness, ...without } = part
+    expect(thickness).toBeDefined()
+    expect(findLoose(without)).toEqual([{ feature: 'face', detail: 'Nothing says how thick the part is.' }])
+    expect(checkDrawing(without).map((h) => h.rule)).toEqual(['uncontrolled'])
+  })
+
+  it('pins must say how far they stand out', () => {
+    const part = plate([located])
+    const pins = (height?: { min: number; max: number }): Part => ({
+      ...part, features: part.features.map((f) => (f.kind === 'cylinders' ? { ...f, material: 'external' as const, ...(height && { height }) } : f)),
+    })
+    expect(findLoose(pins())).toEqual([{ feature: 'tested', detail: 'Nothing says how far it stands out.' }])
+    expect(findLoose(pins({ min: 25.5, max: 26.5 }))).toEqual([])
+  })
+
+  it('limits must be in order there too', () => {
+    for (const thickness of [{ min: 14, max: 14 }, { min: 14.2, max: 13.8 }, { min: 0, max: 14 }]) {
+      expect(checkDrawing({ ...plate([located]), thickness }).map((h) => h.rule)).toContain('size-limits-in-order')
+    }
+  })
+})
+
 describe('what is still free', () => {
   const detail = (part: Part) => findLoose(part).map((l) => l.detail)
   const datums = (...names: string[]) => names.map((letter) => ({ letter }))

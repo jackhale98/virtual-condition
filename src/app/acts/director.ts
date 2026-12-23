@@ -1,0 +1,30 @@
+import type { Vec2 } from '../../engine'
+import type { Scenery } from '../../stage/scenery'
+import type { Point3 } from '../../stage/stage'
+import type { LensView } from '../Lens'
+import type { Note } from '../words'
+import type { PinScene, Scene } from './types'
+
+export type Project = (point: Point3) => Vec2
+
+/** One moment of a scene, worked out for the stage, the lens and the tags. */
+export type Moment<L> = {
+  look: L
+  /** From the usual view, 0, to looking straight at the cut, 1. */
+  view: number
+  /** Where a place the lens can look at is now, and where it belongs on a perfect part. */
+  spot: (index: number) => { now: Point3; home: Point3 } | undefined
+  lens: (index: number) => LensView | undefined
+  /** Where the string of a tag is tied. */
+  tie: (note: Note, project: Project) => Point3 | undefined
+  /** Datum letters that stand on the bench. */
+  flags?: readonly { letter: string; at: Point3 }[] | undefined
+}
+
+/** The bench half of an act. */
+export type Director<S extends Scene | PinScene, L> = {
+  scenery: (plan: S['plan']) => Scenery<L>
+  /** The places the lens can look at. `where` finishes "Magnifying lens on". */
+  spots: (plan: S['plan']) => readonly { name: string; where: string; next: string }[]
+  moment: (scene: S, phase: number) => Moment<L>
+}

@@ -9,7 +9,7 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
   names: Names
 }
 
-/** What to call things when talking about this puzzle: the player's part, and one of what it goes over. */
+/** What to call things when talking about this puzzle: the player's part, and the pin it goes over or the part it must match. */
 export type Names = { part: string; mate: string }
 
 const ROUND: readonly Characteristic[] = ['position', 'perpendicularity', 'concentricity']
@@ -46,10 +46,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
         : [plateWithHoles, 'holes', spec.holes] as const
       // A callout with no count covers only the feature it points to.
       const { size, count = 1, controls = {} } = callout
-      return build({ id, rect: spec.layout.rect, size, statedCount: count, controls: toControls(controls, feature) })
+      return build({ id, ...spec.layout, size, statedCount: count, controls: toControls(controls, feature) })
     }
     case 'plate-with-curved-edge':
-      return plateWithCurvedEdge({ id, controls: toControls(spec.edge.controls ?? {}, 'edge') })
+      return plateWithCurvedEdge({ id, ...spec.layout, controls: toControls(spec.edge.controls ?? {}, 'edge') })
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -97,7 +97,8 @@ export function loadPuzzle(text: string): Puzzle {
   const file = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
-  const mate = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0] ?? 'pin'
+  const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
+  const mate = pin ?? parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ') ?? 'pin'
   return {
     ...file,
     names: { part: player.part.replaceAll('-', ' '), mate },
@@ -121,4 +122,4 @@ export function answerToPart(puzzle: Puzzle, answer: Answer): Part {
 export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>): string[] => [...new Set([...teaches, ...player.tools])]
 
 /** Whether this version can draw a puzzle and act it out. */
-export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => r.type === 'assembles')
+export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => r.type === 'assembles' || r.type === 'max-step')
