@@ -292,7 +292,25 @@ This is shortened. The complete files are in `puzzles/`.
 
 Puzzles 13 to 16 already run in the engine. They wait only for drawings and scenes.
 
-**For M4: draw from the features, not from the puzzle.** The engine takes any list of features, but the drawing sheet and the stage only know a plate with one pattern. Teach both to draw each feature kind (face, pattern, edge, turned surface) before adding scenes, so that later puzzles with known features stay data.
+**For M4: draw from the features, not from the puzzle.** The engine works from a list of features, but the drawing sheet and the stage only know a plate with one pattern. Teach both to draw each feature kind (face, pattern, edge, turned surface) before adding scenes, so that later puzzles with known features stay data.
+
+### Shapes and assemblies
+
+The engine does not judge solid models. It judges features (faces, hole and pin patterns, edges, turned surfaces) and how they are toleranced, so the rest of a part's shape is only for show and can be as elaborate as the artwork allows.
+
+*Checked on 23 December 2026* by giving the engine parts that no puzzle uses:
+
+| Case | Engine | Puzzle file, drawing and 3D |
+|---|---|---|
+| Bolt circles of 6 and 12, five holes at uneven places, two holes in a row | Works | Not yet: the file can only ask for four holes in a rectangle |
+| One cover that must fit two other parts | Works, one pair at a time | Not yet |
+| Curved edges, shafts in two bearings | Works | M4 |
+| A single pin and hole | Refused: tilt decides and is not modelled | M4, puzzle 5 |
+| Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
+| Slots, tabs and thicknesses (width features) | No such feature kind | M4 needs thickness for puzzles 3 and 6. **Slots and tabs are in no package yet** |
+| Holes in a side face, or at an angle | Hole centers lie in the seating face only | **In no package yet** |
+| Tolerances that add up through several parts | Not modelled | Package 6 |
+| Freeform and flexible parts | Not modelled | Out of scope |
 
 ### Authoring commands
 
@@ -522,6 +540,7 @@ The working rules are in `CLAUDE.md`. Do not start M4 until the owner has approv
 > Read PLAN.md, then `tools/check.ts` and `src/app/PuzzleScreen.tsx`. Here is what I found in puzzle 8's packet, and what the test players said: ___. Fix that first, then start M4 with puzzles 13 and 14.
 
 Known gaps to pick up later:
+- Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).
 - The stage and the drawing only know plates with a hole or pin pattern. Puzzles 13 to 16 need their own drawing layouts and scenes, and release steps for `max_step` and `max_fim`.
 - The profile drawing for puzzles 13 and 14 needs a "between" note (D ↔ E). The engine does not model it yet.
 - A second frame that adds nothing, such as perpendicularity looser than the position above it, still gets full marks. The owner is asked about this in puzzle 8's packet.
