@@ -1,11 +1,20 @@
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
-const eslint = new ESLint()
+// The files named below do not exist, so type-aware linting is switched off for them.
+const eslint = new ESLint({
+  overrideConfig: {
+    files: ['src/**/*.ts'],
+    languageOptions: { parserOptions: { projectService: false } },
+    rules: { '@typescript-eslint/no-floating-promises': 'off' },
+  },
+})
 
 async function errorsFor(code: string, filePath: string) {
   const results = await eslint.lintText(code, { filePath })
-  return results.flatMap((r) => r.messages).filter((m) => m.ruleId === 'no-restricted-imports')
+  const messages = results.flatMap((r) => r.messages)
+  expect(messages.filter((m) => m.fatal)).toEqual([])
+  return messages.filter((m) => m.ruleId === 'no-restricted-imports')
 }
 
 describe('folder boundaries', () => {

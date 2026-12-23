@@ -6,12 +6,17 @@ import type { Vec2 } from '../../src/engine/model/types'
 
 /** Slow, simple reference: three nested ternary searches. Valid because the objective is convex. */
 function bruteForce(points: Vec2[], offsets: Vec2[], clearances: number[]): number {
+  const flat = points.map(([px, py], i) => {
+    const [ex, ey] = offsets[i] as Vec2
+    return { px, py, ex, ey, c: clearances[i] as number }
+  })
   const objective = (x: number, y: number, t: number) => {
     let worst = -Infinity
-    for (let i = 0; i < points.length; i++) {
-      const [px, py] = points[i] as Vec2
-      const [ex, ey] = offsets[i] as Vec2
-      worst = Math.max(worst, Math.hypot(ex + x - t * py, ey + y + t * px) - (clearances[i] as number))
+    for (const { px, py, ex, ey, c } of flat) {
+      const a = ex + x - t * py
+      const b = ey + y + t * px
+      const v = Math.sqrt(a * a + b * b) - c
+      if (v > worst) worst = v
     }
     return worst
   }
@@ -71,10 +76,10 @@ describe('bestFit', () => {
     }
   })
 
-  it('is unaffected by moving one part as a whole', () => {
+  it('is unaffected by moving one part as a whole', async () => {
     const points = patterns['uneven five'] as Vec2[]
     const small = fc.double({ min: -0.3, max: 0.3, noNaN: true })
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.tuple(small, small), { minLength: 5, maxLength: 5 }),
         small, small, fc.double({ min: -0.004, max: 0.004, noNaN: true }),

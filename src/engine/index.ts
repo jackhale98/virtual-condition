@@ -1,2 +1,10 @@
-/** Placeholder until milestone M1. */
-export {}
+export * from './model/types'
+export * from './bounds/bounds'
+export { checkDrawing } from './rules/check'
+export { rules } from './rules/library'
+export type { Rule, RuleHit, RuleKind } from './rules/types'
+export { bestFit, type Fit } from './judge/fit'
+export { bell, createRandom } from './judge/random'
+export { conforms, EPSILON, passesGauge } from './judge/conform'
+export { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './judge/worst'
+export { createJudge, JudgeDisagreement, type Outcome, type Verdict } from './judge/judge'
