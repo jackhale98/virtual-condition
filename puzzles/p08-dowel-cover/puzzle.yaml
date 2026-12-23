@@ -9,6 +9,7 @@ parts:
     use: plate-with-pins
     layout: { rect: [80, 80] }
     pins:
+      called: dowel
       size: [9.8, 10.0]
       count: 4
       controls: { position: { value: 0.1, modifier: M, datums: [A] } }

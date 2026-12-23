@@ -6,7 +6,11 @@ import { type Answer, puzzleFile, type PuzzleFile } from './schema'
 
 export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'player' | 'reference' | 'expect' | 'hints'> & {
   problem: Problem
+  names: Names
 }
+
+/** What to call things when talking about this puzzle: the player's part, and one of what it goes over. */
+export type Names = { part: string; mate: string }
 
 const ROUND: readonly Characteristic[] = ['position', 'perpendicularity', 'concentricity']
 
@@ -93,8 +97,10 @@ export function loadPuzzle(text: string): Puzzle {
   const file = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
+  const mate = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0] ?? 'pin'
   return {
     ...file,
+    names: { part: player.part.replaceAll('-', ' '), mate },
     problem: {
       parts,
       player,

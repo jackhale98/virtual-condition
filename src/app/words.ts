@@ -2,6 +2,7 @@ import {
   bonus, controlsOn, featureBounds, firstSegment, outsideZone, type Part, patternHold, type ReleaseStep, requireFeature, type Verdict, zoneDiameter,
 } from '../engine'
 import { formatMm } from '../drawing/format'
+import type { Names } from '../puzzle/load'
 import { axisFrames, bodyLimits } from '../stage/example'
 
 export type Note = { head: string; body: string; about: 'zone' | 'boundary' | 'loose' | 'lean' | 'outline' | 'face' }
@@ -62,7 +63,7 @@ export function boundsNotes(part: Part, featureId: string, size: number, view: V
     }
   }
 
-  if (stated > total) loose('Too many holes', `The callout says ${stated}, but the cover has ${total} holes.`)
+  if (stated > total) loose('Too many holes', `The callout says ${stated}, but the ${part.id.replaceAll('-', ' ')} has ${total} holes.`)
   else if (controls.length && stated < total) loose(`Only ${stated} of ${total} held`, 'The callout reaches no further, so the shop can put the rest anywhere.')
   else if (!controls.length) loose('Loose holes', 'Nothing holds the holes yet, so the shop can put them anywhere.')
   else if (controls.some((c) => c.target.attach === 'surface')) loose('On the surface', 'This frame points at the wall of a hole, so it does not control the axis.')
@@ -87,8 +88,8 @@ export type ShopNote = { title: string; tone: 'good' | 'fair' | 'bad'; lines: st
 /** The most places a small number needs, so that a miss of 0.001 is not rounded away. */
 const mm = (value: number) => formatMm(Math.abs(value) < 5e-4 ? 0 : value)
 
-/** What the shop writes back after making the worst cover the drawing allows. */
-export function verdictNote(verdict: Verdict, drawing: Part, featureId: string): ShopNote {
+/** What the shop writes back after making the worst part the drawing allows. */
+export function verdictNote(verdict: Verdict, drawing: Part, featureId: string, { part, mate }: Names): ShopNote {
   const { outcome, rules, margin = 0, worst, score = 0, rejected } = verdict
   if (outcome === 'sent-back') {
     const [first] = rules
@@ -106,7 +107,7 @@ export function verdictNote(verdict: Verdict, drawing: Part, featureId: string):
   if (outcome === 'jams') {
     return {
       title: `Fails by ${mm(-margin)}`, tone: 'bad',
-      lines: [`We made this cover to your drawing. ${made}`, `The dowels are ⌀${mm(pin?.size ?? 0)} and ${off(pin)} off the other way, as their drawing allows. The cover stops on top of them.`],
+      lines: [`We made this ${part} to your drawing. ${made}`, `The ${mate}s are ⌀${mm(pin?.size ?? 0)} and ${off(pin)} off the other way, as their drawing allows. The ${part} stops on top of them.`],
     }
   }
   if (outcome === 'wasteful') {
@@ -117,7 +118,7 @@ export function verdictNote(verdict: Verdict, drawing: Part, featureId: string):
     return {
       title: 'Fits, but wasteful', tone: 'fair',
       lines: [
-        'Every cover you accept drops on.',
+        `Every ${part} you accept drops on.`,
         `But inspection scrapped ${scrapped} of every 100 good ones.${outside > 5e-4 ? ` This one fits, yet a hole is ${mm(outside)} outside your zone.` : ''}`,
       ],
     }
@@ -125,23 +126,23 @@ export function verdictNote(verdict: Verdict, drawing: Part, featureId: string):
   return {
     title: 'They all fit', tone: 'good',
     lines: [
-      `We made the worst cover you allow. ${made}`,
-      margin < 5e-4 ? 'It just touches the worst dowels and still drops on. No good cover is wasted.' : `It drops on with ${mm(margin)} to spare.`,
+      `We made the worst ${part} you allow. ${made}`,
+      margin < 5e-4 ? `It just touches the worst ${mate}s and still drops on. No good ${part} is wasted.` : `It drops on with ${mm(margin)} to spare.`,
     ],
   }
 }
 
 /** One line under the picture for each step of the release. */
-export function stepWords(step: ReleaseStep): string {
+export function stepWords(step: ReleaseStep, { part, mate }: Names): string {
   switch (step.kind) {
-    case 'seat': return `The cover settles on datum ${step.datum}. That stops ${6 - step.left} of its 6 movements.`
+    case 'seat': return `The ${part} settles on datum ${step.datum}. That stops ${6 - step.left} of its 6 movements.`
     case 'gauge': return `Fixed pins at your virtual condition, ⌀${mm(step.diameter)}, still enter every hole.`
-    case 'assemble': return 'The worst dowels their drawing allows. The cover goes all the way down.'
-    case 'clash': return 'The worst dowels their drawing allows. The cover stops on top of them.'
+    case 'assemble': return `The worst ${mate}s their drawing allows. The ${part} goes all the way down.`
+    case 'clash': return `The worst ${mate}s their drawing allows. The ${part} stops on top of them.`
     case 'section': return step.margin < -5e-4 ? `Cut open where it is tightest. The overlap is ${mm(-step.margin)} on diameter.`
-      : step.margin < 5e-4 ? 'Cut open where it is tightest. Hole and dowel just touch.'
+      : step.margin < 5e-4 ? `Cut open where it is tightest. Hole and ${mate} just touch.`
       : `Cut open where it is tightest. There is ${mm(step.margin)} to spare on diameter.`
-    case 'scrap': return 'This cover fits too, but it does not meet your drawing, so it is scrapped.'
+    case 'scrap': return 'This one fits too, but it does not meet your drawing, so it is scrapped.'
   }
 }
 

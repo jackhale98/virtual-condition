@@ -279,6 +279,21 @@ expect:
 
 This is shortened. The complete files are in `puzzles/`.
 
+### What a new puzzle needs
+
+**Answers are never stored as the test of a solution.** The engine works out the bounds of whatever the player draws, then looks for a legal part that fails. The reference answer in the file does two smaller jobs: it is the 100% mark for the score, and a claim for `puzzle:check` to try to disprove.
+
+| To add | Work |
+|---|---|
+| The same kind of part and function, with other sizes, spacing, words or tolerances | One `puzzle.yaml`, no code. Checked on 23 December 2026 with a 136 × 84 plate on ⌀6 studs, played through the real interface |
+| A new shape | A builder in `src/parts/`, plus its drawing layout and its solid |
+| A new kind of function, such as least wall thickness | One case in `judge/requirements.ts` with a formula and a search that must agree, plus its release step |
+| A new kind of feature | All of the above, and what holds it in `rules/audit.ts` |
+
+Puzzles 13 to 16 already run in the engine. They wait only for drawings and scenes.
+
+**For M4: draw from the features, not from the puzzle.** The engine takes any list of features, but the drawing sheet and the stage only know a plate with one pattern. Teach both to draw each feature kind (face, pattern, edge, turned surface) before adding scenes, so that later puzzles with known features stay data.
+
 ### Authoring commands
 
 | Command | Does |

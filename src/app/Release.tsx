@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Timeline } from '../stage/timeline'
 import { useSize } from './hooks'
 import type { ShopNote } from './words'
+import type { Names } from '../puzzle/load'
 import { stepWords } from './words'
 
 /** Runs the release from start to end. Without motion it stands still, and the player steps through it. */
@@ -42,12 +43,12 @@ export function usePlayer(timeline: Timeline | undefined, calm: boolean) {
   }
 }
 
-type BarProps = { timeline: Timeline; time: number; playing: boolean; left: number | undefined; onSeek: (time: number) => void; onToggle: () => void; onStep: (index: number) => void }
+type BarProps = { names: Names; timeline: Timeline; time: number; playing: boolean; left: number | undefined; onSeek: (time: number) => void; onToggle: () => void; onStep: (index: number) => void }
 
 const INSET = 24
 
 /** The strip under the bench while a release plays: play, drag through it, or jump to a step. */
-export function ReleaseBar({ timeline, time, playing, left, onSeek, onToggle, onStep }: BarProps) {
+export function ReleaseBar({ names, timeline, time, playing, left, onSeek, onToggle, onStep }: BarProps) {
   const box = useRef<HTMLDivElement>(null)
   const pressed = useRef(0)
   const { width } = useSize(box)
@@ -61,7 +62,7 @@ export function ReleaseBar({ timeline, time, playing, left, onSeek, onToggle, on
         <svg width="30" height="30" viewBox="-15 -15 30 30" aria-hidden="true">{playing ? <path d="M-8,-9h5.5v18h-5.5zM2.5,-9H8v18h-5.5z" /> : <path d="M-6.5,-10L10,0L-6.5,10Z" />}</svg>
       </button>
       <div className="release-steps">
-        <p className="release-words">{step ? stepWords(step.step) : ''}</p>
+        <p className="release-words">{step ? stepWords(step.step, names) : ''}</p>
         <div className="rule by-part" ref={box}>
           <div className="rule-body">
             <input type="range" min={0} max={duration} step={0.05} value={time} aria-label="Move through the release" aria-valuetext={step?.label} onChange={(e) => { onSeek(Number(e.target.value)) }}

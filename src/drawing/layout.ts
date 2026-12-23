@@ -54,7 +54,7 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   const outline = part.features.find((f): f is Edge => f.kind === 'edge')
   if (!pattern || !outline) throw new Error(`${part.id} needs a pattern and an outline to be drawn`)
   const pins = pattern.material === 'external'
-  const span = 2 * Math.max(...outline.stations.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))))
+  const [across, up] = [0, 1].map((k) => 2 * Math.max(...outline.stations.map((s) => Math.abs(s[k as 0 | 1])))) as [number, number]
 
   const text = width < 400 ? 15 : 16
   const shape = (control: Control) => frameShape(control, text)
@@ -65,14 +65,14 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
 
   // The views take all the room the callouts leave.
   const depth = THICKNESS + (pins ? PIN_HEIGHT : 0)
-  const plate = Math.max(60, Math.min(height - least - bottom, (width - left - right) / (1 + 0.27 + depth / span)))
-  const scale = plate / span
-  const spare = Math.max(0, height - least - bottom - plate)
+  const scale = Math.max(60 / Math.max(across, up), Math.min((height - least - bottom) / up, (width - left - right) / (1.27 * across + depth)))
+  const [plateWidth, plateHeight] = [across * scale, up * scale]
+  const spare = Math.max(0, height - least - bottom - plateHeight)
   const top = least + spare * 0.6
-  const between = Math.max(0.27 * plate, Math.min(110, width - left - right - plate - depth * scale))
-  const front: Box = { x: left, y: top, width: plate, height: plate }
-  const side: Box = { x: left + plate + between, y: top, width: depth * scale, height: plate }
-  const holes = pattern.centers.map(([x, y]): Vec2 => [front.x + plate / 2 + x * scale, front.y + plate / 2 - y * scale])
+  const between = Math.max(0.27 * plateWidth, Math.min(110, width - left - right - plateWidth - depth * scale))
+  const front: Box = { x: left, y: top, width: plateWidth, height: plateHeight }
+  const side: Box = { x: left + plateWidth + between, y: top, width: depth * scale, height: plateHeight }
+  const holes = pattern.centers.map(([x, y]): Vec2 => [front.x + plateWidth / 2 + x * scale, front.y + plateHeight / 2 - y * scale])
 
   const radius = Math.max(5, (pattern.size.max / 2) * scale)
   const [first] = holes
@@ -89,7 +89,7 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   const onSize = place('size', callout.x, callout.y + 11)
   const surface = controls.filter((c) => c.target.attach === 'surface').map(shape)
   const surfaceWidth = Math.max(0, ...surface.map((f) => f.width))
-  const onSurface = place('surface', Math.max(4, front.x + plate / 2 - surfaceWidth / 2), front.y + plate / 2 - (surface.length * line) / 2)
+  const onSurface = place('surface', Math.max(4, front.x + plateWidth / 2 - surfaceWidth / 2), front.y + plateHeight / 2 - (surface.length * line) / 2)
 
   const locked = (feature: string | undefined, characteristic: string) =>
     part.controls.find((c) => c.target.feature === feature && c.characteristic === characteristic)
@@ -105,14 +105,14 @@ export function layoutPlate(part: Part, width: number, height: number): PlateLay
   const outlineFrame = put(locked(outline.id, 'profile-of-a-surface'), (s) => [6, Math.max(callout.y + 11 + line, top - 30 - s.height * 1.8)])
   const profile = outlineFrame && { ...outlineFrame, lead: leadBetween(outlineFrame.x + outlineFrame.shape.width + 14, holes.map(([x]) => x), radius + 6, front.x + front.width - 6) }
   const flatness = put(locked(face?.feature, 'flatness'), (s) =>
-    [Math.min(width - s.width - 6, side.x + side.width / 2 - s.width / 2), top + plate + bottom - s.height - 10])
+    [Math.min(width - s.width - 6, side.x + side.width / 2 - s.width / 2), top + plateHeight + bottom - s.height - 10])
 
   const frameEnd = callout.y + 11 + onSize.length * line
   const datums: PlateLayout['datums'] = []
   // Usually under the start of the frame, but moved along if a long frame reaches over the profile callout.
   const clearOfProfile = profile ? profile.x + profile.shape.width + 20 : 0
   if (own) datums.push({ letter: own.letter, at: [Math.max(callout.x + 20, clearOfProfile), frameEnd], toward: 'down' })
-  if (face) datums.push({ letter: face.letter, at: [pins ? side.x + PIN_HEIGHT * scale : side.x + side.width, side.y + plate / 2], toward: pins ? 'left' : 'right' })
+  if (face) datums.push({ letter: face.letter, at: [pins ? side.x + PIN_HEIGHT * scale : side.x + side.width, side.y + plateHeight / 2], toward: pins ? 'left' : 'right' })
 
   const boxes: Record<string, Box> = {
     plate: front,

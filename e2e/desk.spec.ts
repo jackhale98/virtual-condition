@@ -94,7 +94,7 @@ test('the lens steps through the holes and can be held over one', async ({ page 
 test('the view turns with the arrow keys and can be reset', async ({ page }) => {
   const pages = page.getByRole('region', { name: 'In this puzzle' })
   await expect(pages).toBeVisible()
-  await page.getByRole('img', { name: /^The cover and the base/ }).focus()
+  await page.getByRole('img', { name: /^The cover and what it goes on/ }).focus()
   // The list of handbook pages gets out of the way once the player starts on something else.
   await expect(pages).toHaveCount(0)
   await page.keyboard.press('ArrowLeft')

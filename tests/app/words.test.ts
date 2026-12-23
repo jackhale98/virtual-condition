@@ -66,7 +66,7 @@ describe('live notes', () => {
 describe('the note from the shop', () => {
   const note = (answer: Answer) => {
     const drawing = answerToPart(puzzle, answer)
-    return verdictNote(judge(drawing), drawing, 'holes')
+    return verdictNote(judge(drawing), drawing, 'holes', puzzle.names)
   }
 
   it('says by how much it fails and which part it made', () => {
@@ -99,10 +99,31 @@ describe('the note from the shop', () => {
   })
 })
 
+// Nothing but the file should tell one puzzle's words from another's.
+describe('a puzzle with other parts', () => {
+  const text = readFileSync(join(import.meta.dirname, '../../puzzles/p08-dowel-cover/puzzle.yaml'), 'utf8')
+  const other = loadPuzzle(text.replace('called: dowel', 'called: stud').replaceAll(/\bcover\b(?=[:,\]\n])/g, 'motor-plate'))
+  const judgeOther = createJudge(other.problem)
+
+  it('is described with its own names throughout', () => {
+    expect(other.names).toEqual({ part: 'motor plate', mate: 'stud' })
+    for (const answer of [at({ modifier: 'M' }), at({}), at({ modifier: 'M', value: 0.3 }), at({ modifier: 'M' }, 6)]) {
+      const drawing = answerToPart(other, answer)
+      const verdict = judgeOther(drawing)
+      const words = [
+        ...verdictNote(verdict, drawing, 'holes', other.names).lines, ...boundsNotes(drawing, 'holes', 10.4).map((n) => n.body),
+        ...releaseSteps(drawing, 'holes', verdict).map((step) => stepWords(step, other.names)),
+      ].join(' ')
+      expect(words).not.toMatch(/dowel|\bcover\b/i)
+      if (verdict.outcome === 'jams') expect(words).toMatch(/motor plate.*studs/)
+    }
+  })
+})
+
 describe('the words under each step', () => {
   const words = (answer: Answer) => {
     const drawing = answerToPart(puzzle, answer)
-    return releaseSteps(drawing, 'holes', judge(drawing)).map(stepWords)
+    return releaseSteps(drawing, 'holes', judge(drawing)).map((step) => stepWords(step, puzzle.names))
   }
 
   it('uses the numbers of this release', () => {

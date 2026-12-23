@@ -14,6 +14,8 @@ parts:
     # Distance between pin centers, across and up.
     layout: { rect: [70, 50] }
     pins:
+      # What the shop calls one of them.
+      called: stud
       size: [7.9, 8.0]
       count: 4
       controls: { position: { value: 0.1, modifier: M, datums: [A] } }

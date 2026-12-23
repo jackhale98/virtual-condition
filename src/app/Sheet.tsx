@@ -30,7 +30,7 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, r
   const { width, height } = useSize(box)
   const tab = (name: SheetName, part: Part, note: string) => (
     <button type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
-      {title(part.id)} <small>{note}</small>
+      {title(part.id.replaceAll('-', ' '))} <small>{note}</small>
     </button>
   )
   return (

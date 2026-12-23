@@ -39,7 +39,7 @@ const VIEWS: readonly [View, string][] = [['place', 'Place'], ['lean', 'Lean'], 
 
 export function PuzzleScreen({ entry }: { entry: Entry }) {
   const { puzzle, approved } = entry
-  const { problem, player, hints } = puzzle
+  const { problem, player, hints, names } = puzzle
   const feature = problem.player.feature
   const arrangement = useArrangement()
   const calm = useCalm()
@@ -176,8 +176,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
 
   const note: ShopNote | undefined = useMemo(() => {
     if (shop.at === 'broken') return { title: 'The game made a mistake', tone: 'fair', lines: ['This is our fault, not yours. Your drawing is safe.', shop.message] }
-    return result && verdictNote(result.verdict, result.drawing, feature)
-  }, [shop, result, feature])
+    return result && verdictNote(result.verdict, result.drawing, feature, names)
+  }, [shop, result, feature, names])
   // The note waits until the picture has shown what it says.
   const telling = film?.timeline.stops.find((s) => (result?.verdict.outcome === 'wasteful' ? s.step.kind === 'section' : s.step.kind === 'clash' || s.step.kind === 'assemble'))
   const [told, setTold] = useState<Shop>()
@@ -272,7 +272,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         readout={frame && current ? <MmEntry className="readout" label={`${nameOf(current)} tolerance, typed`} value={frame.value} onChange={(value) => { send({ type: 'edit', frame: current, set: { value }, gesture: 'type' }) }} /> : <span className="reading">–</span>}
         onChange={(value) => { if (current) send({ type: 'edit', frame: current, set: { value }, gesture: `slide-${heldMax === undefined ? 'key' : 'hold'}` }) }}
         onHold={(on) => { setHeldMax(on ? max : undefined); if (on) dispatch({ type: 'settle' }) }} />
-      <div className="made" role="group" aria-label="The example cover, as made">
+      <div className="made" role="group" aria-label={`The example ${names.part}, as made`}>
         <div className="made-views">
           {VIEWS.map(([name, words]) => <button key={name} type="button" aria-pressed={view === name} onClick={() => { setView(name); setShop(DESK) }}>{words}</button>)}
         </div>
@@ -312,14 +312,14 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const reasons = outcome === 'sent-back' ? [...new Set(result?.verdict.rules.slice(0, 2).flatMap((hit) => pageFor(RULE_PAGES[hit.rule]) ?? []))] : []
   const shopSlip = noteShown && (
     <ShopSlip note={note} left={covered + (small ? 12 : 24)}
-      small={score === undefined || outcome === 'jams' ? undefined : `Good covers accepted: ${Math.min(100, Math.round(score * 100))} of 100, from 2,000 random covers. How much they vary is our assumption, not factory data.`}>
+      small={score === undefined || outcome === 'jams' ? undefined : `Good parts accepted: ${Math.min(100, Math.round(score * 100))} of 100, from 2,000 random ones. How much they vary is our assumption, not factory data.`}>
       {reasons.map(({ page }) => <button key={page.id} type="button" className="read-more" onClick={() => { readPage(page.id) }}>Read about {/^[A-Z]{2}/.test(page.title) ? page.title : page.title.toLowerCase()}</button>)}
     </ShopSlip>
   )
 
   const benchView = (
     <Suspense fallback={<div className="bench waiting" />}>
-      <Bench scene={scene} feature={feature} outline={outline} centers={centers} show={show} notes={notes} covered={covered} small={small} calm={calm}>
+      <Bench scene={scene} names={names} feature={feature} outline={outline} centers={centers} show={show} notes={notes} covered={covered} small={small} calm={calm}>
         {!film && arrangement !== 'phone' && shopSlip}
       </Bench>
     </Suspense>
@@ -381,7 +381,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       {book && <BookDialog id={book.id} onOpen={(id) => { setBook({ id }) }} onClose={() => { setBook(undefined); setRead(loadRead()) }} />}
       <footer className="rail bottom">
         {arrangement === 'phone' && <>{shopSlip}{!film && editor}</>}
-        {film && pose ? <ReleaseBar timeline={film.timeline} time={play.time} playing={play.playing} left={step?.step.kind === 'scrap' ? undefined : pose.left} onSeek={play.seek} onToggle={play.toggle} onStep={play.step} /> : rules}
+        {film && pose ? <ReleaseBar names={names} timeline={film.timeline} time={play.time} playing={play.playing} left={step?.step.kind === 'scrap' ? undefined : pose.left} onSeek={play.seek} onToggle={play.toggle} onStep={play.step} /> : rules}
         <div className="send">
           {sendButton}
           <p>{!film && view === 'body' ? `Face drawn ${bodyFactor(limits.face)}× larger, outline ${bodyFactor(limits.outside + limits.inside)}×.` : `Errors drawn ${factor}× larger.`}{approved ? '' : ' Draft puzzle, not yet reviewed.'}</p>

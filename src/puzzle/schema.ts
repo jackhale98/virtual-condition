@@ -36,7 +36,7 @@ export const answer = z.strictObject({ count: count.optional(), ...frames })
 const pattern = z.strictObject({ size: range, count: count.optional(), controls: controls.optional() })
 const layout = z.strictObject({ rect: z.tuple([z.number().positive(), z.number().positive()]) })
 const part = z.discriminatedUnion('use', [
-  z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern }),
+  z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern.extend({ called: z.string().regex(/^[a-z]+$/, 'One word, for one of them, such as stud').default('pin') }) }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), edge: z.strictObject({ controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),

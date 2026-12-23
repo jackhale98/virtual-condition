@@ -168,7 +168,7 @@ export function PlateDrawing(props: Props) {
 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
-      <title id={title}>{`Drawing of the ${part.id}: ${holes.length} ${holeWord}s, ${callout.count || 'no count'}, diameter ${callout.limits.slice(1)}`}</title>
+      <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')}: ${holes.length} ${holeWord}s, ${callout.count || 'no count'}, diameter ${callout.limits.slice(1)}`}</title>
       <rect {...front} className="view" />
       {pins && <path d={ys.map((y) => `M${plateX},${y - radius}H${side.x}V${y + radius}H${plateX}`).join('')} className="view" />}
       <rect x={plateX} y={side.y} width={14 * scale} height={side.height} className="view" />

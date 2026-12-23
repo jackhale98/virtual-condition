@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Part, SectionLine, Vec2 } from '../engine'
+import type { Names } from '../puzzle/load'
 import { formatMm } from '../drawing/format'
 import { atTop, clearance, type Exaggeration } from '../stage/exaggerate'
 import { type Look, type Point3, Stage } from '../stage/stage'
@@ -15,6 +16,7 @@ export type Scene =
 
 type Props = {
   scene: Scene
+  names: Names
   feature: string
   outline: readonly Vec2[]
   centers: readonly Vec2[]
@@ -29,7 +31,7 @@ type Props = {
 
 const two = (mm: number) => formatMm(Math.round(mm * 100) / 100)
 
-export default function Bench({ scene, feature, outline, centers, show, notes, covered, small, calm, children }: Props) {
+export default function Bench({ scene, names, feature, outline, centers, show, notes, covered, small, calm, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const tags = useRef<(HTMLDivElement | null)[]>([])
@@ -74,7 +76,7 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
       const gap = pin && (2 * clearance(pin, wall)) / show.factor
       const bad = gap !== undefined && gap < -5e-4 && pose.clash > 0.5
       const caption = scene.scrapping ? 'fits, but scrapped' : gap === undefined ? 'as the shop made it' : gap > 5e-4 ? `${formatMm(gap)} to spare`
-        : gap > -5e-4 ? 'just touches' : bad ? `overlap ${formatMm(-gap)}` : 'dowel in the way'
+        : gap > -5e-4 ? 'just touches' : bad ? `overlap ${formatMm(-gap)}` : `${names.mate} in the way`
       return { center, hole: top, pin: pin && atTop(pin), gauge: !dowel, caption, bad }
     }
     const off = Math.hypot(top.at[0] - center[0], top.at[1] - center[1]) / show.factor
@@ -188,7 +190,7 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
 
   return (
     <div className="bench" ref={box}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label="The cover and the base on the bench. Use the arrow keys to turn the view."
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`The ${names.part} and what it goes on, on the bench. Use the arrow keys to turn the view.`}
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = [e.clientX, e.clientY] }}
         onPointerMove={(e) => {
           const from = drag.current
