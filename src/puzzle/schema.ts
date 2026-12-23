@@ -2,30 +2,67 @@ import { z } from 'zod'
 
 const range = z.tuple([z.number(), z.number()]).transform(([min, max]) => ({ min, max }))
 const modifier = z.enum(['M', 'L'])
+const letters = z.string().regex(/^[A-Z]{1,2}(-[A-Z]{1,2})*$/, 'A datum is a letter such as A, or a common datum such as A-B')
 const datum = z.union([
-  z.string().regex(/^[A-Z]{1,2}$/).transform((letter) => ({ letter })),
-  z.strictObject({ letter: z.string(), boundary: modifier }),
+  letters.transform((letter) => ({ letter })),
+  z.strictObject({ letter: letters, boundary: modifier }),
 ])
 
 const frame = z.strictObject({
   value: z.number(),
   modifier: modifier.optional(),
+  /** Profile only: the part of the zone outside the true profile. */
+  unequal: z.number().optional(),
   datums: z.array(datum),
-  /** Round zone unless the puzzle says otherwise. */
-  diameter: z.boolean().default(true),
-  attach: z.enum(['size', 'surface']).default('size'),
+  /** Defaults to the usual form for the characteristic: see `usualForm` in load.ts. */
+  diameter: z.boolean().optional(),
+  attach: z.enum(['size', 'surface']).optional(),
 })
 
-const characteristic = z.enum(['position', 'perpendicularity'])
+const characteristic = z.enum([
+  'straightness', 'flatness', 'circularity', 'cylindricity', 'perpendicularity', 'parallelism', 'angularity',
+  'position', 'profile-of-a-line', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity', 'symmetry',
+])
+const count = z.number().int().positive()
 
 /** Controls written as `position: { ... }`, at most one of each kind. */
-export const controls = z.partialRecord(characteristic, frame)
+const frames = Object.fromEntries(characteristic.options.map((name) => [name, frame.optional()])) as
+  Record<z.infer<typeof characteristic>, z.ZodOptional<typeof frame>>
+export const controls = z.strictObject(frames)
+/** What the player has put on the drawing. `count` is the 4 in 4X. */
+export const answer = z.strictObject({ count: count.optional(), ...frames })
 
-const pattern = z.strictObject({ size: range, controls: controls.optional() })
+const pattern = z.strictObject({ size: range, count: count.optional(), controls: controls.optional() })
 const layout = z.strictObject({ rect: z.tuple([z.number().positive(), z.number().positive()]) })
 const part = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
+  z.strictObject({ use: z.literal('plate-with-curved-edge'), edge: z.strictObject({ controls: controls.optional() }) }),
+  z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
+])
+
+const requirement = z.union([
+  z.strictObject({ assembles: z.tuple([z.string(), z.string()]) }),
+  z.strictObject({
+    max_step: z.strictObject({
+      part: z.string(), against: z.string(), feature: z.string(),
+      proud: z.number().nonnegative(), recessed: z.number().nonnegative(),
+    }),
+  }),
+  z.strictObject({
+    max_fim: z.strictObject({
+      part: z.string(), feature: z.string(),
+      over: z.enum(['any-one-section', 'whole-surface']), limit: z.number().positive(),
+    }),
+  }),
+])
+
+const sampling = { seed: z.number().int(), count: count.default(2000) }
+const spread = z.number().nonnegative()
+const batch = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread }),
+  z.strictObject({ kind: z.literal('edge'), ...sampling, offset_mean: z.number().default(0), offset_spread: spread, waviness: spread }),
+  z.strictObject({ kind: z.literal('turned'), ...sampling, size: range, eccentric_spread: spread, taper_spread: spread }),
 ])
 
 export const puzzleFile = z.strictObject({
@@ -36,18 +73,12 @@ export const puzzleFile = z.strictObject({
   brief: z.string().min(1).max(200),
   parts: z.record(z.string(), part),
   player: z.strictObject({ part: z.string(), feature: z.string(), tools: z.array(characteristic).min(1) }),
-  must_hold: z.array(z.strictObject({ assembles: z.tuple([z.string(), z.string()]) })).min(1),
-  batch: z.strictObject({
-    seed: z.number().int(),
-    count: z.number().int().positive().default(2000),
-    size: range,
-    location_spread: z.number().positive(),
-    tilt_spread: z.number().nonnegative(),
-  }),
+  must_hold: z.array(requirement).min(1),
+  batch,
   solved_at: z.number().min(0).max(1).default(0.95),
-  reference: controls,
+  reference: answer,
   expect: z.array(z.strictObject({
-    answer: controls,
+    answer,
     outcome: z.enum(['sent-back', 'jams', 'wasteful', 'solved']),
     margin: z.number().optional(),
     rule: z.string().optional(),
@@ -56,4 +87,4 @@ export const puzzleFile = z.strictObject({
 })
 
 export type PuzzleFile = z.output<typeof puzzleFile>
-export type Answer = z.output<typeof controls>
+export type Answer = z.output<typeof answer>

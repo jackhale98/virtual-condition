@@ -13,6 +13,7 @@ export type Characteristic =
 /** M is MMC on a tolerance and MMB on a datum reference. L is LMC and LMB. Absent is RFS and RMB. */
 export type MaterialModifier = 'M' | 'L'
 
+/** `letter` is one letter, or letters joined by a hyphen for a common datum such as A-B. */
 export type DatumReference = { letter: string; boundary?: MaterialModifier }
 
 /** One row of a feature control frame. */
@@ -21,6 +22,8 @@ export type Segment = {
   diameter: boolean
   modifier?: MaterialModifier
   projected?: number
+  /** Profile only. The part of the zone outside the true profile, as written after the U symbol. */
+  unequal?: number
   /** In order of precedence. */
   datums: DatumReference[]
 }
@@ -35,7 +38,8 @@ export type Control = {
   composite: boolean
 }
 
-export type PlanarFace = { kind: 'plane'; id: string }
+/** `normal` is the axis the face looks along. z is square to the plate, or along the shaft. */
+export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z' }
 
 /** One or more equal, parallel cylinders at basic locations. A single hole is a pattern of one. */
 export type CylinderPattern = {
@@ -45,11 +49,22 @@ export type CylinderPattern = {
   material: 'internal' | 'external'
   centers: Vec2[]
   size: SizeLimits
+  /**
+   * How many features the size callout says it covers: 4 when it reads 4X, and 1 when no count is given.
+   * Frames attached to the callout cover the same number.
+   */
+  statedCount: number
   /** The face the axes are square to. */
   squareTo: string
 }
 
-export type Feature = PlanarFace | CylinderPattern
+/** An outside edge of a plate, square to its seating face, whose true profile is given by basic dimensions. */
+export type Edge = { kind: 'edge'; id: string; stations: Vec2[]; squareTo: string }
+
+/** An outside surface of revolution that turns about the part's datum axis. */
+export type TurnedSurface = { kind: 'turned'; id: string; size: SizeLimits; length: number }
+
+export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface
 
 export type DatumFeature = { letter: string; feature: string; attach: 'surface' | 'size' }
 
@@ -57,23 +72,46 @@ export type Part = {
   id: string
   features: Feature[]
   datumFeatures: DatumFeature[]
+  /** Datum letters in the order the part meets its supports in the assembly. */
+  seating: string[]
   controls: Control[]
 }
 
 /** One manufactured cylinder: its actual size, and how far its axis is off true position at each end. */
 export type CylinderState = { size: number; ends: readonly [Vec2, Vec2] }
 
-export type Requirement = { type: 'assembles'; parts: readonly [string, string] }
+/** Distance of a manufactured edge outside (+) or inside (−) its true profile, at each station. */
+export type EdgeState = readonly number[]
 
-/** The spread of simulated parts used for the score. A stated assumption, not process data. */
-export type BatchSpec = {
-  seed: number
-  count: number
-  size: SizeLimits
-  /** Standard deviations, in mm, of each axis end. */
-  locationSpread: number
-  tiltSpread: number
-}
+/** One cross-section of a turned surface: its size, and how far its center is from the datum axis. */
+export type Section = { size: number; offset: Vec2 }
+
+/** The manufactured condition of the one feature the player controls. */
+export type FeatureState =
+  | { kind: 'cylinders'; cylinders: CylinderState[] }
+  | { kind: 'edge'; offsets: EdgeState }
+  | { kind: 'turned'; sections: Section[] }
+
+/** How far one edge may stand proud of another, or sit back from it. */
+export type StepLimit = { proud: number; recessed: number }
+
+/** Full indicator movement allowed as the part turns: at any one section, or as the indicator travels. */
+export type FimLimit = { over: 'any-one-section' | 'whole-surface'; limit: number }
+
+export type Requirement =
+  | { type: 'assembles'; parts: readonly [string, string] }
+  | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)
+  | ({ type: 'max-fim'; part: string; feature: string } & FimLimit)
+
+/**
+ * The spread of simulated parts used for the score. A stated assumption, not process data.
+ * Spreads are one standard deviation, in mm.
+ */
+export type BatchSpec = { seed: number; count: number } & (
+  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number }
+  | { kind: 'edge'; offsetMean: number; offsetSpread: number; waviness: number }
+  | { kind: 'turned'; size: SizeLimits; eccentricSpread: number; taperSpread: number }
+)
 
 export type Problem = {
   parts: Part[]

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { bestFit, closedFormMargin, conforms, createRandom, passesGauge, searchWorstPair } from '../../src/engine'
+import { bestFit, closedFormMargin, conforms, createRandom, JudgeDisagreement, passesGauge, requireAgreement, searchWorstPair } from '../../src/engine'
 import type { CylinderPattern, CylinderState, Segment, Vec2 } from '../../src/engine'
 
 const layouts: Vec2[][] = [
@@ -10,7 +10,7 @@ const layouts: Vec2[][] = [
   [[-50, 10], [-20, -30], [5, 22], [40, -8], [55, 35]],
 ]
 const pattern = (material: 'internal' | 'external', centers: Vec2[], min: number, max: number): CylinderPattern => ({
-  kind: 'cylinders', id: material, material, centers, size: { min, max }, squareTo: 'face',
+  kind: 'cylinders', id: material, material, centers, size: { min, max }, statedCount: 1, squareTo: 'face',
 })
 const frame = (value: number, modifier?: 'M' | 'L'): Segment => ({ value, diameter: true, datums: [{ letter: 'A' }], ...(modifier && { modifier }) })
 
@@ -122,6 +122,15 @@ describe('inspection', () => {
     const square = [{ characteristic: 'perpendicularity', segment: frame(0.05) }] as const
     expect(conforms(hole, square, tilted(0.05))).toBe(true)
     expect(conforms(hole, square, tilted(0.051))).toBe(false)
+  })
+})
+
+describe('disagreement between the two methods', () => {
+  it('stops the judge, in either direction and for a missing number', () => {
+    expect(() => requireAgreement(0.1, 0.1)).not.toThrow()
+    expect(() => requireAgreement(0.1, 0.1001)).toThrow(JudgeDisagreement)
+    expect(() => requireAgreement(0.1001, 0.1)).toThrow(JudgeDisagreement)
+    expect(() => requireAgreement(0.1, NaN)).toThrow(JudgeDisagreement)
   })
 })
 

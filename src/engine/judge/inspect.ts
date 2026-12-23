@@ -1,0 +1,37 @@
+import { controlsOn, findFeature, firstSegment, onlySegment } from '../model/lookup'
+import type { FeatureState, Part } from '../model/types'
+import { conforms } from './conform'
+import { inspectEdge } from './edge'
+import { inspectTurned, type RunoutFrame } from './turned'
+
+export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
+  return controlsOn(part, featureId).map((control) => {
+    const { characteristic } = control
+    if (characteristic !== 'circular-runout' && characteristic !== 'total-runout') {
+      throw new Error(`${characteristic} is not judged on a turned surface yet`)
+    }
+    return { kind: characteristic === 'circular-runout' ? 'circular' : 'total', value: firstSegment(control).value }
+  })
+}
+
+/** Would inspection accept this manufactured feature against the drawing? */
+export function inspect(part: Part, featureId: string, state: FeatureState): boolean {
+  const feature = findFeature(part, featureId)
+  if (feature?.kind === 'cylinders' && state.kind === 'cylinders') {
+    const controls = controlsOn(part, featureId).map((control) => {
+      const { characteristic } = control
+      if (characteristic !== 'position' && characteristic !== 'perpendicularity') {
+        throw new Error(`${characteristic} is not judged on a pattern yet`)
+      }
+      return { characteristic, segment: firstSegment(control) }
+    })
+    return conforms(feature, controls, state.cylinders)
+  }
+  if (feature?.kind === 'edge' && state.kind === 'edge') {
+    return inspectEdge(onlySegment(part, featureId, 'profile-of-a-surface'), state.offsets)
+  }
+  if (feature?.kind === 'turned' && state.kind === 'turned') {
+    return inspectTurned(feature, runoutFrames(part, featureId), state.sections)
+  }
+  throw new Error(`Cannot inspect ${featureId} on ${part.id} as ${state.kind}`)
+}

@@ -1,0 +1,31 @@
+id: p16-seal-line
+title: Seal line
+standard: ASME-Y14.5-2018
+teaches: [circular-runout, choosing-the-looser-control]
+brief: A seal lip touches the shaft along one narrow ring. At that ring the surface may move 0.05 at most.
+
+parts:
+  shaft:
+    use: shaft-in-bearings
+    roller: { size: [29.9, 30.0] }
+
+player:
+  part: shaft
+  feature: roller
+  tools: [circular-runout, total-runout]
+
+must_hold:
+  - max_fim: { part: shaft, feature: roller, over: any-one-section, limit: 0.05 }
+
+batch: { kind: turned, seed: 16, size: [29.9, 30.0], eccentric_spread: 0.007, taper_spread: 0.05 }
+
+reference: { circular-runout: { value: 0.05, datums: [A-B] } }
+
+expect:
+  - { answer: { circular-runout: { value: 0.051, datums: [A-B] } }, outcome: jams, margin: -0.001 }
+  # Safe, but it scraps tapered shafts that would seal perfectly well.
+  - { answer: { total-runout: { value: 0.05, datums: [A-B] } }, outcome: wasteful, margin: 0 }
+  - { answer: { circular-runout: { value: 0.02, datums: [A-B] } }, outcome: wasteful, margin: 0.03 }
+
+hints:
+  - Does the seal care if the shaft is slightly tapered?

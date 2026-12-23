@@ -17,7 +17,8 @@ export type Clause = {
   confirmedBy?: string
 }
 
-export type Finding = { control?: string; feature?: string; datum?: string }
+/** `detail` is a sentence about this case, shown after the rule's own message. */
+export type Finding = { control?: string; feature?: string; datum?: string; detail?: string }
 
 export type Rule = {
   id: string

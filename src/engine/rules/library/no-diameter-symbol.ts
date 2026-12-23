@@ -1,0 +1,22 @@
+import type { Characteristic } from '../../model/types'
+import { curvedPlate, frame, shaft } from '../examples'
+import { type Rule, unconfirmed } from '../types'
+
+const NOT_ROUND = new Set<Characteristic>([
+  'flatness', 'circularity', 'cylindricity', 'profile-of-a-line', 'profile-of-a-surface', 'circular-runout', 'total-runout',
+])
+
+export const noDiameterSymbol: Rule = {
+  id: 'no-diameter-symbol',
+  kind: 'standard',
+  message: 'This zone is not round or cylindrical, so its value takes no diameter symbol.',
+  clause: unconfirmed,
+  find: (part) =>
+    part.controls
+      .filter((c) => NOT_ROUND.has(c.characteristic) && c.segments.some((s) => s.diameter))
+      .map((c) => ({ control: c.id })),
+  examples: {
+    valid: [curvedPlate([frame('profile-of-a-surface')]), shaft([frame('circular-runout')])],
+    invalid: [curvedPlate([frame('profile-of-a-surface', { diameter: true })]), shaft([frame('circular-runout', { diameter: true })])],
+  },
+}

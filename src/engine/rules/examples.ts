@@ -1,29 +1,85 @@
 import type { Characteristic, Control, Part, Segment, SizeLimits } from '../model/types'
 
-type FrameOptions = Partial<Segment> & { attach?: 'surface' | 'size'; feature?: string; more?: Segment[] }
+/** Used only by rule examples. Each part is fully controlled apart from the one feature under test. */
 
-/** A frame on the holes unless told otherwise: round zone, 0.2, datum A. */
+type FrameOptions = Partial<Segment> & { attach?: 'surface' | 'size'; feature?: string; id?: string }
+
+const letters = (...names: string[]) => names.map((letter) => ({ letter }))
+
+/** A typical frame of each kind on the feature under test. */
 export function frame(characteristic: Characteristic, options: FrameOptions = {}): Control {
-  const { attach = 'size', feature = 'holes', more = [], ...segment } = options
+  const round = characteristic === 'position' || characteristic === 'perpendicularity' || characteristic === 'concentricity'
+  const datums = characteristic.startsWith('profile') ? letters('A', 'B', 'C')
+    : characteristic.endsWith('runout') ? letters('A-B') : letters('A')
+  const { attach = round ? 'size' : 'surface', feature = 'tested', id = `${characteristic}-${feature}`, ...segment } = options
   return {
-    id: `${characteristic}-${feature}`,
+    id,
     characteristic,
     target: { feature, attach },
-    segments: [{ value: 0.2, diameter: true, datums: [{ letter: 'A' }], ...segment }, ...more],
+    segments: [{ value: 0.2, diameter: round, datums, ...segment }],
     composite: false,
   }
 }
 
-/** A plate with four holes and a flat seating face, datum A. */
-export function plate(controls: Control[], size: SizeLimits = { min: 10.3, max: 10.5 }): Part {
+const flat = (feature: string) => frame('flatness', { feature, value: 0.05, datums: [] })
+const square = (feature: string, ...to: string[]) =>
+  frame('perpendicularity', { feature, attach: 'surface', value: 0.1, diameter: false, datums: letters(...to) })
+
+/** Four holes in a plate. The holes are datum B, so the plate is measured from them. */
+export function plate(controls: Control[], options: { size?: SizeLimits; count?: number } = {}): Part {
+  const { size = { min: 10.3, max: 10.5 }, count = 4 } = options
   return {
     id: 'plate',
     features: [
-      { kind: 'plane', id: 'face' },
-      { kind: 'cylinders', id: 'holes', material: 'internal', centers: [[40, 40], [-40, 40], [-40, -40], [40, -40]], size, squareTo: 'face' },
+      { kind: 'plane', id: 'face', normal: 'z' },
+      { kind: 'cylinders', id: 'tested', material: 'internal', centers: [[40, 40], [-40, 40], [-40, -40], [40, -40]], size, statedCount: count, squareTo: 'face' },
     ],
-    datumFeatures: [{ letter: 'A', feature: 'face', attach: 'surface' }],
-    controls,
+    datumFeatures: [
+      { letter: 'A', feature: 'face', attach: 'surface' },
+      { letter: 'B', feature: 'tested', attach: 'size' },
+    ],
+    seating: ['A', 'B'],
+    controls: [flat('face'), ...controls],
+  }
+}
+
+/** A plate that sits against two stops, B and C, with one curved edge. */
+export function curvedPlate(controls: Control[]): Part {
+  return {
+    id: 'curved plate',
+    features: [
+      { kind: 'plane', id: 'face', normal: 'z' },
+      { kind: 'plane', id: 'long-stop', normal: 'y' },
+      { kind: 'plane', id: 'end-stop', normal: 'x' },
+      { kind: 'edge', id: 'tested', stations: [[100, 0], [85, 65], [0, 80]], squareTo: 'face' },
+    ],
+    datumFeatures: [
+      { letter: 'A', feature: 'face', attach: 'surface' },
+      { letter: 'B', feature: 'long-stop', attach: 'surface' },
+      { letter: 'C', feature: 'end-stop', attach: 'surface' },
+    ],
+    seating: ['A', 'B', 'C'],
+    controls: [flat('face'), square('long-stop', 'A'), square('end-stop', 'A', 'B'), ...controls],
+  }
+}
+
+/** A shaft that turns in two bearings, with one surface between them. */
+export function shaft(controls: Control[]): Part {
+  const turned = (id: string, min: number, max: number, length: number) =>
+    ({ kind: 'turned', id, size: { min, max }, length }) as const
+  return {
+    id: 'shaft',
+    features: [turned('left-journal', 19.98, 20, 15), turned('right-journal', 19.98, 20, 15), turned('tested', 29.9, 30, 80)],
+    datumFeatures: [
+      { letter: 'A', feature: 'left-journal', attach: 'size' },
+      { letter: 'B', feature: 'right-journal', attach: 'size' },
+    ],
+    seating: ['A-B'],
+    controls: [
+      frame('total-runout', { feature: 'left-journal', value: 0.01 }),
+      frame('total-runout', { feature: 'right-journal', value: 0.01 }),
+      ...controls,
+    ],
   }
 }
 

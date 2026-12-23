@@ -2,7 +2,9 @@
 
 A free, open-source puzzle game that teaches GD&T. The player puts controls on a drawing, watches what those controls allow the part to become, then releases the drawing to a shop that makes the worst part it legally permits.
 
-This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the scripts in `spike/`.
+This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
+
+**Status:** M0 and M1 are built. Next is M2. Puzzles 8 and 13 to 16 are drafts waiting for the owner's review.
 
 ## 1. Decisions already made
 
@@ -14,7 +16,8 @@ This plan is written for a Claude Code agent to build from, and for the project 
 | Input | Controls are applied directly to the drawing views. Any reasonable value can be typed. |
 | Units | Metric only. |
 | Devices | Desktop and tablet first. Phone should work, but does not block a release. |
-| Content | The agent drafts the first 12 puzzles. The owner reviews every one before it is published. |
+| Content | The agent drafts the first 16 puzzles, including profile and runout. The owner reviews every one before it is published. |
+| Under-controlled parts | Never pass. Every feature, and every member of a pattern, must be accounted for. |
 | Hosting | Static site on GitHub Pages, on a custom domain from the first public release. |
 | Name | Virtual Condition (availability is covered in section 13). |
 
@@ -28,7 +31,7 @@ This plan is written for a Claude Code agent to build from, and for the project 
 
 | Outcome | Meaning | What the player sees |
 |---|---|---|
-| Sent back | The drawing breaks a rule | The callout circled in red pencil, with the rule in plain words |
+| Sent back | The drawing breaks a rule, or leaves something uncontrolled | The callout or loose feature circled in red pencil, with the reason in plain words |
 | Jams | A legal part fails its function | That exact part failing, with the feature and the amount in mm |
 | Works, but wasteful | Every legal part works, but good parts are rejected | A good part going into the scrap bin, and the score |
 | Solved | Every legal part works, and few good ones are rejected | The full assembly sequence |
@@ -48,6 +51,9 @@ This view is where most of the learning happens, so it gets the most design atte
 - The feature's inner and outer boundaries: virtual condition on one side, resultant condition on the other.
 - The part itself, moving slowly through legal states so the zone reads as freedom rather than a static shape.
 - The degrees of freedom removed by each datum reference, in order.
+- For profile: the band on each side of the true profile, equal or unequal, with an example edge wandering inside it.
+- For runout: the shaft turning against an indicator, with the reading traced as it moves. Circular runout reads one section. Total runout sweeps along the surface, so taper becomes visible.
+- For anything still loose: the feature visibly sliding, tilting or turning in the way the drawing allows.
 
 **Two kinds of slider. They must look different.**
 
@@ -83,6 +89,8 @@ The player picks a tool (datum feature, size limits, or a geometric characterist
 
 **Frame editor.** Opens next to the frame on the drawing. Compartments are filled left to right: characteristic, diameter symbol, value, modifiers, datum references with their own modifiers. Everything works by keyboard and by touch.
 
+**Counts.** A callout covers one feature unless it states a count such as `4X`, or the player attaches a callout to each feature. The count is a typed field on the size callout, and frames attached to that callout cover the same features. Leaving it out is allowed while editing and sent back on release.
+
 **Typed values.** Accept 0 to 99.999 with a resolution of 0.001 mm. Display metric style: a leading zero below 1, no trailing zeros, and matching decimal places within a pair of limits. A valid but silly value is allowed, because the shop will show why it is silly.
 
 **Also needed:** undo and redo, clear, compare with the previous attempt, and restoring an unfinished attempt after a reload.
@@ -95,11 +103,12 @@ One TypeScript package with strict folder boundaries, enforced by lint:
 src/
   engine/     Pure TypeScript. No browser, React or three.js imports.
     model/      parts, features, controls, datums, units
-    rules/      rules library and drawing checker
+    rules/      rules library, drawing checker and under-control audit
     bounds/     zones and boundaries for the live view
     judge/      worst-part search, closed-form checks, score
     motion/     seating order, degrees of freedom, contact points
-  parts/      Reusable part shapes (plate, flange, shaft, bracket ...)
+  parts/      Reusable part shapes (plate, shaft, bracket ...)
+  puzzle/     Puzzle file format and loader
   drawing/    SVG drawing views, dimensions, frames, own symbol set
   stage/      three.js scene, bounds display, assembly animation
   app/        React interface, progress, routing
@@ -126,47 +135,32 @@ OpenCascade is not shipped. It is 7.2 MB compressed, and a similar flange took a
 
 ### Core types
 
-```ts
-type Control = {
-  id: string
-  characteristic: Characteristic            // 'position', 'flatness', ...
-  target: { features: FeatureId[]; attach: 'surface' | 'size' }
-  segments: Segment[]                       // one normally; several for composite frames
-  composite: boolean
-}
-type Segment = {
-  value: number
-  diameter: boolean
-  modifier?: 'M' | 'L'                      // absent means RFS
-  projected?: number
-  datums: { letter: string; boundary?: 'M' | 'L' }[]   // order is precedence
-}
-type Verdict = {
-  outcome: 'sent-back' | 'jams' | 'wasteful' | 'solved'
-  rules: RuleHit[]
-  margin?: number                           // mm; negative means it fails
-  worstPart?: PartState                     // replayed by the stage
-  score?: number
-}
-```
+The full definitions are in `src/engine/model/types.ts`. The ideas that matter:
 
-Segments are a list from the first day so composite frames do not force a rewrite.
+- **Features** are planes, patterns of cylinders, profiled edges, or turned surfaces. New shapes are added here.
+- **Controls** record the characteristic, the feature, whether they attach to the surface or the size dimension, and a list of segments. Segments are a list so composite frames do not force a rewrite.
+- **Seating** lists the datum letters in the order the part meets its supports. The audit and the animation both use it.
+- **Requirements** say what the assembly must do. Each kind supplies three things: a closed form, a search, and a test for one manufactured part (`src/engine/judge/requirements.ts`).
 
 ### Engine functions
 
-| Function | Purpose | Time limit on a mid-range tablet |
+| Function | Purpose | Limit on a mid-range tablet |
 |---|---|---|
-| `checkDrawing` | Rule violations | 5 ms |
-| `bounds` | Zones and boundaries for the live view | 4 ms |
-| `worstPart` | The legal part closest to failing, or failing worst | 150 ms |
-| `score` | Accepted working parts from the seeded batch | 150 ms |
-| `motion` | Seating steps, degrees of freedom, contact points | 20 ms |
+| `checkDrawing` | Rule violations, and anything left uncontrolled | 5 ms |
+| `featureBounds`, `profileZone` | Zones and boundaries for the live view | 4 ms |
+| `createJudge` | Prepares a puzzle once: simulated parts and reference score | 1 s |
+| the judge it returns | Outcome, margin, worst legal part and score | 300 ms |
+| `motion` (built in M2) | Seating steps, degrees of freedom, contact points | 20 ms |
+
+*Measured* on the planning machine: about 50 to 160 ms per verdict for puzzle 8 and under 20 ms for the others. Tablet speed still has to be measured in M2.
 
 ## 6. How pass or fail is decided
 
 Each puzzle names one or more functional requirements. Each requirement type is engine code with its own tests:
 
-`assembles`, `max_clearance`, `max_offset`, `max_tilt`, `max_gap`, `min_wall`
+| Built | Still to build for package 1 |
+|---|---|
+| `assembles`, `max_step`, `max_fim` | `max_clearance`, `max_offset`, `max_tilt`, `max_gap`, `min_wall` |
 
 Every requirement is checked two ways:
 
@@ -179,22 +173,50 @@ Every requirement is checked two ways:
 - If the two disagree, the build fails. Never pick one silently.
 - A requirement with no closed form is labelled `search-only` in the review packet, and CI runs it with many more starting points than the browser does.
 
-**Evidence so far (*measured*).** For four Ø10 pins with Ø0.1 position at MMC, entering Ø10.3 minimum holes, both methods put the limit at Ø0.2. A verdict took about 11 ms for four holes and 28–54 ms for eight, on the planning machine. The solver matched brute force to about 0.000001 mm on 120 random cases.
+**Evidence so far (*measured*).** For four Ø10 pins with Ø0.1 position at MMC, entering Ø10.3 minimum holes, both methods put the limit at Ø0.2. Tests compare the methods on hundreds of random pin patterns, profile zones and runout frames. The pattern solver is also checked against brute force on random, uneven patterns.
 
-**A lesson to keep.** The first fast solver agreed perfectly with the closed form on symmetric patterns, yet was wrong by up to 0.22 mm on random ones. Always test solvers on random, asymmetric cases against brute force. `spike/verify-solver.mjs` is that test; move it into the test suite first.
+**Lessons to keep**
+- The first fast solver agreed perfectly with the closed form on symmetric patterns, yet was wrong by up to 0.22 mm on random ones. Always test solvers on random, asymmetric cases.
+- The first runout search stalled below the true worst case, and the comparison caught it. The fix was a better search, not a wider limit.
+- Property tests return promises. One that is not awaited passes without checking anything, so lint now rejects it.
+- After adding engine code, plant a few bugs and confirm a test catches each one.
+
+### Under-controlled parts never pass
+
+`src/engine/rules/audit.ts` starts from every feature on the drawing and asks what holds it. It works out which slides and turns the datum references stop, and reports whatever is left. Because it starts from the features, one that nobody thought about is reported rather than missed.
+
+A drawing is sent back when:
+- a feature has no control, or could still slide, tilt or turn in a way that matters
+- a callout covers fewer or more features than the pattern has, such as a missing `4X`
+- the members of a pattern are not held to each other
+- a datum feature is not held to the datums before it, or the primary face has no form control
+- the callout is one the game cannot judge yet. This is worded as a limit of the game, never as the player's mistake
+
+The same audit runs on the locked part of every puzzle, so a drawing we hand the player must be complete apart from their own feature. A test also removes each frame, datum and count from every reference answer in turn and requires each result to be sent back.
+
+**Other ways to cover a pattern.** The check is on coverage, not on the text `4X`. When the drawing tools gain separate callouts per hole, or a general note, those must count as well. Until then the count is the only way offered.
+
+### Simplifications in the engine
+
+These are safe for the current puzzles, but the reviewer should know them:
+- Rotations are treated as small, which holds at tolerance scale.
+- Sections of a turned surface are treated as round. An out-of-round section within the size limits cannot reach further.
+- Datum faces are treated as flat and square when judging. Their own controls are shown but not scored.
+- The worst part for a pattern keeps its axes square. A test confirms tilted legal parts are never worse.
+- A single pin and hole is refused for now, because tilt decides and is not modelled.
 
 ## 7. Compliance with the standard
 
-**Rules library.** Each rule is one file with an ID, a plain-language explanation in our own words, the clause number, and at least one valid and one invalid example that run as tests.
+**Rules library.** Each rule is one file in `src/engine/rules/library/`, with an ID, a plain-language explanation in our own words, a clause record, and valid and invalid examples that run as tests. Each rule also has a kind:
 
-```yaml
-id: form-no-datums
-applies_to: [flatness, straightness, circularity, cylindricity]
-message: Form controls describe a feature by itself, so they take no datum references.
-clause: { edition: ASME-Y14.5-2018, number: null, status: unconfirmed }
-```
+| Kind | Meaning |
+|---|---|
+| `standard` | The standard does not allow this callout |
+| `incomplete` | The callouts are allowed, but something is left uncontrolled |
+| `input` | The numbers cannot be used |
+| `unsupported` | May be good practice, but the game cannot judge it yet |
 
-**Clause numbers.** The agent must not state a clause number from memory as fact. It leaves `number: null`, or enters a guess with `status: proposed`. Only the owner sets `status: confirmed`, after checking their copy. Unconfirmed numbers never appear to players.
+**Clause numbers.** The agent must not state a clause number from memory as fact. It leaves `number: null`, or enters a guess with `status: proposed`. All 22 rules are currently `unconfirmed`. Only the owner sets `status: confirmed`, after checking their copy. Unconfirmed numbers never appear to players.
 
 **2018 details the library must cover**
 - Concentricity and symmetry are no longer in the standard. If offered as a trap, explain what to use instead.
@@ -213,31 +235,30 @@ Part shapes are code. Puzzles are data, so a contributed puzzle can be reviewed 
 
 ```yaml
 id: p08-dowel-cover
-title: Dowel cover
-standard: ASME-Y14.5-2018
-teaches: [position, mmc, bonus]
 brief: The cover must drop over all four dowels, every time.
 parts:
   base:
     use: plate-with-pins
     layout: { rect: [80, 80] }
-    pins: { size: [9.8, 10.0], position: { value: 0.1, modifier: M, datums: [A] } }
+    pins:
+      size: [9.8, 10.0]
+      count: 4
+      controls: { position: { value: 0.1, modifier: M, datums: [A] } }
   cover:
     use: plate-with-holes
     layout: { rect: [80, 80] }
-    holes: { size: [10.3, 10.5] }
-player:
-  may_edit: [cover.holes.controls]
-  tools: [position, perpendicularity]
-  locked_datums: [A]
-must_hold: [{ assembles: [base, cover] }]
-reference: { position: { value: 0.2, modifier: M, datums: [A] } }
+    holes: { size: [10.3, 10.5] }      # no count, so the player must add it
+player: { part: cover, feature: holes, tools: [position, perpendicularity] }
+must_hold:
+  - assembles: [base, cover]
+reference: { count: 4, position: { value: 0.2, modifier: M, datums: [A] } }
 expect:
-  - { answer: { position: { value: 0.2, datums: [A] } }, outcome: wasteful }
-  - { answer: { position: { value: 0.3, modifier: M, datums: [A] } }, outcome: jams }
-hints:
-  - What is the largest boundary a dowel can occupy, counting size and position?
+  - { answer: { count: 4, position: { value: 0.2, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 4, position: { value: 0.3, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { position: { value: 0.2, modifier: M, datums: [A] } }, outcome: sent-back, rule: count-matches }
 ```
+
+This is shortened. The complete files are in `puzzles/`.
 
 ### Authoring commands
 
@@ -258,9 +279,9 @@ The packet is one page per puzzle: the drawing, the brief, the reference answer,
 
 The agent must never set a puzzle to `approved`.
 
-### Package 1: first 12 puzzles
+### Package 1: first 16 puzzles
 
-`spike/package1-arithmetic.mjs` checks the limits for every puzzle except 4. All still need the owner's review.
+Puzzles 8 and 13 to 16 are drafted and run in the engine. `spike/package1-arithmetic.mjs` checks the limits for the others, except 4. All still need the owner's review. Where a puzzle has a pattern, the reference answer includes its count.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -271,22 +292,29 @@ The agent must never set a puzzle to `approved`.
 | 5 | A Ø11.9–12.0 boss enters a Ø12.1 boundary while the faces seat | Perpendicularity ⌀0.1 at MMC to A | Missing diameter symbol |
 | 6 | A 25 ±0.1 spacer varies at most 0.04 across its face | Parallelism 0.04 to A | Flatness allows tilt; 0.2 adds nothing beyond size |
 | 7 | A bearing bore (Ø22.00–22.02) keeps its axis within 0.05 of true position | Position ⌀0.1 RFS to A, B, C | MMC lets the axis reach 0.06 |
-| 8 | A cover drops over four Ø9.8–10.0 dowels | Position ⌀0.2 at MMC to A | RFS works but scraps good covers |
+| 8 | A cover drops over four Ø9.8–10.0 dowels | 4X, position ⌀0.2 at MMC to A | RFS works but scraps good covers; no 4X covers one hole |
 | 9 | M8 bolts pass through Ø8.5 minimum holes in two plates | Position ⌀0.5 at MMC on each plate | Splitting the tolerance as if the bolts were fixed |
 | 10 | M8 screws in tapped holes pass a 12 mm cover with Ø8.6 minimum holes held to ⌀0.3 | Position ⌀0.3 with a 12 mm projected zone | Without projection, it misses by 0.45 |
 | 11 | Same dowels as 8, but the player also sets hole size, up to Ø10.5 | Size 10.1–10.5, position ⌀0 at MMC | Believing zero tolerance is impossible |
 | 12 | A Ø12.0–12.2 bore in a Ø20.0–20.2 boss leaves a wall of at least 3.6 | Position ⌀0.6 at LMC to A, B | MMC thins the wall by 0.1 too much |
+| 13 | A cover's curved edge matches the housing within 0.3, in or out | Profile of a surface 0.4 to A, B, C | Reading the value as plus-or-minus; leaving out datums |
+| 14 | A cover edge stands proud by at most 0.1, but may sit back 0.5 | Profile 0.4 U 0 to A, B, C | An equal zone stands proud by 0.3 |
+| 15 | A blade wipes a whole Ø29.9–30.0 roller, which may move 0.05 | Total runout 0.05 to A-B | Circular runout lets taper reach 0.10 |
+| 16 | A seal lip touches the same shaft at one ring, which may move 0.05 | Circular runout 0.05 to A-B | Total runout works but scraps tapered shafts |
 
 Notes for the reviewer:
 - **Puzzle 10** assumes 16 mm thread engagement and uses the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`.
 - **Puzzle 12** keeps its datum references locked. If the player could put LMB on datum B, that would accept more good parts than the reference.
 - **Puzzle 7** assumes the bearing centers itself in the bore at any size.
+- **Puzzle 8** makes the hole pattern datum B and locates the plate outline from it with a locked profile frame. Without that, the pattern would not be tied to the rest of the part.
+- **Puzzles 13 and 14** assume both parts touch the same stops with no gap, and give the housing edge a profile of 0.2.
+- **Puzzles 15 and 16** give each bearing journal a locked total runout of 0.01 to A-B.
 
 ### Later packages and the engine work each needs
 
 | Package | Topics | New engine capability |
 |---|---|---|
-| 2 | Profile, runout, refinement | Extruded profile zones, rotation about a datum axis |
+| 2 | Refinement and combined frames, a face as primary datum for runout, whole-outline profile | Several frames on one feature, closed outlines |
 | 3 | Features of size as datums, datum shift, hole patterns as datums, simultaneous requirements | Extra shift freedom in the worst-part search |
 | 4 | Composite frames compared with separate single segments | Different freedoms per segment |
 | 5 | Datum targets, movable targets, customized datum reference frames | Point, line and area contact; chosen degrees of freedom |
@@ -345,21 +373,22 @@ Before building the interface, produce three static mock-ups of the puzzle scree
 
 Each milestone ends with a working deployment and a short written summary for the owner.
 
-**M0. Foundation.** Repository, lint boundaries, tests, CI, preview deployment.
+**M0. Foundation (built).** Repository, lint boundaries, tests, CI, preview deployment.
 *Done when* an empty page deploys automatically and a forbidden import fails CI.
 
-**M1. Engine for puzzle 8.** Model, rules for position, bounds, both judging methods, score.
-*Done when* the solver test from the spike passes in CI, the closed form and search agree, and all expected outcomes in the puzzle file pass.
+**M1. Engine (built).** Model, rules for position, bounds, both judging methods, score.
+Extended at the owner's request to cover profile, runout and the under-control audit, with puzzles 13 to 16.
+*Done when* the solver test passes in CI, the closed form and search agree, all expected outcomes in the puzzle files pass, and no weakened reference answer passes.
 
-**M2. One finished puzzle.** Puzzle 8 from brief to animation, with drawing input, typed values, both slider types and the chosen visual design.
+**M2. One finished puzzle.** Puzzle 8 from brief to animation, with drawing input, typed values, counts, both slider types and the chosen visual design. The mock-ups must also show a profile puzzle and a runout puzzle, so the design is not built around holes alone.
 *Done when* the owner and about five engineers or students have played it.
 **Stop here and review.** If the live bounds and the release step are not clear and enjoyable, fix them before adding content.
 
 **M3. Authoring tools.** New, check, sweep and review commands, and the draft preview page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** The remaining 11 puzzles, delivered for review in groups of three or four.
-*Done when* all 12 are approved by the owner.
+**M4. Package 1.** Profile and runout puzzles through the full interface, then the remaining 11 puzzles, delivered for review in groups of three or four.
+*Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use, export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
 *Done when* it installs and runs offline on desktop and tablet, and meets the limits in sections 5 and 11.
@@ -371,6 +400,8 @@ Each milestone ends with a working deployment and a short written summary for th
 - Solver against brute force on random, asymmetric patterns.
 - Closed form against search for every requirement type that has both.
 - Loosening a tolerance never improves the margin (property test).
+- Removing any frame, datum or count from a reference answer is sent back.
+- Any uncontrolled feature added to a complete part is reported.
 - Every rule's valid and invalid examples.
 - Every puzzle's reference, expected outcomes and just-past-the-limit case.
 - The exaggerated scene agrees with the engine on contact.
@@ -403,21 +434,8 @@ Each milestone ends with a working deployment and a short written summary for th
 2. Domain purchase.
 3. The reviewer name to credit in the game, if any.
 
-## 16. Starting the build agent
+## 16. Starting the next session
 
-Put these rules in `CLAUDE.md`:
+The working rules are in `CLAUDE.md`. For M2, begin with:
 
-```
-- Read PLAN.md first. Work on one milestone at a time and stop at its review point.
-- The engine folder never imports browser, React or three.js code.
-- The 3D model never decides pass or fail.
-- If closed form and search disagree, stop and report it. Do not adjust a tolerance to hide it.
-- Never state a clause number as confirmed. Never mark a puzzle approved.
-- Never commit text, figures or tables from the ASME standard.
-- Write the failing test first for engine and rule changes.
-- Check interface work in a real browser at desktop, tablet and phone sizes.
-```
-
-First prompt:
-
-> Read PLAN.md and the scripts in spike/. Build milestone M0, then M1. Move spike/verify-solver.mjs into the test suite before writing any other engine code. Stop after M1 and show me the test results and the worst part found for puzzle 8 with a position tolerance of 0.3 at MMC.
+> Read PLAN.md, then `src/engine/index.ts`. Start milestone M2 with three static mock-ups of the puzzle screen, each showing puzzles 8, 13 and 15. Stop and let me choose one before building the interface.

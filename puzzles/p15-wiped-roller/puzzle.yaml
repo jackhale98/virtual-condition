@@ -1,0 +1,40 @@
+id: p15-wiped-roller
+title: Wiped roller
+standard: ASME-Y14.5-2018
+teaches: [total-runout, common-datum-axis, taper]
+brief: A straight blade wipes the whole roller as it turns in its bearings. The surface may move 0.05 at most.
+
+parts:
+  shaft:
+    use: shaft-in-bearings
+    roller: { size: [29.9, 30.0] }
+
+player:
+  part: shaft
+  feature: roller
+  tools: [circular-runout, total-runout, concentricity]
+
+must_hold:
+  - max_fim: { part: shaft, feature: roller, over: whole-surface, limit: 0.05 }
+
+batch: { kind: turned, seed: 15, size: [29.9, 30.0], eccentric_spread: 0.007, taper_spread: 0.02 }
+
+reference: { total-runout: { value: 0.05, datums: [A-B] } }
+
+# margin is the indicator movement still allowed, in mm.
+expect:
+  - { answer: { total-runout: { value: 0.051, datums: [A-B] } }, outcome: jams, margin: -0.001 }
+  # Each section is good, but the size limits let the roller taper by another 0.05 on radius.
+  - { answer: { circular-runout: { value: 0.05, datums: [A-B] } }, outcome: jams, margin: -0.05 }
+  - { answer: { circular-runout: { value: 0.01, datums: [A-B] } }, outcome: jams, margin: -0.01 }
+  - { answer: { total-runout: { value: 0.02, datums: [A-B] } }, outcome: wasteful, margin: 0.03 }
+  - { answer: { total-runout: { value: 0.05, datums: [] } }, outcome: sent-back, rule: runout-needs-axis }
+  - { answer: { total-runout: { value: 0.05, modifier: M, datums: [A-B] } }, outcome: sent-back, rule: no-material-condition }
+  - { answer: { total-runout: { value: 0.05, diameter: true, datums: [A-B] } }, outcome: sent-back, rule: no-diameter-symbol }
+  - { answer: { total-runout: { value: 0.05, datums: [A] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: { concentricity: { value: 0.05, datums: [A-B] } }, outcome: sent-back, rule: removed-in-2018 }
+  - { answer: {}, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Picture an indicator travelling along the roller while it turns.
+  - How much can the radius change from one end to the other and still be in size?

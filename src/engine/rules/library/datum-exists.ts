@@ -1,3 +1,4 @@
+import { datumLetters } from '../../model/lookup'
 import { frame, located, plate } from '../examples'
 import { type Rule, unconfirmed } from '../types'
 
@@ -9,10 +10,10 @@ export const datumExists: Rule = {
   find: (part) => {
     const known = new Set(part.datumFeatures.map((d) => d.letter))
     return part.controls.flatMap((c) =>
-      c.segments.flatMap((s) => s.datums).filter((d) => !known.has(d.letter)).map((d) => ({ control: c.id, datum: d.letter })))
+      c.segments.flatMap(datumLetters).filter((letter) => !known.has(letter)).map((datum) => ({ control: c.id, datum })))
   },
   examples: {
     valid: [plate([located])],
-    invalid: [plate([frame('position', { datums: [{ letter: 'A' }, { letter: 'B' }] })])],
+    invalid: [plate([frame('position', { datums: [{ letter: 'A' }, { letter: 'D' }] })])],
   },
 }

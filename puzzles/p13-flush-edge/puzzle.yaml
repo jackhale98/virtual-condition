@@ -1,0 +1,47 @@
+id: p13-flush-edge
+title: Flush edge
+standard: ASME-Y14.5-2018
+teaches: [profile, datum-reference-frame, total-width]
+brief: Cover and housing seat against the same stops. Their curved edges must match within 0.3, in or out.
+
+parts:
+  housing:
+    use: plate-with-curved-edge
+    edge:
+      controls: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } }
+  cover:
+    use: plate-with-curved-edge
+    edge: {}
+
+player:
+  part: cover
+  feature: edge
+  tools: [profile-of-a-surface, position]
+
+must_hold:
+  - max_step: { part: cover, against: housing, feature: edge, proud: 0.3, recessed: 0.3 }
+
+# An assumption for the game, not real process data. One standard deviation, in mm.
+batch: { kind: edge, seed: 13, offset_spread: 0.08, waviness: 0.03 }
+
+reference: { profile-of-a-surface: { value: 0.4, datums: [A, B, C] } }
+
+# margin is the smallest distance left before the step reaches its limit.
+expect:
+  - { answer: { profile-of-a-surface: { value: 0.401, datums: [A, B, C] } }, outcome: jams, margin: -0.0005 }
+  - { answer: { profile-of-a-surface: { value: 0.6, datums: [A, B, C] } }, outcome: jams, margin: -0.1 }
+  # The profile value is the full width of the zone, not a plus-or-minus amount.
+  - { answer: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } }, outcome: wasteful, margin: 0.1 }
+  - { answer: { profile-of-a-surface: { value: 0.4, unequal: 0, datums: [A, B, C] } }, outcome: jams, margin: -0.2 }
+  - { answer: { profile-of-a-surface: { value: 0.4, datums: [] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { profile-of-a-surface: { value: 0.4, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { profile-of-a-surface: { value: 0.4, datums: [A, B] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { profile-of-a-surface: { value: 0.4, datums: [A, C, B] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: { profile-of-a-surface: { value: 0.4, modifier: M, datums: [A, B, C] } }, outcome: sent-back, rule: no-material-condition }
+  - { answer: { profile-of-a-surface: { value: 0.4, diameter: true, datums: [A, B, C] } }, outcome: sent-back, rule: no-diameter-symbol }
+  - { answer: { position: { value: 0.4, datums: [A, B, C] } }, outcome: sent-back, rule: position-on-size }
+  - { answer: {}, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - The housing edge uses up some of the 0.3 before the cover is even made.
+  - The number in a profile frame is the whole width of the zone.

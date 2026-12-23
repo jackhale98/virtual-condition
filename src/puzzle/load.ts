@@ -1,55 +1,104 @@
 import { parse } from 'yaml'
-import type { Control, Part, Problem, Segment } from '../engine'
-import { plateWithHoles, plateWithPins } from '../parts/plates'
+import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
+import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
+import { shaftInBearings } from '../parts/shafts'
 import { type Answer, puzzleFile, type PuzzleFile } from './schema'
 
 export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'player' | 'reference' | 'expect' | 'hints'> & {
   problem: Problem
 }
 
+const ROUND: readonly Characteristic[] = ['position', 'perpendicularity', 'concentricity']
+
+/** How a frame is normally drawn, so that puzzle files only mention what is unusual. */
+function usualForm(characteristic: Characteristic): { diameter: boolean; attach: 'size' | 'surface' } {
+  return ROUND.includes(characteristic) ? { diameter: true, attach: 'size' } : { diameter: false, attach: 'surface' }
+}
+
 function toControls(answer: Answer, feature: string): Control[] {
-  return Object.entries(answer).flatMap(([name, frame]) => {
+  const { count, ...frames } = answer
+  return Object.entries(frames).flatMap(([name, frame]) => {
     if (!frame) return []
-    const { attach, modifier, ...rest } = frame
-    const segment: Segment = { ...rest, ...(modifier && { modifier }) }
-    return [{
-      id: `${name}-${feature}`,
-      characteristic: name as keyof Answer,
-      target: { feature, attach },
-      segments: [segment],
-      composite: false,
-    }]
+    const characteristic = name as keyof typeof frames
+    const usual = usualForm(characteristic)
+    const { attach = usual.attach, diameter = usual.diameter, modifier, unequal, value, datums } = frame
+    const segment: Segment = {
+      value, diameter, datums,
+      ...(modifier !== undefined && { modifier }),
+      ...(unequal !== undefined && { unequal }),
+    }
+    return [{ id: `${name}-${feature}`, characteristic, target: { feature, attach }, segments: [segment], composite: false }]
   })
 }
 
 function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
-  const { rect } = spec.layout
-  if (spec.use === 'plate-with-pins') {
-    return plateWithPins({ id, rect, size: spec.pins.size, controls: toControls(spec.pins.controls ?? {}, 'pins') })
+  switch (spec.use) {
+    case 'plate-with-pins':
+    case 'plate-with-holes': {
+      const [build, feature, callout] = spec.use === 'plate-with-pins'
+        ? [plateWithPins, 'pins', spec.pins] as const
+        : [plateWithHoles, 'holes', spec.holes] as const
+      // A callout with no count covers only the feature it points to.
+      const { size, count = 1, controls = {} } = callout
+      return build({ id, rect: spec.layout.rect, size, statedCount: count, controls: toControls(controls, feature) })
+    }
+    case 'plate-with-curved-edge':
+      return plateWithCurvedEdge({ id, controls: toControls(spec.edge.controls ?? {}, 'edge') })
+    case 'shaft-in-bearings':
+      return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
-  return plateWithHoles({ id, rect, size: spec.holes.size, controls: toControls(spec.holes.controls ?? {}, 'holes') })
 }
 
-function withAnswer(part: Part, feature: string, answer: Answer): Part {
-  return { ...part, controls: [...part.controls.filter((c) => c.target.feature !== feature), ...toControls(answer, feature)] }
+function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
+  if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
+  if ('max_step' in spec) return { type: 'max-step', ...spec.max_step }
+  return { type: 'max-fim', ...spec.max_fim }
+}
+
+function toBatch(spec: PuzzleFile['batch']): BatchSpec {
+  const { seed, count } = spec
+  switch (spec.kind) {
+    case 'cylinders':
+      return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread }
+    case 'edge':
+      return { kind: spec.kind, seed, count, offsetMean: spec.offset_mean, offsetSpread: spec.offset_spread, waviness: spec.waviness }
+    case 'turned':
+      return { kind: spec.kind, seed, count, size: spec.size, eccentricSpread: spec.eccentric_spread, taperSpread: spec.taper_spread }
+  }
+}
+
+function withAnswer(part: Part, featureId: string, answer: Answer): Part {
+  const { count } = answer
+  return {
+    ...part,
+    features: part.features.map((f) =>
+      f.id === featureId && f.kind === 'cylinders' && count !== undefined ? { ...f, statedCount: count } : f),
+    controls: [...part.controls.filter((c) => c.target.feature !== featureId), ...toControls(answer, featureId)],
+  }
+}
+
+function blankPart(problem: Pick<Problem, 'parts' | 'player'>): Part {
+  const { parts, player } = problem
+  const blank = parts.find((p) => p.id === player.part)
+  if (!blank?.features.some((f) => f.id === player.feature)) {
+    throw new Error(`The player's feature "${player.part}/${player.feature}" is not in the parts list`)
+  }
+  return blank
 }
 
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
   const file = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
-  const blank = parts.find((p) => p.id === file.player.part)
-  if (!blank) throw new Error(`${file.id}: the player's part "${file.player.part}" is not in the parts list`)
-
-  const { seed, count, size, location_spread, tilt_spread } = file.batch
+  const player = { part: file.player.part, feature: file.player.feature }
   return {
     ...file,
     problem: {
       parts,
-      player: { part: file.player.part, feature: file.player.feature },
-      requirements: file.must_hold.map((r) => ({ type: 'assembles', parts: r.assembles })),
-      batch: { seed, count, size, locationSpread: location_spread, tiltSpread: tilt_spread },
-      reference: withAnswer(blank, file.player.feature, file.reference),
+      player,
+      requirements: file.must_hold.map(toRequirement),
+      batch: toBatch(file.batch),
+      reference: withAnswer(blankPart({ parts, player }), player.feature, file.reference),
       solvedAt: file.solved_at,
     },
   }
@@ -57,8 +106,5 @@ export function loadPuzzle(text: string): Puzzle {
 
 /** The player's part with an answer filled in. */
 export function answerToPart(puzzle: Puzzle, answer: Answer): Part {
-  const { player, parts } = puzzle.problem
-  const blank = parts.find((p) => p.id === player.part)
-  if (!blank) throw new Error(`No part called "${player.part}"`)
-  return withAnswer(blank, player.feature, answer)
+  return withAnswer(blankPart(puzzle.problem), puzzle.problem.player.feature, answer)
 }

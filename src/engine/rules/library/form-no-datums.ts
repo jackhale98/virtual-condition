@@ -4,9 +4,6 @@ import { type Rule, unconfirmed } from '../types'
 
 const FORM = new Set<Characteristic>(['straightness', 'flatness', 'circularity', 'cylindricity'])
 
-const flat = (options: { datums?: [] }) =>
-  frame('flatness', { feature: 'face', attach: 'surface', diameter: false, value: 0.05, ...options })
-
 export const formNoDatums: Rule = {
   id: 'form-no-datums',
   kind: 'standard',
@@ -17,7 +14,7 @@ export const formNoDatums: Rule = {
       .filter((c) => FORM.has(c.characteristic) && c.segments.some((s) => s.datums.length > 0))
       .map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, flat({ datums: [] })])],
-    invalid: [plate([located, flat({})])],
+    valid: [plate([located])],
+    invalid: [plate([located, frame('cylindricity')])],
   },
 }

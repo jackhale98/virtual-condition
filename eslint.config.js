@@ -11,7 +11,10 @@ export default tseslint.config(
     // Property tests return promises. One that is not awaited would pass without checking anything.
     files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts'],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
-    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
   },
   {
     // The engine decides pass or fail, so it must run anywhere and depend on nothing that draws.

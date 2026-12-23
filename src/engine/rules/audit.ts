@@ -1,0 +1,108 @@
+import { controlsOn, datumLetters, findFeature } from '../model/lookup'
+import type { Characteristic, Control, Feature, Part } from '../model/types'
+
+/** The six ways a part can move: slides along x, y, z and turns u, v, w about them. */
+export type Freedom = 'x' | 'y' | 'z' | 'u' | 'v' | 'w'
+
+const TURNS: readonly Freedom[] = ['u', 'v', 'w']
+const FACE: Record<'x' | 'y' | 'z', Freedom[]> = { x: ['x', 'v', 'w'], y: ['y', 'u', 'w'], z: ['z', 'u', 'v'] }
+
+/** The movements a feature stops when it is used as a datum. */
+function stops(feature: Feature): Freedom[] {
+  switch (feature.kind) {
+    case 'plane': return FACE[feature.normal]
+    case 'turned': return ['x', 'y', 'u', 'v']
+    case 'cylinders': return feature.centers.length > 1 ? ['x', 'y', 'u', 'v', 'w'] : ['x', 'y', 'u', 'v']
+    case 'edge': return []
+  }
+}
+
+function stoppedBy(part: Part, letters: readonly string[]): Set<Freedom> {
+  return new Set(letters.flatMap((letter) => {
+    const datum = part.datumFeatures.find((d) => d.letter === letter)
+    const feature = datum && findFeature(part, datum.feature)
+    return feature ? stops(feature) : []
+  }))
+}
+
+const LOCATES = new Set<Characteristic>(['position', 'profile-of-a-surface', 'circular-runout', 'total-runout'])
+const ORIENTS = new Set<Characteristic>(['perpendicularity', 'parallelism', 'angularity'])
+
+/** The movements of a feature's tolerance zones that the drawing stops. */
+function heldBy(part: Part, controls: readonly Control[]): Set<Freedom> {
+  const held = new Set<Freedom>()
+  for (const control of controls) {
+    for (const segment of control.segments) {
+      for (const freedom of stoppedBy(part, datumLetters(segment))) {
+        if (LOCATES.has(control.characteristic) || (ORIENTS.has(control.characteristic) && TURNS.includes(freedom))) held.add(freedom)
+      }
+    }
+  }
+  return held
+}
+
+/** The movements that would matter if this feature were left loose. */
+function matters(feature: Feature): Freedom[] {
+  switch (feature.kind) {
+    case 'plane': return FACE[feature.normal]
+    case 'turned': return ['x', 'y', 'u', 'v']
+    case 'cylinders':
+    case 'edge': return ['x', 'y', 'u', 'v', 'w']
+  }
+}
+
+/**
+ * The movements the drawing must stop. Most features need all that matter. A datum feature is where
+ * measuring starts, so it only has to be square to the datums that come before it.
+ */
+function mustHold(part: Part, feature: Feature): Freedom[] {
+  const letters = part.datumFeatures.filter((d) => d.feature === feature.id).map((d) => d.letter)
+  const place = part.seating.findIndex((entry) => entry.split('-').some((l) => letters.includes(l)))
+  const entry = part.seating[place]
+  // Features that share a common datum, such as A-B, must be held to it or they do not make one axis.
+  if (entry === undefined || entry.includes('-')) return matters(feature)
+  const before = stoppedBy(part, part.seating.slice(0, place).flatMap((e) => e.split('-')))
+  return matters(feature).filter((f) => TURNS.includes(f) && before.has(f))
+}
+
+export type Loose = { feature: string; detail: string }
+
+function describe(free: readonly Freedom[]): string {
+  const ways = [
+    ['slide', ['x', 'y', 'z']],
+    ['tilt', ['u', 'v']],
+    ['turn', ['w']],
+  ] as const
+  const found = ways.filter(([, letters]) => letters.some((l) => (free as readonly string[]).includes(l))).map(([word]) => word)
+  return `It could still ${found.join(' or ')}.`
+}
+
+/**
+ * Everything on the drawing that is not fully controlled.
+ *
+ * This is the guarantee that an under-controlled part never passes. It starts from every feature and
+ * asks what holds it, so a feature nobody thought about is reported rather than missed.
+ */
+export function findLoose(part: Part): Loose[] {
+  return part.features.flatMap((feature): Loose[] => {
+    const controls = controlsOn(part, feature.id)
+    const loose = (detail: string) => [{ feature: feature.id, detail }]
+
+    const isPrimaryFace = feature.kind === 'plane'
+      && part.datumFeatures.some((d) => d.feature === feature.id && d.letter === part.seating[0])
+    if (isPrimaryFace) {
+      return controls.some((c) => c.characteristic === 'flatness') ? [] : loose('Nothing controls its flatness.')
+    }
+    if (controls.length === 0) return loose('Nothing on the drawing controls where it is.')
+
+    const held = heldBy(part, controls)
+    const free = mustHold(part, feature).filter((f) => !held.has(f))
+    if (free.length) return loose(describe(free))
+
+    const isPattern = feature.kind === 'cylinders' && feature.centers.length > 1
+    if (isPattern && !controls.some((c) => c.characteristic === 'position')) {
+      return loose('Nothing holds its members to each other.')
+    }
+    return []
+  })
+}

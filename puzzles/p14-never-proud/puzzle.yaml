@@ -1,0 +1,36 @@
+id: p14-never-proud
+title: Never proud
+standard: ASME-Y14.5-2018
+teaches: [profile, unequally-disposed]
+brief: The cover edge may stand proud of the housing by 0.1 at most, but can sit back by up to 0.5.
+
+parts:
+  housing:
+    use: plate-with-curved-edge
+    edge:
+      controls: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } }
+  cover:
+    use: plate-with-curved-edge
+    edge: {}
+
+player:
+  part: cover
+  feature: edge
+  tools: [profile-of-a-surface]
+
+must_hold:
+  - max_step: { part: cover, against: housing, feature: edge, proud: 0.1, recessed: 0.5 }
+
+batch: { kind: edge, seed: 14, offset_mean: -0.2, offset_spread: 0.08, waviness: 0.03 }
+
+reference: { profile-of-a-surface: { value: 0.4, unequal: 0, datums: [A, B, C] } }
+
+expect:
+  - { answer: { profile-of-a-surface: { value: 0.401, unequal: 0, datums: [A, B, C] } }, outcome: jams, margin: -0.001 }
+  - { answer: { profile-of-a-surface: { value: 0.4, datums: [A, B, C] } }, outcome: jams, margin: -0.2 }
+  - { answer: { profile-of-a-surface: { value: 0.4, unequal: 0.1, datums: [A, B, C] } }, outcome: jams, margin: -0.1 }
+  - { answer: { profile-of-a-surface: { value: 0.2, unequal: 0, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  - { answer: { profile-of-a-surface: { value: 0.4, unequal: 0.5, datums: [A, B, C] } }, outcome: sent-back, rule: unequal-within-total }
+
+hints:
+  - An equal zone puts half its width outside the true profile.

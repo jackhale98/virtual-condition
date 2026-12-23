@@ -1,7 +1,7 @@
 id: p08-dowel-cover
 title: Dowel cover
 standard: ASME-Y14.5-2018
-teaches: [position, mmc, bonus]
+teaches: [position, mmc, bonus, pattern-count]
 brief: The cover must drop over all four dowels, every time.
 
 parts:
@@ -10,12 +10,14 @@ parts:
     layout: { rect: [80, 80] }
     pins:
       size: [9.8, 10.0]
+      count: 4
       controls: { position: { value: 0.1, modifier: M, datums: [A] } }
   cover:
     use: plate-with-holes
     layout: { rect: [80, 80] }
     holes:
       size: [10.3, 10.5]
+      # The count is left for the player to add.
 
 player:
   part: cover
@@ -27,31 +29,32 @@ must_hold:
 
 # Simulated covers used for the score. An assumption for the game, not real process data.
 # Spreads are one standard deviation, in mm, for each hole axis.
-batch:
-  seed: 8
-  size: [10.3, 10.5]
-  location_spread: 0.05
-  tilt_spread: 0.01
+batch: { kind: cylinders, seed: 8, size: [10.3, 10.5], location_spread: 0.05, tilt_spread: 0.01 }
 
-reference: { position: { value: 0.2, modifier: M, datums: [A] } }
+reference: { count: 4, position: { value: 0.2, modifier: M, datums: [A] } }
 
 # margin is on diameter: how much smaller the holes could be and still fit. Negative means a jam.
 expect:
-  - { answer: { position: { value: 0.201, modifier: M, datums: [A] } }, outcome: jams, margin: -0.001 }
-  - { answer: { position: { value: 0.3, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
-  - { answer: { position: { value: 0.2, modifier: L, datums: [A] } }, outcome: jams, margin: -0.2 }
-  - { answer: { position: { value: 0.3, datums: [A] } }, outcome: jams, margin: -0.1 }
-  - { answer: { position: { value: 0.2, datums: [A] } }, outcome: wasteful, margin: 0 }
-  - { answer: { position: { value: 0.05, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.15 }
-  - { answer: { position: { value: 0, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.2 }
-  - { answer: { position: { value: 0, datums: [A] } }, outcome: sent-back, rule: zero-needs-modifier }
-  - { answer: { position: { value: 0.2, modifier: M, datums: [] } }, outcome: sent-back, rule: position-needs-datum }
-  - { answer: { position: { value: 0.2, modifier: M, datums: [B] } }, outcome: sent-back, rule: datum-exists }
-  - { answer: { position: { value: 0.2, modifier: M, datums: [A], diameter: false } }, outcome: sent-back, rule: position-needs-round-zone }
-  - { answer: { position: { value: 0.2, datums: [A], attach: surface } }, outcome: sent-back, rule: position-on-size }
-  - { answer: { perpendicularity: { value: 0.2, modifier: M, datums: [A] } }, outcome: sent-back, rule: pattern-located }
-  - { answer: {}, outcome: sent-back, rule: pattern-located }
+  - { answer: { count: 4, position: { value: 0.201, modifier: M, datums: [A] } }, outcome: jams, margin: -0.001 }
+  - { answer: { count: 4, position: { value: 0.3, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { count: 4, position: { value: 0.2, modifier: L, datums: [A] } }, outcome: jams, margin: -0.2 }
+  - { answer: { count: 4, position: { value: 0.3, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { count: 4, position: { value: 0.2, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 4, position: { value: 0.05, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.15 }
+  - { answer: { count: 4, position: { value: 0, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.2 }
+  - { answer: { count: 4, position: { value: 0, datums: [A] } }, outcome: sent-back, rule: zero-needs-modifier }
+  - { answer: { count: 4, position: { value: 0.2, modifier: M, datums: [] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { count: 4, position: { value: 0.2, modifier: M, datums: [D] } }, outcome: sent-back, rule: datum-exists }
+  - { answer: { count: 4, position: { value: 0.2, modifier: M, datums: [A, B] } }, outcome: sent-back, rule: datum-not-itself }
+  - { answer: { count: 4, position: { value: 0.2, modifier: M, datums: [A], diameter: false } }, outcome: sent-back, rule: position-needs-round-zone }
+  - { answer: { count: 4, position: { value: 0.2, datums: [A], attach: surface } }, outcome: sent-back, rule: position-on-size }
+  - { answer: { count: 4, perpendicularity: { value: 0.2, modifier: M, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { count: 4 }, outcome: sent-back, rule: uncontrolled }
+  # The right frame, but it covers only the hole it points to, or claims holes that are not there.
+  - { answer: { position: { value: 0.2, modifier: M, datums: [A] } }, outcome: sent-back, rule: count-matches }
+  - { answer: { count: 6, position: { value: 0.2, modifier: M, datums: [A] } }, outcome: sent-back, rule: count-matches }
 
 hints:
   - What is the largest boundary a dowel can occupy, counting its size and its position?
+  - Does your callout cover all four holes, or only the one it points to?
   - The hole has a boundary too. How small can the clear space inside it get?

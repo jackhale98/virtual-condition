@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { featureBounds, zoneDiameter } from '../../src/engine'
 import type { CylinderPattern, Segment } from '../../src/engine'
 
-const hole: CylinderPattern = { kind: 'cylinders', id: 'h', material: 'internal', centers: [[0, 0]], size: { min: 10.3, max: 10.5 }, squareTo: 'face' }
+const hole: CylinderPattern = { kind: 'cylinders', id: 'h', material: 'internal', centers: [[0, 0]], size: { min: 10.3, max: 10.5 }, statedCount: 1, squareTo: 'face' }
 const pin: CylinderPattern = { ...hole, id: 'p', material: 'external', size: { min: 9.8, max: 10.0 } }
 const frame = (value: number, modifier?: 'M' | 'L'): Segment => ({ value, diameter: true, datums: [{ letter: 'A' }], ...(modifier && { modifier }) })
 

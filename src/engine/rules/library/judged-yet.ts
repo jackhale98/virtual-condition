@@ -1,24 +1,43 @@
-import { controlsOn, findFeature } from '../../model/lookup'
-import { frame, located, plate } from '../examples'
+import { controlsOn, findFeature, isRunout } from '../../model/lookup'
+import type { Control, Part } from '../../model/types'
+import { curvedPlate, frame, located, plate, shaft } from '../examples'
 import { type Rule, unconfirmed } from '../types'
+
+function canJudge(part: Part, control: Control): boolean {
+  const { characteristic, segments, composite, target } = control
+  const [segment] = segments
+  const feature = findFeature(part, target.feature)
+  if (!segment || !feature || segments.length > 1 || composite || segment.projected !== undefined) return false
+  if (controlsOn(part, feature.id).filter((c) => c.characteristic === characteristic).length > 1) return false
+
+  const letters = segment.datums.map((d) => d.letter)
+  const plain = segment.datums.every((d) => !d.boundary)
+  const seated = letters.join() === part.seating.join()
+  switch (feature.kind) {
+    // Faces are only used as datums so far. Their own controls are shown but not scored.
+    case 'plane':
+      return target.attach === 'surface' && (characteristic === 'flatness' || characteristic === 'perpendicularity')
+    case 'cylinders':
+      return target.attach === 'size' && letters.join() === part.seating[0]
+        && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter))
+    case 'edge':
+      return target.attach === 'surface' && characteristic === 'profile-of-a-surface' && seated && plain
+    case 'turned':
+      return isRunout(control) && seated
+  }
+}
 
 export const judgedYet: Rule = {
   id: 'judged-yet',
   kind: 'unsupported',
   message: 'The game cannot judge this callout yet.',
   clause: unconfirmed,
-  find: (part) =>
-    part.controls
-      .filter((c) => {
-        const onHoles = findFeature(part, c.target.feature)?.kind === 'cylinders'
-        const positions = controlsOn(part, c.target.feature).filter((o) => o.characteristic === 'position').length
-        const known = c.characteristic === 'position' || (c.characteristic === 'perpendicularity' && c.target.attach === 'size' && c.segments.every((s) => s.diameter))
-        const plain = c.segments.length === 1 && !c.composite && c.segments.every((s) => s.projected === undefined)
-        return !plain || (onHoles && (!known || positions > 1))
-      })
-      .map((c) => ({ control: c.id })),
+  find: (part) => part.controls.filter((c) => !canJudge(part, c)).map((c) => ({ control: c.id })),
   examples: {
     valid: [plate([located, frame('perpendicularity', { value: 0.05 })])],
-    invalid: [plate([located, frame('cylindricity', { attach: 'surface', diameter: false, datums: [] })]), plate([frame('position', { modifier: 'M', projected: 12 })]), plate([located, located])],
+    invalid: [
+      curvedPlate([frame('profile-of-a-surface', { datums: ['A', 'C', 'B'].map((letter) => ({ letter })) })]),
+      shaft([frame('total-runout', { datums: [{ letter: 'A' }] })]),
+      plate([located, frame('cylindricity', { attach: 'surface', diameter: false, datums: [] })]), plate([frame('position', { modifier: 'M', projected: 12 })]), plate([located, located])],
   },
 }

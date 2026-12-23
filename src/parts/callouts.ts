@@ -1,0 +1,30 @@
+import type { Control } from '../engine'
+
+const letters = (names: string[]) => names.map((letter) => ({ letter }))
+
+/** Locked frames that finish a drawing, so that the player's feature is the only one left open. */
+export function flatness(feature: string, value: number): Control {
+  return surface('flatness', feature, value, [])
+}
+
+export function squareTo(feature: string, value: number, ...datums: string[]): Control {
+  return surface('perpendicularity', feature, value, datums)
+}
+
+export function profile(feature: string, value: number, ...datums: string[]): Control {
+  return surface('profile-of-a-surface', feature, value, datums)
+}
+
+export function totalRunout(feature: string, value: number, ...datums: string[]): Control {
+  return surface('total-runout', feature, value, datums)
+}
+
+function surface(characteristic: Control['characteristic'], feature: string, value: number, datums: string[]): Control {
+  return {
+    id: `${characteristic}-${feature}`,
+    characteristic,
+    target: { feature, attach: 'surface' },
+    segments: [{ value, diameter: false, datums: letters(datums) }],
+    composite: false,
+  }
+}
