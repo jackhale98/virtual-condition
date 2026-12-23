@@ -13,4 +13,4 @@ A free puzzle game that teaches GD&T, based on ASME Y14.5-2018.
 - Write the failing test first for engine and rule changes.
 - Check interface work in a real browser at desktop, tablet and phone sizes.
 
-Run `npm run check` before every push. It runs lint, types, tests and the build.
+Run `npm run check` before every push. It runs lint, types, tests and the build. For interface changes, then run `npm run e2e`, which plays the built game in a real browser.

@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 and M1 are built. Next is M2. Puzzles 8 and 13 to 16 are drafts waiting for the owner's review.
+**Status:** M0 and M1 are done. M2 is built and is at its review point: people need to play puzzle 8 before M3 starts. Puzzles 8 and 13 to 16 are drafts waiting for the owner's review.
 
 ## 1. Decisions already made
 
@@ -72,11 +72,11 @@ Every drawing slider is tied to a typed field. Typing a value moves the slider, 
 
     shown = reference + k × (actual − reference)
 
-Mating features must share the same reference size and position, so clearance and interference are magnified equally and a fit never looks like a clash. Always show the factor on screen, for example `Deviations ×25`. Add a test that the exaggerated scene touches, clears or overlaps exactly when the engine says so.
+Mating features must share the same reference size and position, so clearance and interference are magnified equally and a fit never looks like a clash. Always show the factor on screen, for example `Errors drawn 20× larger`. Puzzle 8 uses 20 over the whole slider, so the picture does not jump, and drops to 10, 5, 2 or 1 for very large typed values. Add a test that the exaggerated scene touches, clears or overlaps exactly when the engine says so.
 
 ## 4. Applying controls to the drawing
 
-The player picks a tool (datum feature, size limits, or a geometric characteristic), then a target on a drawing view. Valid targets highlight as the pointer approaches. On touch, tap the target first and then choose from a sheet.
+The player picks a tool (datum feature, size limits, or a geometric characteristic), then a target on a drawing view. Valid targets glow once a tool is picked. Picking the target first and the tool second works too, by pointer, finger or keyboard.
 
 **Where a control is attached changes its meaning.** The interface must keep these apart, and several puzzles depend on it:
 
@@ -87,7 +87,7 @@ The player picks a tool (datum feature, size limits, or a geometric characterist
 | Datum symbol on the surface or extension line, clear of the dimension line | A datum from that surface |
 | Datum symbol in line with the size dimension, or on its frame | A datum axis or center plane |
 
-**Frame editor.** Opens next to the frame on the drawing. Compartments are filled left to right: characteristic, diameter symbol, value, modifiers, datum references with their own modifiers. Everything works by keyboard and by touch.
+**Frame editor.** Sits at the foot of the drawing sheet, large enough for a finger, and edits the frame that is marked on the drawing. Compartments are filled left to right: characteristic, diameter symbol, value, modifiers, datum references with their own modifiers. Everything works by keyboard and by touch.
 
 **Counts.** A callout covers one feature unless it states a count such as `4X`, or the player attaches a callout to each feature. The count is a typed field on the size callout, and frames attached to that callout cover the same features. Leaving it out is allowed while editing and sent back on release.
 
@@ -124,7 +124,7 @@ tests/
 | Build | Vite, TypeScript strict mode | Static output, simple hosting |
 | Interface | React with hand-written CSS | Familiar to contributors; no stock component look |
 | 3D | three.js, used directly | The stage is a timeline, not a component tree |
-| Solid shapes | Manifold (WebAssembly) | 225 KB compressed; test flange rebuilt in about 19 ms (*measured*) |
+| Solid shapes | Own extrusions with a flat cut (`stage/solids.ts`) | Enough for plates and pins. Add Manifold (WebAssembly, 225 KB compressed) when a part needs real solid operations |
 | 2D views | SVG generated from the feature list | Crisp, selectable, no projection step |
 | Heavy work | Web Worker | Sliders stay smooth |
 | Puzzle schema | Zod, exported as JSON Schema | Editor autocomplete and clear errors |
@@ -150,9 +150,9 @@ The full definitions are in `src/engine/model/types.ts`. The ideas that matter:
 | `featureBounds`, `profileZone` | Zones and boundaries for the live view | 4 ms |
 | `createJudge` | Prepares a puzzle once: simulated parts and reference score | 1 s |
 | the judge it returns | Outcome, margin, worst legal part and score | 300 ms |
-| `motion` (built in M2) | Seating steps, degrees of freedom, contact points | 20 ms |
+| `motion` | Seating steps, degrees of freedom, contact points | 20 ms |
 
-*Measured* on the planning machine: about 50 to 160 ms per verdict for puzzle 8 and under 20 ms for the others. Tablet speed still has to be measured in M2.
+*Measured* on the planning machine: about 50 to 160 ms per verdict for puzzle 8 and under 20 ms for the others. Tablet speed still has to be measured on a real tablet, as part of the M2 review.
 
 ## 6. How pass or fail is decided
 
@@ -174,6 +174,8 @@ Every requirement is checked two ways:
 - A requirement with no closed form is labelled `search-only` in the review packet, and CI runs it with many more starting points than the browser does.
 
 **Evidence so far (*measured*).** For four Ø10 pins with Ø0.1 position at MMC, entering Ø10.3 minimum holes, both methods put the limit at Ø0.2. Tests compare the methods on hundreds of random pin patterns, profile zones and runout frames. The pattern solver is also checked against brute force on random, uneven patterns.
+
+**Random sampling (Monte Carlo) never decides pass or fail.** It is used for one thing, the score: 2,000 simulated parts, always the same ones, show how many good parts a drawing would scrap. A worst case is too rare for sampling to find reliably. Position ⌀0.3 at MMC on puzzle 8 fails by 0.1, yet only 10 to 22 of 2,000 random covers jammed, even against the worst dowels (*measured*, three seeds). Sampling could earn a place in package 6, where statistical stack-ups are a topic of their own.
 
 **Lessons to keep**
 - The first fast solver agreed perfectly with the closed form on symmetric patterns, yet was wrong by up to 0.22 mm on random ones. Always test solvers on random, asymmetric cases.
@@ -342,11 +344,10 @@ Every step can be paused, stepped and scrubbed. Honour the reduced-motion settin
 **Idea:** a toolmaker's bench, drawn like an old illustrated handbook. The subject is dry, so the game must feel warm: paper, oak, brass, green felt and lamplight, with engineer's marking blue as the one accent colour.
 
 Settled by the owner:
+- **Direction A, the lamplit bench, with C's round screen turned into a brass magnifying lens.** The player holds it over a hole to see it from above. No coffee cup.
 - **Every 3D view is orthographic.** Never use a perspective camera, including in the animation.
 - **Cozy, not sterile.** No bare grey stone or steel.
-
-Proposed, and to be confirmed with the choice of mock-up:
-- **The 3D is illustrated, not realistic.** Ink outlines, flat colour washes and two or three tones of shade. Geometry stays exact. Deviations are magnified up to 100 times, which reads as an explanation in a drawing and as a bad part in a photograph. One mock-up shows the realistic version for comparison.
+- **The 3D is illustrated, not realistic.** This came with direction A. Ink outlines, flat colour washes and three tones of shade. Geometry stays exact. Magnified deviations read as an explanation in a drawing, and as a bad part in a photograph. `stage/ink.ts` draws it on the graphics card.
 
 | Name | Value | Use |
 |---|---|---|
@@ -366,9 +367,9 @@ Proposed, and to be confirmed with the choice of mock-up:
 - **Avoid:** photographic textures and reflections, blueprint-cyan grids, decorative gradients, glass effects, rounded card grids, emoji, stock icon sets, component kits and generic marketing copy.
 - **Meaning never depends on colour alone.** Pair it with line style, shape or text.
 
-Three static mock-ups have been made, each with puzzles 8, 13 and 15: A, a lamplit bench; B, an open handbook; C, a vintage comparator with a large round screen. **The owner has not chosen one yet. Do not build the interface before that.** The code that drew the 3D views and drawings is in `spike/mock-ups/`. It is reference material, not production code.
+The code that drew the mock-ups is in `spike/mock-ups/`. It is reference material, not production code. `public/art/bench.webp` on the home page is a picture of our own stage.
 
-**Layouts:** desktop and landscape tablet show drawing and stage side by side. Portrait tablet stacks them. Phone shows one at a time with a switch, and the frame editor becomes a bottom sheet.
+**Layouts:** desktop and landscape tablet show drawing and stage side by side. Portrait tablet stacks them. Phone shows one at a time with a switch, with the frame editor and the rules below.
 
 ## 11. Progress, hosting and privacy
 
@@ -389,7 +390,7 @@ Each milestone ends with a working deployment and a short written summary for th
 Extended at the owner's request to cover profile, runout and the under-control audit, with puzzles 13 to 16.
 *Done when* the solver test passes in CI, the closed form and search agree, all expected outcomes in the puzzle files pass, and no weakened reference answer passes.
 
-**M2. One finished puzzle.** Puzzle 8 from brief to animation, with drawing input, typed values, counts, both slider types and the chosen visual design. The mock-ups must also show a profile puzzle and a runout puzzle, so the design is not built around holes alone.
+**M2. One finished puzzle (built, waiting for review).** Puzzle 8 from brief to animation, with drawing input, typed values, counts, both slider types and the chosen visual design. The mock-ups must also show a profile puzzle and a runout puzzle, so the design is not built around holes alone.
 *Done when* the owner and about five engineers or students have played it.
 **Stop here and review.** If the live bounds and the release step are not clear and enjoyable, fix them before adding content.
 
@@ -414,7 +415,7 @@ Extended at the owner's request to cover profile, runout and the under-control a
 - Every rule's valid and invalid examples.
 - Every puzzle's reference, expected outcomes and just-past-the-limit case.
 - The exaggerated scene agrees with the engine on contact.
-- Browser tests that solve and fail each published puzzle through the real interface.
+- Browser tests that solve and fail each published puzzle through the real interface, at desktop, tablet and phone sizes (`e2e/`, run with `npm run build && npm run e2e`).
 - Screenshot comparison for drawings, frames and symbols.
 
 ## 13. Name and domain (checked 23 December 2026)
@@ -445,6 +446,11 @@ Extended at the owner's request to cover profile, runout and the under-control a
 
 ## 16. Starting the next session
 
-The working rules are in `CLAUDE.md`. For M2, begin with:
+The working rules are in `CLAUDE.md`. Do not start M3 until the owner has reviewed M2. Then begin with:
 
-> Read PLAN.md, then `src/engine/index.ts`. The three mock-ups for M2 are done and I choose direction ___. Build puzzle 8 in that design, from brief to animation, and stop at the M2 review point.
+> Read PLAN.md, then `src/engine/index.ts` and `src/app/PuzzleScreen.tsx`. Here is what I and the test players found in puzzle 8: ___. Fix that first, then build M3.
+
+Known gaps to pick up later:
+- The stage and the drawing only know plates with a hole or pin pattern. Puzzles 13 to 16 need their own drawing layouts and scenes, and release steps for `max_step` and `max_fim`.
+- The profile drawing for puzzles 13 and 14 needs a "between" note (D ↔ E). The engine does not model it yet.
+- The site shows puzzle 8 although it is a draft, and says so on the page. Section 8 says drafts belong on a separate preview page, which M3 builds.
