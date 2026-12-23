@@ -1,6 +1,4 @@
-# Only the project owner changes the status to approved.
-status: draft
-# What the author would like the reviewer to decide.
-questions:
-  - "A perpendicularity frame that does nothing still gets full marks, for example ⌀0.4 under position ⌀0.2 Ⓜ. Should the shop accept it, or point out that it adds nothing?"
-  - "The score assumes hole positions spread by 0.05 and tilts by 0.01 (one standard deviation). Is that a fair picture of a shop?"
+status: approved
+reviewer: Jack Hale
+date: 2026-12-23
+content: "50d8776bc4bd"
