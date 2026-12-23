@@ -1,0 +1,175 @@
+import * as THREE from 'three'
+import type { Vec2 } from '../engine'
+import type { ShownCylinder } from './exaggerate'
+
+/** Cuts a part open along a line. Whatever lies on the side `toward` points to is taken away. */
+export type Cut = { through: Vec2; toward: Vec2 }
+
+type Side = { a: Vec2; b: Vec2; na: Vec2; nb: Vec2; cut?: boolean }
+
+const SEGMENTS = 72
+const minus = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
+const dot = (a: Vec2, b: Vec2) => a[0] * b[0] + a[1] * b[1]
+
+function flatSides(points: readonly Vec2[]): Side[] {
+  return points.map((a, i) => {
+    const b = points[(i + 1) % points.length] as Vec2
+    const [dx, dy] = minus(b, a)
+    const length = Math.hypot(dx, dy) || 1
+    const n: Vec2 = [dy / length, -dx / length]
+    return { a, b, na: n, nb: n }
+  })
+}
+
+function roundSides(at: Vec2, radius: number): Side[] {
+  const unit = (i: number): Vec2 => [Math.cos((i / SEGMENTS) * 2 * Math.PI), Math.sin((i / SEGMENTS) * 2 * Math.PI)]
+  const on = ([x, y]: Vec2): Vec2 => [at[0] + radius * x, at[1] + radius * y]
+  return Array.from({ length: SEGMENTS }, (_, i) => ({ a: on(unit(i)), b: on(unit(i + 1)), na: unit(i), nb: unit(i + 1) }))
+}
+
+/** Keeps the part of a convex outline behind the cut, and runs the new edge around any hole it passes through. */
+function cutSides(sides: readonly Side[], holes: readonly ShownCylinder[], { through, toward }: Cut): Side[] {
+  const ahead = (p: Vec2) => dot(minus(p, through), toward)
+  const kept: Side[] = []
+  let leaves: Vec2 | undefined
+  let returns: Vec2 | undefined
+  for (const side of sides) {
+    const [da, db] = [ahead(side.a), ahead(side.b)]
+    const u = da / (da - db)
+    const crossing: Vec2 = [side.a[0] + (side.b[0] - side.a[0]) * u, side.a[1] + (side.b[1] - side.a[1]) * u]
+    if (da <= 0 && db <= 0) kept.push(side)
+    else if (da <= 0) {
+      kept.push({ ...side, b: crossing })
+      leaves = crossing
+    } else if (db <= 0) {
+      kept.push({ ...side, a: crossing })
+      returns = crossing
+    }
+  }
+  if (!leaves || !returns) return kept
+
+  // From here on, u runs along the cut and v runs back into the part.
+  const length = Math.hypot(...minus(returns, leaves))
+  const along: Vec2 = [(returns[0] - leaves[0]) / length, (returns[1] - leaves[1]) / length]
+  const from = leaves
+  const place = (u: number, v: number): Vec2 => [from[0] + along[0] * u - toward[0] * v, from[1] + along[1] * u - toward[1] * v]
+  const edge: Side[] = []
+  let u = 0
+  const straight = (to: number) => {
+    edge.push({ a: place(u, 0), b: place(to, 0), na: toward, nb: toward, cut: true })
+    u = to
+  }
+  const crossed = holes
+    .map(({ top, radius }) => ({ u: dot(minus(top, from), along), ahead: ahead(top), radius }))
+    .filter((h) => Math.abs(h.ahead) < h.radius)
+    .sort((a, b) => a.u - b.u)
+  for (const hole of crossed) {
+    const half = Math.sqrt(hole.radius ** 2 - hole.ahead ** 2)
+    straight(hole.u - half)
+    const last = Math.atan2(hole.ahead, half)
+    const first = Math.PI - last
+    const step = (i: number) => {
+      const angle = first + ((last - first) * i) / SEGMENTS
+      const [c, s] = [Math.cos(angle), Math.sin(angle)]
+      const normal: Vec2 = [-(along[0] * c - toward[0] * s), -(along[1] * c - toward[1] * s)]
+      return { p: place(hole.u + hole.radius * c, -hole.ahead + hole.radius * s), normal }
+    }
+    for (let i = 0; i < SEGMENTS; i++) {
+      const [a, b] = [step(i), step(i + 1)]
+      edge.push({ a: a.p, b: b.p, na: a.normal, nb: b.normal })
+    }
+    u = hole.u + half
+  }
+  straight(length)
+  // The kept sides start somewhere on the outline. The new edge goes in where they leave it.
+  const at = kept.findIndex((s) => s.b === leaves)
+  return [...kept.slice(0, at + 1), ...edge, ...kept.slice(at + 1)]
+}
+
+class Mesher {
+  private positions: number[] = []
+  private normals: number[] = []
+
+  triangle(points: readonly [number, number, number][], normals: readonly [number, number, number][]) {
+    const [a, b, c] = points as [[number, number, number], [number, number, number], [number, number, number]]
+    const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+    const [nx, ny, nz] = normals[0] as [number, number, number]
+    const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz
+    for (const i of facing < 0 ? [0, 2, 1] : [0, 1, 2]) {
+      this.positions.push(...(points[i] as [number, number, number]))
+      this.normals.push(...(normals[i] as [number, number, number]))
+    }
+  }
+
+  /** A wall between two edges, one at each height. */
+  wall(top: Side, bottom: Side, z0: number, z1: number, inward = false) {
+    const s = inward ? -1 : 1
+    const [na, nb] = [[s * top.na[0], s * top.na[1], 0], [s * top.nb[0], s * top.nb[1], 0]] as [[number, number, number], [number, number, number]]
+    const [a0, b0, a1, b1] = [[...bottom.a, z0], [...bottom.b, z0], [...top.a, z1], [...top.b, z1]] as [number, number, number][]
+    if (!a0 || !b0 || !a1 || !b1) return
+    this.triangle([a0, b0, b1], [na, nb, nb])
+    this.triangle([a0, b1, a1], [na, nb, na])
+  }
+
+  cap(outline: readonly Vec2[], holes: readonly (readonly Vec2[])[], z: number, up: 1 | -1) {
+    const vectors = (points: readonly Vec2[]) => points.map(([x, y]) => new THREE.Vector2(x, y))
+    const loops = [outline, ...holes]
+    const all = loops.flat()
+    for (const face of THREE.ShapeUtils.triangulateShape(vectors(outline), holes.map(vectors))) {
+      const normal: [number, number, number] = [0, 0, up]
+      this.triangle(face.map((i) => [...(all[i] as Vec2), z] as [number, number, number]), [normal, normal, normal])
+    }
+  }
+
+  get empty() { return this.positions.length === 0 }
+
+  geometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
+    return g
+  }
+}
+
+export type Solid = { body: THREE.BufferGeometry; section?: THREE.BufferGeometry }
+
+function extrude(sides: Side[], holes: readonly ShownCylinder[], z0: number, z1: number, cut?: Cut): Solid {
+  const outline = cut ? cutSides(sides, holes, cut) : sides
+  const inside = cut ? holes.filter((h) => dot(minus(h.top, cut.through), cut.toward) <= -h.radius) : holes
+  const [body, section] = [new Mesher(), new Mesher()]
+  for (const side of outline) (side.cut ? section : body).wall(side, side, z0, z1)
+  const rings = inside.map((h) => ({ top: roundSides(h.top, h.radius), bottom: roundSides(h.bottom, h.radius) }))
+  for (const { top, bottom } of rings) top.forEach((s, i) => { body.wall(s, bottom[i] as Side, z0, z1, true) })
+  const start = (list: readonly Side[]) => list.map((s) => s.a)
+  if (outline.length > 2) {
+    body.cap(start(outline), rings.map((r) => start(r.top)), z1, 1)
+    body.cap(start(outline), rings.map((r) => start(r.bottom)), z0, -1)
+  }
+  return { body: body.geometry(), ...(!section.empty && { section: section.geometry() }) }
+}
+
+/** A flat plate with holes. The holes may lean, because each end has its own center. */
+export function plate(outline: readonly Vec2[], holes: readonly ShownCylinder[], z0: number, height: number, cut?: Cut): Solid {
+  return extrude(flatSides(outline), holes, z0, z0 + height, cut)
+}
+
+/** An upright pin. Nothing is left of it if the cut takes it away. */
+export function pin(at: Vec2, radius: number, z0: number, height: number, cut?: Cut): Solid | undefined {
+  if (radius <= 0 || (cut && dot(minus(at, cut.through), cut.toward) >= radius)) return undefined
+  const whole = cut && dot(minus(at, cut.through), cut.toward) <= -radius
+  return extrude(roundSides(at, radius), [], z0, z0 + height, whole ? undefined : cut)
+}
+
+/** A leaning rod between two points, for axes. */
+export function rod(a: readonly [number, number, number], b: readonly [number, number, number], radius: number): THREE.BufferGeometry {
+  const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
+  const g = new THREE.CylinderGeometry(radius, radius, from.distanceTo(to), 12)
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())
+  return g.applyQuaternion(turn).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+}
+
+/** A flat shape with a little height, for tinted zones. Points in front of the cut are dropped. */
+export function slab(points: readonly Vec2[], z0: number, height: number, cut?: Cut): THREE.BufferGeometry | undefined {
+  const sides = cut ? cutSides(flatSides(points), [], cut) : flatSides(points)
+  return sides.length > 2 ? extrude(sides, [], z0, z0 + height).body : undefined
+}

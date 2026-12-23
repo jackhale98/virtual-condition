@@ -26,6 +26,11 @@ describe('folder boundaries', () => {
     ["import '../../app/App'", 'src/engine/judge/x.ts'],
     ["import '../puzzle/load'", 'src/engine/x.ts'],
     ["import '../app/App'", 'src/parts/x.ts'],
+    ["import '../app/words'", 'src/stage/x.ts'],
+    ["import 'react'", 'src/stage/x.ts'],
+    ["import '../app/words'", 'src/drawing/x.ts'],
+    ["import '../stage/stage'", 'src/drawing/x.ts'],
+    ["import 'three'", 'src/app/x.ts'],
   ])('rejects %s in %s', async (code, file) => {
     expect(await errorsFor(code, file)).toHaveLength(1)
   })
@@ -34,6 +39,9 @@ describe('folder boundaries', () => {
     ["import '../model/types'", 'src/engine/judge/x.ts'],
     ["import '../engine/index'", 'src/parts/x.ts'],
     ["import 'react'", 'src/app/x.ts'],
+    ["import 'three'", 'src/stage/x.ts'],
+    ["import '../engine'", 'src/stage/x.ts'],
+    ["import 'react'", 'src/drawing/x.ts'],
   ])('allows %s in %s', async (code, file) => {
     expect(await errorsFor(code, file)).toHaveLength(0)
   })

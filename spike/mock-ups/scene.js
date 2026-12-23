@@ -26,8 +26,6 @@ window.wood = (W, dark) => oak(W, dark ? [[48, 29, 18], [88, 55, 33]] : undefine
 function felt() { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#4c6b50'; g.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 60000; i++) { const v = rnd(); g.strokeStyle = v < .5 ? 'rgba(30,50,36,.3)' : 'rgba(150,180,140,.2)'; g.lineWidth = 1 + rnd(); const x = rnd() * 1024, y = rnd() * 1024, a = rnd() * 6.3, l = 3 + rnd() * 9; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + .7) * l * 1.6, y + Math.sin(a + .7) * l * 1.6); g.stroke() } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(.009, .009); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t }
 function room() { const s = new T.Scene(), glow = (col, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m) }
   s.add(new T.Mesh(new T.SphereGeometry(50, 32, 16), new T.MeshBasicMaterial({ color: 0xa08a70, side: T.BackSide }))); glow(0xffd49a, 9, 16, 12, -18, -10, 24); glow(0xfff1dc, 5.5, 26, 30, 26, 4, 12); glow(0xfff4e4, 4.5, 30, 24, 4, -30, 14); glow(0xfff4e4, 4, 24, 24, 30, 24, 16); glow(0xffc987, 2.4, 40, 7, 0, 30, 8); glow(0xbfd0d8, 1.6, 12, 20, -8, -30, 9); glow(0x8a6440, 1, 100, 100, 0, 0, -30); return s }
-function mug() { const g = new T.Group(), en = new T.MeshStandardMaterial({ color: 0xf1e6cf, roughness: .28 }), rim = new T.MeshStandardMaterial({ color: 0x3b2a20, roughness: .4 }), tea = new T.MeshStandardMaterial({ color: 0x7a3a12, roughness: .08 }), o = (geo, m) => { const x = new T.Mesh(geo, m); x.castShadow = x.receiveShadow = true; g.add(x); return x }
-  const body = new T.LatheGeometry([[0, 0], [19, 0], [21, 1.5], [21.5, 46], [20.3, 46], [19.8, 3], [0, 3]].map(p => new T.Vector2(...p)), 96).rotateX(Math.PI / 2); o(body, en); o(new T.TorusGeometry(20.9, .95, 16, 96).translate(0, 0, 46), rim); o(new T.CircleGeometry(20, 72).translate(0, 0, 38), tea); const h = o(new T.TorusGeometry(12, 2.5, 20, 48, Math.PI * 1.1).rotateZ(-Math.PI * .55).rotateX(Math.PI / 2).translate(21, 0, 24), en); return g }
 function pencil() { const g = new T.Group(), o = (geo, col, r = .5) => { const x = new T.Mesh(geo, new T.MeshStandardMaterial({ color: col, roughness: r, flatShading: geo.type === 'CylinderGeometry' && geo.parameters.radialSegments === 6 })); x.castShadow = true; x.receiveShadow = true; g.add(x) }
   const c = (a, b, h, n, y) => new T.CylinderGeometry(a, b, h, n).translate(0, y, 0); o(c(3.6, 3.6, 92, 6, 0), 0xc2452f, .42); o(c(.9, 3.6, 13, 24, 52.5), 0xe3bd86, .8); o(c(.1, .9, 3.4, 16, 60.6), 0x2b2522); o(c(3.7, 3.7, 7, 24, -49.5), 0xd2a553, .3); o(c(3.5, 3.5, 7, 24, -56), 0xd98f86, .9); return g }
 const extrude = (shape, depth, bevel) => new T.ExtrudeGeometry(shape, { depth: depth - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 72 }).translate(0, 0, bevel)
@@ -58,14 +56,14 @@ function build(id, ink) {
     add(extrude(plate(120, 120, H4, 10), 14, b).translate(0, 0, z), light)
     H4.forEach(([x, y], i) => { add(cyl(3.75, 62, x, y, z + 7), glass(BLUE, i === 3 ? .8 : .5), { zone: 1 }); add(new T.TorusGeometry(6.25, .42, 10, 80).translate(x, y, z + 14.6), glass(BLUE, .95), { zone: 1 }) })
     Object.assign(anchors, { zone: [40, -40, z + 36], vc: [40 + 6.2, -40, z + 14.6], cover: [60, 20, z + 7], base: [60, 30, 8] })
-    return { m, anchors, cam: [250, -345, 268], at: [0, 0, 40], zoom: 3.5, mat: [0, 0, 176, 176], mug: [74, 118], pencil: [92, -78, .35] }
+    return { m, anchors, cam: [250, -345, 268], at: [0, 0, 40], zoom: 3.5, mat: [0, 0, 176, 176], pencil: [92, -78, .35] }
   }
   if (id === 'p13') {
     add(extrude(curved(0), 24, b), dark); add(extrude(curved(wave), 11, b).translate(0, 0, 24.2), light)
     add(box(150, 16, 48, 55, -8.2, 24), mid); add(box(16, 74, 48, -8.2, 45, 24), mid)
     add(new T.ExtrudeGeometry(band(-5, 5), { depth: 14, bevelEnabled: false }).translate(0, 0, 23.6), glass(BLUE, .3), { zone: 1 }); add(new T.ShapeGeometry(band(-5, 5)).translate(0, 0, 37.8), glass(BLUE, .42), { zone: 1 })
     const p = edge(5); Object.assign(anchors, { zone: [...p[86], 37.8], edge: [...edge(0)[128], 35], stopB: [120, -8, 48], stopC: [-8, 78, 48], housing: [...edge(0)[60], 10] })
-    return { m, anchors, cam: [330, 215, 245], at: [46, 30, 16], zoom: 4, mat: [48, 32, 200, 176], mug: [72, 104], pencil: [70, -74, .3] }
+    return { m, anchors, cam: [330, 215, 245], at: [46, 30, 16], zoom: 4, mat: [48, 32, 200, 176], pencil: [70, -74, .3] }
   }
   // The engine's worst legal roller for circular runout 0.05: 29.9 at one end and 30.0 at the other,
   // each end 0.025 off centre in opposite directions. Shown x100 about a 14.975 radius.
@@ -77,16 +75,16 @@ function build(id, ink) {
   const flat = pts => { const q = new T.Shape(); pts.forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath(); return new T.ExtrudeGeometry(q, { depth: 1.2, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, .6, zc) }
   add(flat([[-40, 20], [40, 20], [0, 15], [-40, 15]]), glass(BLUE, .75), { zone: 1 }); add(flat([[-40, 15], [0, 15], [-40, 10]]), glass(RED, .92), { zone: 1, red: 1 })
   Object.assign(anchors, { big: [40, 0, zc + 20], small: [-40, 0, zc + 10], mid: [-40, 0, zc + 15], blade: [-46, 0, zc + 40], bladeEdge: [-40, 0, zc + 20], a: [-49, -22, 20], b: [49, -22, 20] })
-  return { m, anchors, cam: [-110, -350, 150], at: [0, 0, 41], zoom: 4.8, mat: [0, 0, 168, 112], mug: [60, 140], pencil: [20, -66, 1.5] }
+  return { m, anchors, cam: [-110, -350, 150], at: [0, 0, 41], zoom: 4.8, mat: [0, 0, 168, 112], pencil: [20, -66, 1.5] }
 }
 const project = (cam, p, w, h) => { const v = new T.Vector3(...p).project(cam); return [Math.round((v.x + 1) / 2 * w), Math.round((1 - v.y) / 2 * h)] }
-function furnish(s, { cam, at, mat, mug: mg, pencil: pc, m }) {
+function furnish(s, { cam, at, mat, pencil: pc, m }) {
   const len = Math.hypot(cam[0] - at[0], cam[1] - at[1]), f = [-(cam[0] - at[0]) / len, -(cam[1] - at[1]) / len], rt = [f[1] * -1 * -1, -f[0]], spot = (x, y) => [at[0] + rt[0] * x + f[0] * y, at[1] + rt[1] * x + f[1] * y]
   const map = oak(); map.repeat.set(3.1, 3.1); map.rotation = Math.atan2(rt[1], rt[0]) + .12; const bench = new T.Mesh(new T.PlaneGeometry(1400, 1400), new T.MeshStandardMaterial({ map, roughness: .62, envMapIntensity: .5 })); bench.receiveShadow = true; bench.position.z = -2.2; s.add(bench, ...m)
   const [mx, my, mw, mh] = mat, rr = 9, ms = new T.Shape(), X = mw / 2, Y = mh / 2; ms.moveTo(-X + rr, -Y); ms.lineTo(X - rr, -Y); ms.absarc(X - rr, -Y + rr, rr, -Math.PI / 2, 0); ms.lineTo(X, Y - rr); ms.absarc(X - rr, Y - rr, rr, 0, Math.PI / 2); ms.lineTo(-X + rr, Y); ms.absarc(-X + rr, Y - rr, rr, Math.PI / 2, Math.PI); ms.lineTo(-X, -Y + rr); ms.absarc(-X + rr, -Y + rr, rr, Math.PI, Math.PI * 1.5)
   const pad = new T.Mesh(new T.ExtrudeGeometry(ms, { depth: 2, bevelEnabled: true, bevelSize: .5, bevelThickness: .5, curveSegments: 16 }), new T.MeshStandardMaterial({ map: felt(), roughness: 1, envMapIntensity: .5 })); pad.position.set(mx, my, -2.6); pad.castShadow = pad.receiveShadow = true; s.add(pad)
   const thread = new T.MeshStandardMaterial({ color: 0xe9d5a4, roughness: .8 }), st = new T.CapsuleGeometry(.42, 3.4, 4, 8); for (const [n, L, vert] of [[Y - 6, X - 9, 0], [-Y + 6, X - 9, 0], [X - 6, Y - 9, 1], [-X + 6, Y - 9, 1]]) for (let q = -L; q <= L; q += 6.6) { const k = new T.Mesh(st, thread); k.position.set(mx + (vert ? n : q), my + (vert ? q : n), .1); if (!vert) k.rotation.z = Math.PI / 2; s.add(k) }
-  const M = mug(); M.position.set(...spot(...mg), -2.2); M.rotation.z = Math.atan2(rt[1], rt[0]) - .5; s.add(M); const P = pencil(); P.position.set(...spot(pc[0], pc[1]), 1); P.rotation.z = Math.atan2(rt[1], rt[0]) - pc[2]; s.add(P)
+  const P = pencil(); P.position.set(...spot(pc[0], pc[1]), 1); P.rotation.z = Math.atan2(rt[1], rt[0]) - pc[2]; s.add(P)
   bench.userData.kind = 'bench'; pad.userData.kind = 'pad'; return { spot, rt, bench }
 }
 /** Boards drawn the way an illustrator would: flat wash, a few grain lines, inked joints. */
@@ -125,9 +123,9 @@ window.illus = (id, w, h, shift) => {
   return { url: out.toDataURL('image/jpeg', .9), at: Object.fromEntries(Object.entries(anchors).map(([n, p]) => [n, project(c, p, w, h)])) }
 }
 window.photo = (id, w, h, shift, dpr) => {
-  const { m, anchors, cam, at, zoom, mat, mug: mg, pencil: pc } = build(id, false), r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(dpr); r.setSize(w, h); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12
+  const { m, anchors, cam, at, zoom, mat, pencil: pc } = build(id, false), r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(dpr); r.setSize(w, h); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12
   const s = new T.Scene(); s.environment = new T.PMREMGenerator(r).fromScene(room(), .04).texture; s.environmentIntensity = .62; s.background = new T.Color(0x2a1c12)
-  const { spot } = furnish(s, { cam, at, mat, mug: mg, pencil: pc, m })
+  const { spot } = furnish(s, { cam, at, mat, pencil: pc, m })
   const u = spot(-230, -170), lamp = new T.SpotLight(0xffdcb0, 3.9, 0, .44, 1, 0); lamp.position.set(u[0], u[1], 400); const tg = spot(14, 4); lamp.target.position.set(...tg, 10); lamp.castShadow = true; lamp.shadow.mapSize.set(4096, 4096); lamp.shadow.radius = 6; lamp.shadow.bias = -.0003; lamp.shadow.camera.near = 100; lamp.shadow.camera.far = 900; s.add(lamp, lamp.target); s.add(new T.HemisphereLight(0xffe6c4, 0x5a3b22, .55))
   const c = new T.OrthographicCamera(-w / 2 / zoom, w / 2 / zoom, h / 2 / zoom, -h / 2 / zoom, -1500, 3000); c.up.set(0, 0, 1); c.position.set(...cam); c.lookAt(...at); c.setViewOffset(w, h, shift[0], shift[1], w, h); c.updateProjectionMatrix(); c.updateMatrixWorld(); r.render(s, c)
   return { url: r.domElement.toDataURL('image/jpeg', .9), at: Object.fromEntries(Object.entries(anchors).map(([k, p]) => [k, project(c, p, w, h)])) }

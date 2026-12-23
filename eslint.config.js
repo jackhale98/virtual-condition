@@ -9,7 +9,7 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   {
     // Property tests return promises. One that is not awaited would pass without checking anything.
-    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts', 'e2e/**/*.ts'],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
@@ -57,6 +57,24 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+  {
+    files: ['src/stage/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['react', 'react/*', 'react-dom', 'react-dom/*', ...outside('app', 'drawing', 'puzzle')], message: 'The stage shows what it is given. It must not depend on the interface.' }] }],
+    },
+  },
+  {
+    files: ['src/drawing/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['three', 'three/*', ...outside('app', 'stage', 'puzzle')], message: 'The drawing must not depend on the 3D or on the rest of the interface.' }] }],
+    },
+  },
+  {
+    files: ['src/app/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['three', 'three/*'], message: 'Only the stage uses three.js.' }] }],
     },
   },
 )

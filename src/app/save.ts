@@ -1,0 +1,62 @@
+import { z } from 'zod'
+import { answer } from '../puzzle/schema'
+
+const attempt = z.object({
+  answer,
+  outcome: z.enum(['sent-back', 'jams', 'wasteful', 'solved']),
+  margin: z.number().optional(),
+  score: z.number().optional(),
+})
+const progress = z.object({ draft: answer, tries: z.array(attempt), solved: z.boolean() })
+
+/** One drawing the player released, and what came of it. */
+export type Try = z.output<typeof attempt>
+export type Progress = z.output<typeof progress>
+export type Save = { version: 1; puzzles: Record<string, Progress> }
+
+export const emptySave: Save = { version: 1, puzzles: {} }
+export const noProgress: Progress = { draft: {}, tries: [], solved: false }
+
+/**
+ * Reads saved progress without ever throwing. `keep` means the text came from a newer version of the
+ * game and must not be overwritten. When the format changes, raise the version and convert old saves
+ * here, with a test for each old version.
+ */
+export function readSave(text: string | null): { save: Save; keep: boolean } {
+  let found: unknown
+  try {
+    found = JSON.parse(text ?? 'null')
+  } catch {
+    found = null
+  }
+  const file = z.object({ version: z.number(), puzzles: z.record(z.string(), z.unknown()) }).safeParse(found)
+  if (!file.success) return { save: emptySave, keep: false }
+  if (file.data.version > 1) return { save: emptySave, keep: true }
+  const puzzles = Object.entries(file.data.puzzles).flatMap(([id, value]) => {
+    const read = progress.safeParse(value)
+    return read.success ? [[id, read.data] as const] : []
+  })
+  return { save: { version: 1, puzzles: Object.fromEntries(puzzles) }, keep: false }
+}
+
+export const writeSave = (save: Save): string => JSON.stringify(save)
+
+const KEY = 'virtual-condition'
+
+/** Browser storage can be missing or full. The game still works then, without saving. */
+export function loadProgress(id: string): Progress {
+  try {
+    return readSave(localStorage.getItem(KEY)).save.puzzles[id] ?? noProgress
+  } catch {
+    return noProgress
+  }
+}
+
+export function storeProgress(id: string, value: Progress): void {
+  try {
+    const { save, keep } = readSave(localStorage.getItem(KEY))
+    if (!keep) localStorage.setItem(KEY, writeSave({ ...save, puzzles: { ...save.puzzles, [id]: value } }))
+  } catch {
+    // Nothing to do: progress lasts until the page closes.
+  }
+}

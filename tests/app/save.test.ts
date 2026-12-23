@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { emptySave, readSave, type Save, writeSave } from '../../src/app/save'
+
+const save: Save = {
+  version: 1,
+  puzzles: {
+    'p08-dowel-cover': {
+      draft: { count: 4, position: { value: 0.2, modifier: 'M', datums: [{ letter: 'A' }], diameter: true, attach: 'size' } },
+      tries: [{ answer: { count: 4 }, outcome: 'sent-back' }, { answer: { count: 4 }, outcome: 'wasteful', score: 0.93 }],
+      solved: false,
+    },
+  },
+}
+
+describe('saved progress', () => {
+  it('reads back what it wrote', () => {
+    expect(readSave(writeSave(save))).toEqual({ save, keep: false })
+  })
+
+  it('starts fresh when there is nothing saved', () => {
+    expect(readSave(null)).toEqual({ save: emptySave, keep: false })
+  })
+
+  // Damaged data must never stop the game from opening.
+  it.each(['', '{', 'null', '[]', '{"version":1}', '{"version":1,"puzzles":{"p08-dowel-cover":{"draft":{"count":"four"}}}}'])('starts fresh from damaged data: %s', (text) => {
+    expect(readSave(text).save).toEqual(emptySave)
+  })
+
+  it('keeps the good puzzles when one is damaged', () => {
+    const text = JSON.stringify({ version: 1, puzzles: { ...save.puzzles, 'p09-x': { draft: 7 } } })
+    expect(readSave(text).save).toEqual(save)
+  })
+
+  it('leaves progress from a newer version of the game alone', () => {
+    expect(readSave('{"version":2,"puzzles":{}}')).toEqual({ save: emptySave, keep: true })
+  })
+})

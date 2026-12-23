@@ -1,0 +1,55 @@
+import { ModifierIcon, SymbolIcon } from '../drawing/symbols'
+import type { Change, FrameName, FrameSpec } from './attempt'
+import { Choice, Option } from './Choice'
+import { MmEntry } from './Entry'
+
+type Modifier = 'M' | 'L' | undefined
+const TOLERANCE: [Modifier, string][] = [[undefined, 'No modifier (RFS)'], ['M', 'At MMC'], ['L', 'At LMC']]
+const BOUNDARY: [Modifier, string][] = [[undefined, 'No modifier (RMB)'], ['M', 'At MMB'], ['L', 'At LMB']]
+const icon = (m: Modifier) => (m ? <ModifierIcon letter={m} /> : <span className="nothing">–</span>)
+
+export const nameOf = (frame: FrameName): string => {
+  const words = frame.replaceAll('-', ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void }
+
+/** The feature control frame the player is working on, large enough to use with a finger. */
+export function FrameEditor({ name, frame, letters, send }: Props) {
+  const { value, modifier, datums, diameter = false } = frame
+  const set = (changes: Extract<Change, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
+  const setDatum = (index: number, datum?: FrameSpec['datums'][number]) => {
+    set({ datums: datum ? datums.map((d, i) => (i === index ? datum : d)) : datums.filter((_, i) => i !== index) })
+  }
+  return (
+    <div className="frame-editor" role="group" aria-label={`${nameOf(name)} frame`}>
+      <span className="cell fixed" title={nameOf(name)}><SymbolIcon of={name} size={30} /></span>
+      <button type="button" className={`cell${diameter ? '' : ' off'}`} aria-pressed={diameter} aria-label="Diameter symbol" title="Diameter symbol" onClick={() => { set({ diameter: !diameter }) }}>⌀</button>
+      <MmEntry className="cell value" label={`${nameOf(name)} tolerance in mm`} value={value} onChange={(v) => { set({ value: v }, 'type') }} />
+      <Choice label={`Material condition: ${TOLERANCE.find(([m]) => m === modifier)?.[1] ?? ''}`} className={`cell${modifier ? '' : ' off'}`} face={icon(modifier)}>
+        {(close) => TOLERANCE.map(([m, words]) => (
+          <Option key={words} on={m === modifier} onPick={() => { set({ modifier: m }); close() }}>{icon(m)}{words}</Option>
+        ))}
+      </Choice>
+      {datums.map((datum, i) => (
+        <Choice key={i} label={`Datum ${datum.letter}`} className="cell" face={<>{datum.letter}{datum.boundary && <ModifierIcon letter={datum.boundary} size={24} />}</>}>
+          {(close) => (
+            <>
+              <span className="option-row">{letters.map((letter) => <Option key={letter} on={letter === datum.letter} onPick={() => { setDatum(i, { ...datum, letter }) }}>{letter}</Option>)}</span>
+              {BOUNDARY.map(([m, words]) => (
+                <Option key={words} on={m === datum.boundary} onPick={() => { setDatum(i, { letter: datum.letter, ...(m && { boundary: m }) }); close() }}>{icon(m)}{words}</Option>
+              ))}
+              <Option onPick={() => { setDatum(i); close() }}>Remove datum</Option>
+            </>
+          )}
+        </Choice>
+      ))}
+      {datums.length < 3 && (
+        <Choice label="Add a datum" className="cell off" face={<span className="add">+</span>}>
+          {(close) => <span className="option-row">{letters.map((letter) => <Option key={letter} onPick={() => { set({ datums: [...datums, { letter }] }); close() }}>{letter}</Option>)}</span>}
+        </Choice>
+      )}
+    </div>
+  )
+}

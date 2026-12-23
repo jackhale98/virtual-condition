@@ -1,11 +1,16 @@
+import { useSyncExternalStore } from 'react'
+import { Home } from './Home'
+import { PuzzleScreen } from './PuzzleScreen'
+import { entries } from './puzzles'
+
+const listen = (changed: () => void) => {
+  addEventListener('hashchange', changed)
+  return () => { removeEventListener('hashchange', changed) }
+}
+
+/** Addresses look like #/p08-dowel-cover, which works on any static host. */
 export function App() {
-  return (
-    <main>
-      <h1>Virtual Condition</h1>
-      <p>A puzzle game about geometric dimensioning and tolerancing. It is being built and is not playable yet.</p>
-      <p>
-        <a href="https://github.com/jackhale98/virtual-condition">Plan and source code</a>
-      </p>
-    </main>
-  )
+  const id = useSyncExternalStore(listen, () => location.hash.replace(/^#\/?/, ''))
+  const entry = entries.find((e) => e.puzzle.id === id)
+  return entry ? <PuzzleScreen key={id} entry={entry} /> : <Home />
 }

@@ -1,0 +1,55 @@
+import { type ReactNode, useRef } from 'react'
+import { useSize } from './hooks'
+import { ticks } from './rule-scale'
+
+type Props = {
+  /** The drawing's rule is white with a blue pointer. The part's rules are boxwood with a dark bar. */
+  kind: 'drawing' | 'part'
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  /** Shown at the right of the label: the value, or a box to type it in. */
+  readout: ReactNode
+  /** Words for the two ends, in place of numbers. */
+  ends?: readonly [string, string]
+  /** What a screen reader says for the value. */
+  spoken: string
+  disabled?: boolean
+  onChange: (value: number) => void
+  onHold?: (held: boolean) => void
+}
+
+/** Half the width of the slider's invisible thumb, so the drawn pointer sits exactly under the finger. */
+const INSET = 24
+
+export function Rule({ kind, label, value, min, max, step, readout, ends, spoken, disabled = false, onChange, onHold }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const { width } = useSize(box)
+  const at = (v: number) => INSET + ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * (width - 2 * INSET)
+  const marks = ends ? Array.from({ length: 11 }, (_, i) => ({ value: min + ((max - min) * i) / 10, label: i % 5 === 0 ? ' ' : undefined })) : ticks(min, max)
+  const x = at(value)
+  // On a narrow rule every other number is left out.
+  const numbered = marks.filter((t) => t.label)
+  const every = width < 58 * numbered.length ? 2 : 1
+  return (
+    <div className={`rule by-${kind}${disabled ? ' idle' : ''}`}>
+      <div className="rule-head"><span className="rule-name">{label}</span>{readout}</div>
+      <div className="rule-body" ref={box}>
+        <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} aria-label={label} aria-valuetext={spoken}
+          onChange={(e) => { onChange(Number(e.target.value)) }}
+          onPointerDown={() => { onHold?.(true) }} onPointerUp={() => { onHold?.(false) }} onPointerCancel={() => { onHold?.(false) }} />
+        {width > 0 && (
+          <svg width={width} height={68} aria-hidden="true">
+            <rect className="wood" x={1} y={27} width={width - 2} height={39} rx={4} />
+            {marks.map((t) => <path key={t.value} className="tick" d={`M${at(t.value).toFixed(1)},28v${t.label ? 13 : 8}`} strokeWidth={t.label ? 1.6 : 1.1} />)}
+            {!ends && numbered.map((t, i) => i % every === 0 && <text key={t.value} className="tick-text" x={at(t.value)} y={58} textAnchor="middle">{t.label}</text>)}
+            {ends && <><text className="tick-text" x={10} y={58}>{ends[0]}</text><text className="tick-text" x={width - 10} y={58} textAnchor="end">{ends[1]}</text></>}
+            <path className="pointer" d={kind === 'drawing' ? `M${x - 11},4h22v17l-11,17l-11,-17Z` : `M${x - 5},4h10v34h-10Z`} />
+          </svg>
+        )}
+      </div>
+    </div>
+  )
+}
