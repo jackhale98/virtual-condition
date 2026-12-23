@@ -59,8 +59,8 @@ This view is where most of the learning happens, so it gets the most design atte
 
 | Slider | Changes | Examples | Colour |
 |---|---|---|---|
-| Drawing slider | The player's drawing | Tolerance value, size limits, projected height | Marking blue |
-| Part slider | One example part inside the drawing's limits | Actual size from MMC to LMC, position in the zone, tilt, form | Steel grey |
+| Drawing slider | The player's drawing | Tolerance value, size limits, projected height | A white rule with a marking blue pointer |
+| Part slider | One example part inside the drawing's limits | Actual size from MMC to LMC, position in the zone, tilt, form | A boxwood rule with a dark bar |
 
 Moving the actual size away from MMC on a control with the MMC modifier must visibly grow the zone, with a readout such as `0.2 stated + 0.1 bonus = 0.3`.
 
@@ -331,7 +331,7 @@ The animation is generated from the engine's `motion` result, never made by hand
 2. Marking blue transfers at the contact points the engine reports.
 3. Gauge pins at virtual condition slide in.
 4. The gauge withdraws and the mating part drops home. If there is datum shift, the part visibly floats by the allowed amount.
-5. The camera cuts to a section view so the remaining clearance can be seen.
+5. The view cuts to a section so the remaining clearance can be seen.
 
 **Failure** uses the same sequence with the failing part. It stops at the clash, moves to the section view, and shows the interference in mm.
 
@@ -339,25 +339,32 @@ Every step can be paused, stepped and scrubbed. Honour the reduced-motion settin
 
 ## 10. Visual identity
 
-**Idea:** an inspection room. A granite surface plate, gauge steel, drafting film, and engineer's marking blue as the one accent colour.
+**Idea:** a toolmaker's bench, drawn like an old illustrated handbook. The subject is dry, so the game must feel warm: paper, oak, brass, green felt and lamplight, with engineer's marking blue as the one accent colour.
+
+Settled by the owner:
+- **Every 3D view is orthographic.** Never use a perspective camera, including in the animation.
+- **The 3D is illustrated, not realistic.** Ink outlines, flat colour washes and two or three tones of shade. Geometry stays exact. Deviations are magnified up to 100 times, which reads as an explanation in a drawing and as a bad part in a photograph.
+- **Cozy, not sterile.** No bare grey stone or steel.
 
 | Name | Value | Use |
 |---|---|---|
-| Film | `#E3E8E6` | Drawing surface |
-| Ink | `#1C2224` | Linework and text (13.0:1 on film) |
-| Granite | `#343A3B` | 3D stage and frame |
-| Steel | `#A9B1B0` | Parts and part sliders (5.3:1 on granite) |
-| Marking blue | `#1F3FA8` | Player's controls, zones, contact (7.3:1 on film) |
-| Marking blue, light | `#8FA8F5` | The same, on granite (5.0:1) |
-| Red pencil | `#B3261E` | Rule violations and interference only (5.3:1 on film) |
+| Paper | `#F3EAD6` | Drawing surface and pages |
+| Ink | `#2B1E16` | Linework and text (13.5:1 on paper) |
+| Marking blue | `#1F3FA8` | Player's controls, zones, contact (7.5:1 on paper) |
+| Red pencil | `#B3261E` | Rule violations and interference only (5.5:1 on paper) |
+| Pencil | `#6B4A36` | Notes and earlier attempts (6.6:1 on paper) |
+| Steel wash | `#DBE3E4` | The part the player controls |
+| Brass wash | `#E7BE70` | Parts it must fit, and part sliders (`#E9BD66`, ink on it 9.2:1) |
+| Felt green | `#4B6D4B` | Bench mat and buttons (5.7:1 with light text) |
 
-- **Lettering:** Routed Gothic (SIL Open Font License) for drawings and headings. It was traced from Leroy lettering templates. Try B612, designed for cockpit displays, for body text, after confirming its licence.
+- **Lettering:** Routed Gothic for drawings and headings. It was traced from Leroy lettering templates. Cabin for body text and Patrick Hand for notes from the shop. All three use the SIL Open Font License.
+- **Voice:** the shop writes back in short, friendly notes that say what it made and what happened.
 - **Symbols:** draw our own GD&T symbols as SVG. Font support for these characters is unreliable.
-- **Layout:** the drawing and the stage are the page. Controls sit at the edges like tools beside a surface plate.
-- **Avoid:** blueprint-cyan grids, gradients, glass effects, rounded card grids, emoji, stock icon sets, component kits and generic marketing copy.
+- **Layout:** the drawing and the stage are the page. Controls sit at the edges like tools on a bench.
+- **Avoid:** photographic textures and reflections, blueprint-cyan grids, decorative gradients, glass effects, rounded card grids, emoji, stock icon sets, component kits and generic marketing copy.
 - **Meaning never depends on colour alone.** Pair it with line style, shape or text.
 
-Before building the interface, produce three static mock-ups of the puzzle screen and have the owner choose one.
+Three static mock-ups have been made, each with puzzles 8, 13 and 15: A, a lamplit bench; B, an open handbook; C, a vintage comparator with a large round screen. **The owner has not chosen one yet. Do not build the interface before that.** The code that drew the 3D views and drawings is in `spike/mock-ups/`. It is reference material, not production code.
 
 **Layouts:** desktop and landscape tablet show drawing and stage side by side. Portrait tablet stacks them. Phone shows one at a time with a switch, and the frame editor becomes a bottom sheet.
 
@@ -438,4 +445,4 @@ Extended at the owner's request to cover profile, runout and the under-control a
 
 The working rules are in `CLAUDE.md`. For M2, begin with:
 
-> Read PLAN.md, then `src/engine/index.ts`. Start milestone M2 with three static mock-ups of the puzzle screen, each showing puzzles 8, 13 and 15. Stop and let me choose one before building the interface.
+> Read PLAN.md, then `src/engine/index.ts`. The three mock-ups for M2 are done and I choose direction ___. Build puzzle 8 in that design, from brief to animation, and stop at the M2 review point.

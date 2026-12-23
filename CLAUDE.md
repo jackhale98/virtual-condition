@@ -5,6 +5,7 @@ A free puzzle game that teaches GD&T, based on ASME Y14.5-2018.
 - Read PLAN.md first. Work on one milestone at a time and stop at its review point.
 - The engine folder never imports browser, React or three.js code.
 - The 3D model never decides pass or fail.
+- Every 3D view is orthographic and illustrated: ink outlines and flat colour, never perspective or realistic textures.
 - If closed form and search disagree, stop and report it. Do not adjust a tolerance to hide it.
 - An under-controlled part must never pass. New feature kinds must be added to `src/engine/rules/audit.ts`.
 - Never state a clause number as confirmed. Never mark a puzzle approved.
