@@ -29,6 +29,11 @@ export default tseslint.config(
     },
   },
   {
+    // Numeric loops over typed arrays read elements that are known to exist.
+    files: ['src/engine/judge/fit.ts'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+  {
     // Part shapes and puzzle loading are data for the engine. They must not reach into the interface.
     files: ['src/parts/**/*.ts', 'src/puzzle/**/*.ts'],
     rules: {
