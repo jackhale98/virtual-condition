@@ -4,18 +4,25 @@ import type { SectionLine, Vec2 } from '../engine'
 import { makeBench, makeCrate } from './bench'
 import { atTop, crescent, type ShownCylinder } from './exaggerate'
 import { InkRenderer, wash } from './ink'
-import { type Cut, pin, plate, rod, slab, type Solid } from './solids'
+import { band, bow, type Cut, offsetOutline, pin, plate, rod, slab, type Solid } from './solids'
 import { HEIGHTS, type Pose } from './timeline'
 
 /** What the current drawing allows, drawn over the example part. */
 export type Bounds = {
   /** Where each covered axis must stay. A one-way zone is two planes, so it is drawn as a wide slot. */
-  zone?: { radius: number; shape: 'round' | 'one-way'; members: readonly number[] }
+  zone?: { radius: number; shape: 'round' | 'one-way'; members: readonly number[]; /** Drawn no taller than the part, which is as far as it applies. */ short?: boolean }
   /** The boundary that every legal hole keeps clear, drawn on the face around each covered hole. */
   clear?: { radius: number; members: readonly number[] }
+  /** The distance between the two planes that the seating face stays between. */
+  face?: number
+  /** How far the outline may be from its true profile, each way. */
+  outline?: { outside: number; inside: number }
 }
 
-export type Look = { pose: Pose; bounds?: Bounds; section?: SectionLine; axes: boolean; moving: boolean }
+/** How far the seating face bows, and how far the outline sits outside its true profile, as drawn. */
+export type Body = { face: number; outline: number }
+
+export type Look = { pose: Pose; bounds?: Bounds; body?: Body; section?: SectionLine; axes: boolean; moving: boolean }
 export type Frame = { x: number; y: number; width: number; height: number }
 export type Point3 = readonly [number, number, number]
 
@@ -219,8 +226,10 @@ export class Stage {
     if (pencil) pencil.visible = !pose.cut
 
     const { holes, lift, shift, turn, tip } = pose.cover
-    const moved = outline.map(([x, y]): Vec2 => [x + shift[0] - turn * y, y + shift[1] + turn * x])
-    this.cover.update([moved, holes, cut], () => plate(moved, holes, 0, HEIGHTS.cover, cut))
+    const { face, outline: out } = look.body ?? { face: 0, outline: 0 }
+    const edge = out ? offsetOutline(outline, Math.max(out, -this.roomInside(holes))) : outline
+    const moved = edge.map(([x, y]): Vec2 => [x + shift[0] - turn * y, y + shift[1] + turn * x])
+    this.cover.update([moved, holes, cut, face], () => (face ? bow(moved, holes, 0, HEIGHTS.cover, face) : plate(moved, holes, 0, HEIGHTS.cover, cut)))
     slide(this.cover.group, pose.cover.aside, lift + 4 * tip)
     this.cover.group.rotation.set(0.05 * tip, 0.03 * tip, 0.22 * tip)
 
@@ -245,6 +254,13 @@ export class Stage {
       mesh.geometry = this.axis(hole, lift)
     })
     this.buildZones(pose, bounds, cut)
+  }
+
+  /** Errors of the holes and of the outline are magnified differently, so an outline moved in must stop short of the holes. */
+  private roomInside(holes: readonly ShownCylinder[]): number {
+    const { outline } = this.plan
+    const [x, y] = [0, 1].map((i) => Math.max(...outline.map((p) => p[i as 0 | 1])) - Math.max(0, ...holes.flatMap((h) => [h.top, h.bottom].map((at) => Math.abs(at[i as 0 | 1]) + h.radius))))
+    return Math.max(0, Math.min(x ?? 0, y ?? 0) - 1)
   }
 
   /** A center line through both ends of a hole: long and short dashes, carried well past the faces. */
@@ -274,7 +290,7 @@ export class Stage {
     for (const i of zone?.members ?? []) {
       const [x, y] = this.plan.centers[i] as Vec2
       const radius = Math.max(0.25, zone?.radius ?? 0)
-      const [from, height] = [lift - 9, HEIGHTS.cover + 9 + 28]
+      const [from, height] = zone?.short ? [lift, HEIGHTS.cover + 2.5] : [lift - 9, HEIGHTS.cover + 9 + 28]
       if (zone?.shape === 'round') add(new THREE.CylinderGeometry(radius, radius, height, 48).rotateX(Math.PI / 2).translate(x, y, from + height / 2))
       else add(new THREE.BoxGeometry(2 * radius, 34, height).translate(x, y, from + height / 2))
     }
@@ -282,6 +298,13 @@ export class Stage {
       const [x, y] = this.plan.centers[i] as Vec2
       if (clear && clear.radius > 0) add(new THREE.TorusGeometry(clear.radius, 0.42, 10, 80).translate(x, y, lift + HEIGHTS.cover + 0.6))
     }
+    const { face, outline } = bounds ?? {}
+    // Two thin planes, so that the bow of the face shows between them.
+    if (face) {
+      const edge = offsetOutline(this.plan.outline, Math.max(this.look?.body?.outline ?? 0, -this.roomInside(pose.cover.holes)) + 1.6)
+      for (const z of [lift - 0.7, lift + face]) add(band(edge, offsetOutline(edge, -1.7), z, 0.7))
+    }
+    if (outline) add(band(offsetOutline(this.plan.outline, outline.outside), offsetOutline(this.plan.outline, -outline.inside), lift + HEIGHTS.cover - 2, 3))
     if (pose.mark > 0) {
       const grow = 1 + 0.02 * pose.mark
       add(slab(this.plan.outline.map(([x, y]): Vec2 => [x * grow, y * grow]), HEIGHTS.base - 0.7, 1.4))

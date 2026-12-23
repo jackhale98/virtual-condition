@@ -12,9 +12,10 @@ const progress = z.object({ draft: answer, tries: z.array(attempt), solved: z.bo
 /** One drawing the player released, and what came of it. */
 export type Try = z.output<typeof attempt>
 export type Progress = z.output<typeof progress>
-export type Save = { version: 1; puzzles: Record<string, Progress> }
+/** `read` lists the handbook pages the player has opened. */
+export type Save = { version: 1; puzzles: Record<string, Progress>; read: string[] }
 
-export const emptySave: Save = { version: 1, puzzles: {} }
+export const emptySave: Save = { version: 1, puzzles: {}, read: [] }
 export const noProgress: Progress = { draft: {}, tries: [], solved: false }
 
 /**
@@ -29,14 +30,14 @@ export function readSave(text: string | null): { save: Save; keep: boolean } {
   } catch {
     found = null
   }
-  const file = z.object({ version: z.number(), puzzles: z.record(z.string(), z.unknown()) }).safeParse(found)
+  const file = z.object({ version: z.number(), puzzles: z.record(z.string(), z.unknown()), read: z.array(z.string()).catch([]) }).safeParse(found)
   if (!file.success) return { save: emptySave, keep: false }
   if (file.data.version > 1) return { save: emptySave, keep: true }
   const puzzles = Object.entries(file.data.puzzles).flatMap(([id, value]) => {
     const read = progress.safeParse(value)
     return read.success ? [[id, read.data] as const] : []
   })
-  return { save: { version: 1, puzzles: Object.fromEntries(puzzles) }, keep: false }
+  return { save: { version: 1, puzzles: Object.fromEntries(puzzles), read: file.data.read }, keep: false }
 }
 
 export const writeSave = (save: Save): string => JSON.stringify(save)
@@ -52,11 +53,27 @@ export function loadProgress(id: string): Progress {
   }
 }
 
-export function storeProgress(id: string, value: Progress): void {
+function update(change: (save: Save) => Save): void {
   try {
     const { save, keep } = readSave(localStorage.getItem(KEY))
-    if (!keep) localStorage.setItem(KEY, writeSave({ ...save, puzzles: { ...save.puzzles, [id]: value } }))
+    if (!keep) localStorage.setItem(KEY, writeSave(change(save)))
   } catch {
     // Nothing to do: progress lasts until the page closes.
   }
+}
+
+export function storeProgress(id: string, value: Progress): void {
+  update((save) => ({ ...save, puzzles: { ...save.puzzles, [id]: value } }))
+}
+
+export function loadRead(): readonly string[] {
+  try {
+    return readSave(localStorage.getItem(KEY)).save.read
+  } catch {
+    return []
+  }
+}
+
+export function markRead(page: string): void {
+  update((save) => (save.read.includes(page) ? save : { ...save, read: [...save.read, page] }))
 }

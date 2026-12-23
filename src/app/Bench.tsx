@@ -1,16 +1,16 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { controlsOn, featureBounds, firstSegment, type Part, patternHold, requireFeature, type SectionLine, type Vec2, zoneDiameter } from '../engine'
+import type { Part, SectionLine, Vec2 } from '../engine'
 import { formatMm } from '../drawing/format'
-import { exampleState } from '../stage/example'
 import { atTop, clearance, type Exaggeration } from '../stage/exaggerate'
-import { type Bounds, type Look, type Point3, Stage } from '../stage/stage'
+import { type Look, type Point3, Stage } from '../stage/stage'
 import { HEIGHTS, type Pose, type Timeline } from '../stage/timeline'
 import { useDrift, useSize } from './hooks'
 import { Lens, type LensView } from './Lens'
-import type { Note } from './words'
+import { livePose, type Made, readLive } from './live'
+import type { Note, View } from './words'
 
 export type Scene =
-  | { kind: 'live'; part: Part; size: number; reach: number }
+  | { kind: 'live'; part: Part; made: Made; view: View }
   | { kind: 'release'; timeline: Timeline; section: SectionLine; time: number; playing: boolean; focus: number; scrapping: boolean }
 
 type Props = {
@@ -27,8 +27,7 @@ type Props = {
   children?: ReactNode
 }
 
-/** How far an uncontrolled axis is shown wandering, in mm. Only an illustration, since nothing limits it. */
-const LOOSE = 0.35
+const two = (mm: number) => formatMm(Math.round(mm * 100) / 100)
 
 export default function Bench({ scene, feature, outline, centers, show, notes, covered, small, calm, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -43,33 +42,13 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
   const [held, setHeld] = useState<Vec2>()
   const { width, height } = useSize(box)
   const part = scene.kind === 'live' ? scene.part : undefined
-  const phase = useDrift(scene.kind === 'live' ? `${JSON.stringify(scene.part.controls)}${scene.size}${scene.reach}` : '', scene.kind === 'live' && !calm)
+  const phase = useDrift(scene.kind === 'live' ? JSON.stringify([scene.part.controls, scene.made]) : '', scene.kind === 'live' && !calm)
 
-  const live = useMemo(() => {
-    if (!part || scene.kind !== 'live') return undefined
-    const pattern = requireFeature(part, feature, 'cylinders')
-    const hold = patternHold(part, feature)
-    const position = controlsOn(part, feature).find((c) => c.characteristic === 'position' && c.target.attach === 'size')
-    const segment = position && firstSegment(position)
-    const members = Array.from({ length: hold.covered }, (_, i) => i)
-    const { size, reach } = scene
-    const zone = segment && hold.located !== 'no'
-      ? { radius: show.length(zoneDiameter(pattern, segment, size)) / 2, stated: show.length(segment.value) / 2, shape: hold.located, members }
-      : undefined
-    const inner = segment && hold.located === 'round' ? featureBounds(pattern, segment).inner.diameter : 0
-    const clear = inner > 0 ? { radius: show.radius(inner), members } : undefined
-    return { pattern, hold, segment, size, reach, zone, clear }
-  }, [part, scene, feature, show])
-
-  const pose: Pose = useMemo(() => {
-    if (scene.kind === 'release') return scene.timeline.poseAt(scene.time)
+  const live = useMemo(() => (part && scene.kind === 'live' ? readLive(part, feature, scene.made.size, scene.view, show) : undefined), [part, scene, feature, show])
+  const { pose, body } = useMemo(() => {
+    if (scene.kind === 'release') return { pose: scene.timeline.poseAt(scene.time) as Pose, body: undefined }
     if (!live) throw new Error('Nothing to show')
-    const states = exampleState(live.pattern, live.segment, live.hold, { size: live.size, reach: live.reach, phase, loose: LOOSE })
-    return {
-      cover: { holes: states.map((s, i) => show.cylinder(live.pattern.centers[i] as Vec2, s)), lift: HEIGHTS.float, aside: 0, shift: [0, 0], turn: 0, tip: 0 },
-      base: { pins: live.pattern.centers.map((c) => ({ top: c, bottom: c, radius: show.radius(show.reference) })), aside: 0 },
-      gauge: { radius: 0, rise: 0, aside: -1 }, crate: { aside: -1 }, mark: 0, cut: false, view: 0, clash: 0, left: 6,
-    }
+    return livePose(live, scene.made, show, phase)
   }, [scene, live, phase, show])
 
   // ---- what the lens shows ----
@@ -102,9 +81,10 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
     const covers = live?.zone?.members.includes(hole)
     return {
       center, hole: top,
+      ...(Math.hypot(wall.top[0] - wall.bottom[0], wall.top[1] - wall.bottom[1]) > 0.05 && { far: { at: wall.bottom, radius: wall.radius } }),
       zone: covers ? live?.zone : undefined,
       clear: covers ? live?.clear?.radius : undefined,
-      caption: covers ? `axis ${formatMm(Math.round(off * 100) / 100)} off` : 'free to wander',
+      caption: !covers ? 'free to wander' : scene.view === 'lean' ? `${two(off)} off, leans ${two(Math.hypot(wall.top[0] - wall.bottom[0], wall.top[1] - wall.bottom[1]) / show.factor)}` : `axis ${two(off)} off`,
     }
   }, [wall, pose, scene, live, hole, center, show])
 
@@ -131,7 +111,10 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
       if (!wanted) return
       const target = centers[wanted.i] as Vec2
       const axis = (holes[wanted.i]?.top ?? target) as Vec2
-      const point: Point3 = note.about === 'zone' ? [target[0], target[1], top + 24]
+      const [ex, ey] = outline.reduce(([a, b], [x, y]) => [Math.max(a, x), Math.max(b, y)], [0, 0])
+      const point: Point3 = note.about === 'outline' ? [-ex, -ey * 0.4, top]
+        : note.about === 'face' ? [-ex * 0.45, -ey, lift]
+        : note.about === 'zone' ? [target[0], target[1], top + (live?.zone?.short ? 1 : 24)]
         : note.about === 'boundary' ? [target[0] - Math.SQRT1_2 * (live?.clear?.radius ?? 0), target[1] - Math.SQRT1_2 * (live?.clear?.radius ?? 0), top + 0.6]
         : [axis[0], axis[1], top]
       const [x, y] = stage.project(point)
@@ -148,7 +131,7 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
       const from = (radius + 12) / d
       link.current.setAttribute('d', d < radius + 26 ? '' : `M${at[0] + (x - at[0]) * from},${at[1] + (y - at[1]) * from}L${x - ((x - at[0]) / d) * 9},${y - ((y - at[1]) / d) * 9}m-0.1,0h0.2`)
     }
-  }, [stage, pose, live, notes, centers, center, wall, at, radius])
+  }, [stage, pose, live, notes, centers, center, wall, at, radius, outline])
   useLayoutEffect(() => {
     follow.current = followNow
     followNow()
@@ -171,14 +154,13 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
   useEffect(() => {
     if (stage && width > 0 && height > 0) stage.resize(width, height, { x: covered, y: 0, width: width - covered, height })
   }, [stage, width, height, covered])
-  const bounds: Bounds | undefined = useMemo(() => live && { ...(live.zone && { zone: live.zone }), ...(live.clear && { clear: live.clear }) }, [live])
   const lastPhase = useRef(phase)
   useEffect(() => {
     const moving = scene.kind === 'release' ? scene.playing : phase !== lastPhase.current
     lastPhase.current = phase
-    const look: Look = { pose, moving, axes: scene.kind === 'live', ...(bounds && { bounds }), ...(scene.kind === 'release' && { section: scene.section }) }
+    const look: Look = { pose, moving, axes: scene.kind === 'live', ...(live && { bounds: live.bounds }), ...(body && { body }), ...(scene.kind === 'release' && { section: scene.section }) }
     stage?.show(look)
-  }, [stage, pose, bounds, scene, phase])
+  }, [stage, pose, body, live, scene, phase])
 
   const orbit = (dx: number, dy: number) => {
     stage?.orbit(dx, dy)
@@ -237,7 +219,7 @@ export default function Bench({ scene, feature, outline, centers, show, notes, c
         ))}
       </svg>
       {lensView && width > 0 && (
-        <Lens view={lensView} index={hole} total={centers.length} at={at} radius={radius} onMove={moveLens} onDrop={dropLens}
+        <Lens view={lensView} index={hole} total={centers.length} at={at} radius={radius} room={width - at[0]} onMove={moveLens} onDrop={dropLens}
           onNext={() => { setPicked((picked + 1) % centers.length); setHeld(undefined) }} />
       )}
       {turned && <button type="button" className="paper-button reset" onClick={() => { stage?.resetView(); setTurned(false) }}>Reset view</button>}

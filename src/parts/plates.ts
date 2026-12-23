@@ -1,13 +1,10 @@
 import type { Control, CylinderPattern, Part, SizeLimits, Vec2 } from '../engine'
 import { flatness, profile, squareTo } from './callouts'
 
-export type PatternPlate = {
-  id: string
+type Callout = { id: string; size: SizeLimits; statedCount: number; controls: Control[] }
+export type PatternPlate = Callout & {
   /** Width and height between hole or pin centers. */
   rect: Vec2
-  size: SizeLimits
-  statedCount: number
-  controls: Control[]
 }
 
 const MARGIN = 20
@@ -17,14 +14,20 @@ const MARGIN = 20
  * measured from it, because in the assembly the dowels are what locate the plate.
  */
 function patternPlate(options: PatternPlate, pattern: Pick<CylinderPattern, 'id' | 'material'>): Part {
-  const { id, rect: [w, h], size, statedCount, controls } = options
-  const corners = (x: number, y: number): Vec2[] => [[x, y], [-x, y], [-x, -y], [x, -y]]
+  const [w, h] = options.rect
+  return plateAround(options, { ...pattern, centers: corners(w / 2, h / 2) }, [w / 2 + MARGIN, h / 2 + MARGIN])
+}
+
+const corners = (x: number, y: number): Vec2[] => [[x, y], [-x, y], [-x, -y], [x, -y]]
+
+/** `half` is half the width and half the height of the plate. */
+function plateAround({ id, size, statedCount, controls }: Callout, pattern: Pick<CylinderPattern, 'id' | 'material' | 'centers'>, half: Vec2): Part {
   return {
     id,
     features: [
       { kind: 'plane', id: 'face', normal: 'z' },
-      { kind: 'cylinders', ...pattern, centers: corners(w / 2, h / 2), size, statedCount, squareTo: 'face' },
-      { kind: 'edge', id: 'outline', stations: corners(w / 2 + MARGIN, h / 2 + MARGIN), squareTo: 'face' },
+      { kind: 'cylinders', ...pattern, size, statedCount, squareTo: 'face' },
+      { kind: 'edge', id: 'outline', stations: corners(...half), squareTo: 'face' },
     ],
     datumFeatures: [
       { letter: 'A', feature: 'face', attach: 'surface' },
@@ -36,6 +39,10 @@ function patternPlate(options: PatternPlate, pattern: Pick<CylinderPattern, 'id'
 }
 
 export const plateWithPins = (options: PatternPlate) => patternPlate(options, { id: 'pins', material: 'external' })
+/** A plate with holes wherever they are wanted, for the examples in the handbook. */
+export const plateWithHolesAt = ({ at, edge: [w, h], ...callout }: Callout & { at: Vec2[]; edge: Vec2 }) =>
+  plateAround(callout, { id: 'holes', material: 'internal', centers: at }, [w / 2, h / 2])
+
 export const plateWithHoles = (options: PatternPlate) => patternPlate(options, { id: 'holes', material: 'internal' })
 
 /** A 100 × 80 plate that sits against two stops, with one corner replaced by a 50 mm radius. */

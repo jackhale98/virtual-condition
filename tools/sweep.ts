@@ -1,0 +1,144 @@
+import { createJudge, requireFeature, type Verdict } from '../src/engine'
+import { answerToPart, type Puzzle, usualForm } from '../src/puzzle/load'
+import type { Answer } from '../src/puzzle/schema'
+import { describeAnswer } from './describe'
+
+type Frames = Omit<Answer, 'count'>
+type Name = keyof Frames
+type Frame = NonNullable<Frames[Name]>
+type Range = { min: number; max: number }
+
+/** One way of writing the callout, tried with many values. */
+export type Form = {
+  /** With `v` where the value goes. */
+  words: string
+  example: Answer
+  /** Whether the ranges are exact to 0.001. If not, only a few values were tried. */
+  exact: boolean
+  /** Values that solve the puzzle. */
+  solved?: Range | undefined
+  /** Values that always work but scrap too many good parts. */
+  wasteful?: Range | undefined
+  /** The smallest value tried that lets a bad part through. */
+  jamsFrom?: number | undefined
+  bestScore: number
+}
+export type Sweep = {
+  tried: number
+  /** Forms in which at least one value works, best first. */
+  forms: Form[]
+  sentBack: { rule: string; count: number; example: string }[]
+  /** Answers that accept more good parts than the reference does. There should be none. */
+  better: { words: string; score: number }[]
+}
+
+const MODIFIERS = [undefined, 'M', 'L'] as const
+const round = (n: number) => Math.round(n * 1000) / 1000
+
+/** Every ordered choice of up to three of the letters, and none. */
+function datumLists(letters: readonly string[]): string[][] {
+  const lists: string[][] = [[]]
+  for (const list of lists) if (list.length < 3) lists.push(...letters.filter((l) => !list.includes(l)).map((l) => [...list, l]))
+  return lists
+}
+
+/** Tries a wide grid of answers, sensible and not, and sorts them by what happens. */
+export function sweep(puzzle: Puzzle): Sweep {
+  const { player, reference } = puzzle
+  const judge = createJudge(puzzle.problem)
+  const part = answerToPart(puzzle, {})
+  const feature = part.features.find((f) => f.id === player.feature)
+  const { count, ...own } = reference
+  const main = Math.max(...Object.values(own).flatMap((f) => (f ? [f.value] : [])))
+
+  const letters = [...new Set([...part.datumFeatures.map((d) => d.letter), ...part.seating])]
+  const plain = datumLists(letters).map((list): Frame['datums'] => list.map((letter) => ({ letter })))
+  const lists = [...plain, ...letters.map((letter): Frame['datums'] => [{ letter, boundary: 'M' }])]
+  const members = feature?.kind === 'cylinders' ? requireFeature(part, feature.id, 'cylinders').centers.length : undefined
+  const counts = members === undefined ? [undefined] : [members, undefined, members - 1, members + 1]
+
+  // Zero, a trace, and steps up to two and a half times the reference. Single frames are then followed
+  // to the exact value, to 0.001, at which the outcome changes.
+  const values = [0, 0.001, ...Array.from({ length: 10 }, (_, i) => round((main * (i + 1)) / 4))]
+  const unequals = (name: Name) => (name === 'profile-of-a-surface' ? [undefined, 0, 0.25, 0.5, 1] : [undefined])
+  const shareWords: Partial<Record<number, string>> = { 0.25: 'v/4', 0.5: 'v/2', 1: 'v' }
+
+  let tried = 0
+  const better: Sweep['better'] = []
+  const verdicts = new Map<string, Verdict>()
+  const sentBack = new Map<string, Sweep['sentBack'][number]>()
+  const attempt = (answer: Answer): Verdict => {
+    const key = JSON.stringify(answer)
+    const known = verdicts.get(key)
+    if (known) return known
+    tried++
+    const verdict = judge(answerToPart(puzzle, answer))
+    const rule = verdict.rules[0]?.rule
+    if (rule) {
+      const seen = sentBack.get(rule)
+      sentBack.set(rule, seen ? { ...seen, count: seen.count + 1 } : { rule, count: 1, example: describeAnswer(answer) })
+    } else if (verdict.outcome !== 'jams' && (verdict.score ?? 0) > 1 + 1e-9) {
+      better.push({ words: describeAnswer(answer), score: verdict.score ?? 0 })
+    }
+    verdicts.set(key, verdict)
+    return verdict
+  }
+
+  /** `write` puts a value into the form. A form is only followed through the values if some value is allowed. */
+  const forms: Form[] = []
+  const follow = (write: (value: number) => Answer, exact: boolean, unequal?: string) => {
+    const at = (value: number) => ({ value, ...attempt(write(value)) })
+    if ([main, 0, values.at(-1) ?? main].every((v) => at(v).outcome === 'sent-back')) return
+    const found = values.map(at)
+    if (exact) {
+      for (const [i, below] of [...found].entries()) {
+        let [low, high] = [below, found[i + 1]]
+        if (!high || low.outcome === high.outcome) continue
+        while (round(high.value - low.value) > 0.001) {
+          const next = at(round((low.value + high.value) / 2))
+          found.push(next)
+          if (next.outcome === low.outcome) low = next
+          else high = next
+        }
+      }
+    }
+    const range = (outcome: Verdict['outcome']): Range | undefined => {
+      const having = found.filter((f) => f.outcome === outcome).map((f) => f.value)
+      return having.length ? { min: Math.min(...having), max: Math.max(...having) } : undefined
+    }
+    const works = found.filter((f) => f.outcome === 'solved' || f.outcome === 'wasteful')
+    if (!works.length) return
+    const example = write(main)
+    forms.push({
+      words: describeAnswer(example, { value: 'v', unequal }), example, exact,
+      solved: range('solved'), wasteful: range('wasteful'), jamsFrom: range('jams')?.min,
+      bestScore: Math.max(...works.map((f) => f.score ?? 0)),
+    })
+  }
+
+  const { tools } = puzzle.player
+  const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...frames })
+  attempt({})
+  for (const name of tools) {
+    const usual = usualForm(name)
+    for (const n of counts) for (const datums of lists) for (const modifier of MODIFIERS) {
+      for (const diameter of [usual.diameter, !usual.diameter]) for (const attach of ['size', 'surface'] as const) for (const share of unequals(name)) {
+        follow((value) => withCount(n, { [name]: {
+          value, datums, diameter, attach, ...(modifier && { modifier }), ...(share !== undefined && { unequal: round(value * share) }),
+        } }), true, share === undefined ? undefined : shareWords[share])
+      }
+    }
+  }
+  // Two frames together, each written the usual way. The second is tried tighter and looser than the first.
+  for (const [i, first] of tools.entries()) for (const second of tools.slice(i + 1)) {
+    for (const a of plain) for (const b of plain) for (const ma of MODIFIERS) for (const mb of MODIFIERS) for (const other of [main / 2, main * 2]) {
+      follow((value) => withCount(count, {
+        [first]: { value, datums: a, ...(ma && { modifier: ma }) },
+        [second]: { value: round(other), datums: b, ...(mb && { modifier: mb }) },
+      }), false)
+    }
+  }
+
+  forms.sort((a, b) => Number(Boolean(b.solved)) - Number(Boolean(a.solved)) || b.bestScore - a.bestScore || a.words.length - b.words.length)
+  return { tried, forms, sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better }
+}

@@ -1,0 +1,24 @@
+id: bonus
+title: Bonus tolerance
+order: 4
+symbol: { text: + }
+short: The extra that Ⓜ or Ⓛ can earn
+says: >-
+  Extra tolerance that a feature earns when Ⓜ or Ⓛ is in its frame and its actual size moves away from that limit.
+  The bonus is exactly as large as the difference in size.
+example:
+  plate: [124, 84]
+  holes: { at: [[-32, 0], [32, 0]], size: [12.2, 12.5] }
+  callout: { count: 2, position: { value: 0.15, modifier: M, datums: [A] } }
+  slide: size
+  try: Slide the size up from the smallest hole. The dashed circle is the stated tolerance, and the blue disc grows past it by the bonus.
+use:
+  - With Ⓜ, measure from the smallest hole or the largest pin. A hole made 0.2 larger than that earns 0.2.
+  - Add the bonus to the stated tolerance to get the whole zone for that one hole.
+  - The most a hole can earn is the full width of its size limits.
+mixed_up:
+  - with: A looser drawing
+    but: A larger hole may sit further off, yet with Ⓜ the space it keeps clear is no smaller.
+  - with: A shared allowance
+    but: Each hole earns its own bonus from its own size. A large hole does nothing for the one beside it.
+see: [mmc]

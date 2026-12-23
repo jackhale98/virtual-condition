@@ -1,9 +1,8 @@
 import { zoneDiameter } from '../bounds/bounds'
 import type { CylinderPattern, CylinderState, Segment, Vec2 } from '../model/types'
-import { bestFit, type Fit } from './fit'
+import { bestFit, EPSILON, type Fit, fits } from './fit'
 
-/** Exactly zero clearance counts as a fit. This only absorbs rounding in the arithmetic, in mm. */
-export const EPSILON = 1e-6
+export { EPSILON }
 
 /** Both ends of every axis, listed as separate points, so tilt is checked as well as location. */
 function axisEnds(centers: readonly Vec2[], states: readonly CylinderState[]) {
@@ -39,7 +38,8 @@ export function conforms(
         Math.hypot(a[0] - b[0], a[1] - b[1]) <= zoneDiameter(feature, segment, size) + EPSILON)
     }
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
-    return outsideZone(feature, segment, states) <= EPSILON
+    const { points, offsets } = axisEnds(feature.centers, states)
+    return fits(points, offsets, perEnd(states, (s) => zoneDiameter(feature, segment, s.size) / 2))
   })
 }
 
@@ -51,7 +51,7 @@ export function conforms(
  */
 export function passesGauge(centers: readonly Vec2[], states: readonly CylinderState[], pinDiameter: number): boolean {
   const { points, offsets } = axisEnds(centers, states)
-  return bestFit(points, offsets, perEnd(states, (s) => (s.size - pinDiameter) / 2)).value <= EPSILON
+  return fits(points, offsets, perEnd(states, (s) => (s.size - pinDiameter) / 2))
 }
 
 /** The movement that lines up holes over pins as well as possible. `value` is the overlap left on radius. */

@@ -1,0 +1,23 @@
+id: pattern-count
+title: How many it covers
+order: 2
+symbol: { text: 6X }
+short: The count in front of a size
+says: >-
+  A callout covers one feature: the one its leader points to. A count in front of the size, such as 6X, makes the
+  size and every frame under it cover that many.
+example:
+  plate: [124, 84]
+  holes: { at: [[40, 21], [0, 21], [-40, 21], [-40, -21], [0, -21], [40, -21]], size: [6.4, 6.6] }
+  callout: { count: 6, position: { value: 0.25, datums: [A] } }
+  slide: count
+  try: Slide the count down. The holes it no longer covers have no zone, so they are free to go anywhere.
+use:
+  - Use it when several features share one size and one set of frames.
+  - Under one position frame, the counted holes are held to each other as well as to the datums.
+mixed_up:
+  - with: A count that is too low
+    but: The holes left over have no tolerance at all, so the drawing is not finished.
+  - with: Spacing
+    but: 6X says how many holes there are, not where they go. Basic dimensions do that.
+see: [position]

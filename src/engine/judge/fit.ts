@@ -1,5 +1,8 @@
 import type { Vec2 } from '../model/types'
 
+/** Exactly zero clearance counts as a fit. This only absorbs rounding in the arithmetic, in mm. */
+export const EPSILON = 1e-6
+
 export type Fit = {
   /** Smallest achievable overlap on radius, in mm. Zero or less means everything fits. */
   value: number
@@ -152,4 +155,33 @@ export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clear
     }
   }
   return { value: best.value, x: best.x, y: best.y, rotation: best.q / radius }
+}
+
+/**
+ * The same answer as `bestFit(...).value <= EPSILON`, found early for the many parts that clearly fit
+ * or clearly do not. Judging one drawing asks this thousands of times.
+ */
+export function fits(points: readonly Vec2[], offsets: readonly Vec2[], clearances: readonly number[]): boolean {
+  const n = points.length
+  const within = (x: number, y: number) =>
+    offsets.every(([ox, oy], i) => Math.hypot(ox + x, oy + y) <= (clearances[i] as number) + EPSILON)
+  if (within(0, 0)) return true
+  const mean = (k: 0 | 1) => offsets.reduce((sum, o) => sum + o[k], 0) / n
+  if (within(-mean(0), -mean(1))) return true
+
+  // Sliding and turning cannot change how far apart two points are along the line between them, so any
+  // error in that distance has to go into the two clearances.
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const [[ax, ay], [bx, by]] = [points[i] as Vec2, points[j] as Vec2]
+      const [[aox, aoy], [box, boy]] = [offsets[i] as Vec2, offsets[j] as Vec2]
+      const apart = Math.hypot(ax - bx, ay - by)
+      const error = apart === 0
+        ? Math.hypot(aox - box, aoy - boy)
+        : Math.abs((aox - box) * (ax - bx) + (aoy - boy) * (ay - by)) / apart
+      // Slightly past the limit, so that anything near it is left to the full fit.
+      if (error > (clearances[i] as number) + (clearances[j] as number) + 2.1 * EPSILON) return false
+    }
+  }
+  return bestFit(points, offsets, clearances).value <= EPSILON
 }

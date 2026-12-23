@@ -1,0 +1,185 @@
+import type { ReactNode } from 'react'
+import { answerToPart, type Puzzle } from '../src/puzzle/load'
+import type { Answer } from '../src/puzzle/schema'
+import { controlsOn, createJudge, type Part, rules, type Verdict } from '../src/engine'
+import { CalloutPicture } from '../src/drawing/CalloutPicture'
+import { formatMm } from '../src/drawing/format'
+import { PlateDrawing } from '../src/drawing/PlateDrawing'
+import { describeAnswer } from './describe'
+import { explain } from './explain'
+import type { ReviewedPage } from './files'
+import type { Form, Sweep } from './sweep'
+import { percent, values } from './words'
+
+const REPOSITORY = 'https://github.com/jackhale98/virtual-condition'
+const OUTCOME = { 'sent-back': 'Sent back', jams: 'Jams', wasteful: 'Wasteful', solved: 'Solved' } as const
+const KIND = { standard: 'Not allowed', incomplete: 'Not finished', input: 'Unusable number', unsupported: 'Not judged yet' } as const
+
+const Section = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2>{children}</section>
+
+function Drawings({ puzzle }: { puzzle: Puzzle }) {
+  const { problem, player } = puzzle
+  const parts = [problem.reference, ...problem.parts.filter((p) => p.id !== player.part)]
+  const plates = parts.every((p) => p.features.some((f) => f.kind === 'cylinders'))
+  if (plates) {
+    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PlateDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.feature })} /><figcaption>The {part.id}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
+  }
+  return (
+    <>
+      <p className="aside">The game cannot draw this shape yet, so here is every callout instead.</p>
+      <div className="side-by-side">{parts.map((part) => <Callouts key={part.id} part={part} />)}</div>
+    </>
+  )
+}
+
+function Callouts({ part }: { part: Part }) {
+  return (
+    <table>
+      <caption>The {part.id}</caption>
+      <thead><tr><th>Feature</th><th>Datum</th><th>Callout</th></tr></thead>
+      <tbody>{part.features.map((f) => (
+        <tr key={f.id}>
+          <td>{f.id.replaceAll('-', ' ')}</td>
+          <td>{part.datumFeatures.find((d) => d.feature === f.id)?.letter}</td>
+          <td>{('size' in f || controlsOn(part, f.id).length > 0) && <CalloutPicture part={part} feature={f.id} size={15} />}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  )
+}
+
+function Worked({ puzzle, answer, verdict }: { puzzle: Puzzle; answer: Answer; verdict: Verdict }) {
+  const calculations = explain(puzzle.problem, answerToPart(puzzle, answer))
+  return calculations.map((c) => (
+    <div key={c.asks} className="worked">
+      <p>{c.asks}</p>
+      <table className="sums"><tbody>
+        {c.steps.map((s) => <tr key={s.says + s.sum}><td>{s.says}</td><td>{s.sum}</td></tr>)}
+      </tbody></table>
+      <p><strong>Margin {formatMm(c.margin)}</strong>, {c.means}. {c.margin < 1e-9 ? 'Nothing is left over, so this is the loosest value that always works.' : ''}</p>
+      <p className="aside">The game works this out twice: with this formula, and by searching for the worst legal part without it. The search found {formatMm(verdict.worst?.margin ?? NaN)}.</p>
+    </div>
+  ))
+}
+
+function Forms({ forms }: { forms: readonly Form[] }) {
+  return (
+    <table>
+      <thead><tr><th>Answer</th><th>Solves for v of</th><th>Works but wasteful for v of</th><th>Fails from</th><th>Best score</th></tr></thead>
+      <tbody>{forms.map((f) => (
+        <tr key={f.words} className={f.solved ? 'solves' : ''}><td>{f.words}</td><td>{values(f.solved)}</td><td>{values(f.wasteful)}</td><td>{f.jamsFrom === undefined ? '–' : formatMm(f.jamsFrom)}</td><td>{percent(f.bestScore)}</td></tr>
+      ))}</tbody>
+    </table>
+  )
+}
+
+const record = (content: string) => `status: approved\nreviewer: Your name\ndate: ${new Date().toISOString().slice(0, 10)}\ncontent: "${content}"`
+
+function Approve({ path, content }: { path: string; content: string }) {
+  return (
+    <div className="approve">
+      <p>Open <a href={`${REPOSITORY}/edit/main/${path}`}>{path}</a>, replace the <code>status</code> line with these lines, and put your name in:</p>
+      <pre>{record(content)}</pre>
+    </div>
+  )
+}
+
+export type PacketProps = { puzzle: Puzzle; sweep: Sweep; content: string; status: string; questions: readonly string[]; pages: readonly ReviewedPage[]; missing: readonly string[] }
+
+/** Everything the reviewer needs to approve a puzzle or send it back, on one page. */
+export function Packet({ puzzle, sweep, content, status, questions, pages, missing }: PacketProps) {
+  const judge = createJudge(puzzle.problem)
+  const judged = (answer: Answer) => judge(answerToPart(puzzle, answer))
+  const { reference, expect } = puzzle
+  const used = new Set([...sweep.sentBack.map((s) => s.rule), ...expect.flatMap((e) => e.rule ?? [])])
+  const [single, double] = [sweep.forms.filter((f) => f.exact), sweep.forms.filter((f) => !f.exact)]
+  const pageRows = pages.map(({ page, review, content: mark }) => ({ page, mark, approved: /^status: approved/m.test(review) }))
+  return (
+    <main>
+      <header>
+        <p>Review packet, {status.replace('-', ' ')}</p>
+        <h1>{puzzle.title}</h1>
+        <p className="brief">{puzzle.brief}</p>
+        <p className="aside">{puzzle.id}. The player may use {puzzle.player.tools.map((t) => t.replaceAll('-', ' ')).join(', ')}.</p>
+      </header>
+
+      {questions.length > 0 && <Section title="For you to decide"><ol>{questions.map((q) => <li key={q}>{q}</li>)}</ol></Section>}
+
+      <Section title="The drawing, with the answer on it"><Drawings puzzle={puzzle} /></Section>
+
+      <Section title="Why this answer">
+        <p className="answer">{describeAnswer(reference)}</p>
+        <Worked puzzle={puzzle} answer={reference} verdict={judged(reference)} />
+      </Section>
+
+      <Section title="Every answer found that always works">
+        <p>The sweep tried {sweep.tried.toLocaleString('en')} answers: different values, modifiers, datums, counts and places to attach the frame. An answer that solves the puzzle always works and accepts at least {percent(puzzle.problem.solvedAt)} of the good parts that the reference answer does.</p>
+        <Forms forms={single} />
+        {double.length > 0 && (
+          <details>
+            <summary>With a second frame added ({double.length} that work, {double.filter((f) => f.solved).length} that solve it)</summary>
+            <p className="aside">Only a few values were tried for these, so the ranges are not exact.</p>
+            <Forms forms={double} />
+          </details>
+        )}
+      </Section>
+
+      <Section title="Answers a player might give">
+        <table>
+          <thead><tr><th>Answer</th><th>What happens</th><th>Margin</th><th>Score</th><th>Rule</th></tr></thead>
+          <tbody>{expect.map((e) => {
+            const v = judged(e.answer)
+            return <tr key={describeAnswer(e.answer)}><td>{describeAnswer(e.answer)}</td><td>{OUTCOME[v.outcome]}</td><td>{v.margin === undefined ? '' : formatMm(v.margin)}</td><td>{v.outcome === 'wasteful' || v.outcome === 'solved' ? percent(v.score ?? 0) : ''}</td><td>{e.rule}</td></tr>
+          })}</tbody>
+        </table>
+      </Section>
+
+      <Section title="What the shop says when it sends a drawing back">
+        <p>These are the rules that came up in the sweep. Please check each one against your copy of the standard.</p>
+        <table>
+          <thead><tr><th>What the player reads</th><th>Kind</th><th>For example</th><th>Clause</th></tr></thead>
+          <tbody>{rules.filter((r) => used.has(r.id)).map((r) => (
+            <tr key={r.id}><td>{r.message}<br /><code>{r.id}</code></td><td>{KIND[r.kind]}</td><td>{sweep.sentBack.find((s) => s.rule === r.id)?.example}</td><td>{r.clause.status === 'confirmed' ? r.clause.number : 'Not confirmed'}</td></tr>
+          ))}</tbody>
+        </table>
+      </Section>
+
+      <Section title="Hints, in order"><ol>{puzzle.hints.map((h) => <li key={h}>{h}</li>)}</ol></Section>
+
+      <Section title="Handbook pages">
+        {missing.length > 0 && <p>Still to be written: {missing.join(', ')}.</p>}
+        {pageRows.map(({ page, mark, approved }) => (
+          <details key={page.id}>
+            <summary>{page.title}{approved ? ', approved' : ', draft'}</summary>
+            <p>{page.says}</p>
+            <h3>When to use it</h3>
+            <ul>{page.use.map((u) => <li key={u}>{u}</li>)}</ul>
+            <h3>Often mixed up with</h3>
+            <ul>{page.mixed_up.map((m) => <li key={m.with}><b>{m.with}.</b> {m.but}</li>)}</ul>
+            <h3>Its live example</h3>
+            <p>{describeAnswer(page.example.callout)}, on ⌀{formatMm(page.example.holes.size.min)} to ⌀{formatMm(page.example.holes.size.max)} holes. {page.example.try} <a href={`../#/handbook/${page.id}`}>See it in the game</a></p>
+            {!approved && <Approve path={`handbook/${page.id}/review.yaml`} content={mark} />}
+          </details>
+        ))}
+      </Section>
+
+      <Section title="Checklist">
+        <ul className="checks">{[
+          'The brief says what the part must do, and can only be read one way.',
+          'The drawing is complete and correct, apart from what the player adds.',
+          'I worked the calculation myself and got the same margin.',
+          'Every answer listed as working should work, and no good answer is missing.',
+          'Each mistake is sent back for the right reason, in words that are true to Y14.5-2018.',
+          'The hints lead to the answer without giving it away.',
+          'The handbook pages are correct.',
+        ].map((line) => <li key={line}><label><input type="checkbox" /> {line}</label></li>)}</ul>
+      </Section>
+
+      <Section title="Your decision">
+        <p><b>To approve.</b> The mark in the last line ties your approval to this version. If the puzzle, a judgement or the words of a rule change later, the build stops until it is reviewed again.</p>
+        <Approve path={`puzzles/${puzzle.id}/review.yaml`} content={content} />
+        <p><b>To ask for changes.</b> Set <code>status: changes-requested</code> in the same file and add a <code>notes:</code> line, or simply say what is wrong.</p>
+      </Section>
+    </main>
+  )
+}

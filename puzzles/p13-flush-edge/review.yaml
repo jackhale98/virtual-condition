@@ -1,2 +1,5 @@
 # Only the project owner changes the status to approved.
 status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "On a real drawing this profile would need a note saying where the curved edge starts and ends. The game cannot show that yet. Is it needed before the puzzle is published?"

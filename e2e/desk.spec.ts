@@ -92,7 +92,11 @@ test('the lens steps through the holes and can be held over one', async ({ page 
 })
 
 test('the view turns with the arrow keys and can be reset', async ({ page }) => {
+  const pages = page.getByRole('region', { name: 'In this puzzle' })
+  await expect(pages).toBeVisible()
   await page.getByRole('img', { name: /^The cover and the base/ }).focus()
+  // The list of handbook pages gets out of the way once the player starts on something else.
+  await expect(pages).toHaveCount(0)
   await page.keyboard.press('ArrowLeft')
   await page.getByRole('button', { name: 'Reset view' }).click()
   await expect(page.getByRole('button', { name: 'Reset view' })).toHaveCount(0)
@@ -121,6 +125,20 @@ test('a release can be played, paused and stepped through', async ({ page }) => 
   await page.mouse.click(box.x + box.width - 40, box.y + 50)
   await expect(page.getByText(/^Cut open where it is tightest/)).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Fails by 0.3')
+})
+
+test('the examples in the handbook answer to their rules', async ({ page }) => {
+  await page.goto('./#/handbook/pattern-count')
+  await page.getByRole('slider', { name: 'Count on the callout' }).fill('4')
+  await expect(page.getByText('The callout covers 4 of 6 holes.')).toBeVisible()
+  await page.goto('./#/handbook/mmc')
+  await page.getByRole('slider', { name: 'Hole size, as made' }).press('End')
+  await expect(page.getByText('0.3 stated + 0.3 bonus = ⌀0.6 zone. Always clear: ⌀11.9.')).toBeVisible()
+  await page.getByRole('button', { name: 'No modifier' }).click()
+  await expect(page.getByText('⌀0.3 zone at every size. Always clear: ⌀11.9.')).toBeVisible()
+  await page.getByRole('button', { name: 'At LMC' }).click()
+  await page.getByRole('slider', { name: 'Hole size, as made' }).press('Home')
+  await expect(page.getByText('0.3 stated + 0.3 bonus = ⌀0.6 zone. Always clear: ⌀11.6.')).toBeVisible()
 })
 
 test('the game still works without 3D', async ({ page }) => {

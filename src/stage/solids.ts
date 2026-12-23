@@ -153,6 +153,38 @@ export function plate(outline: readonly Vec2[], holes: readonly ShownCylinder[],
   return extrude(flatSides(outline), holes, z0, z0 + height, cut)
 }
 
+/** Moves every side of a convex outline out by the same distance, or in when it is negative. */
+export function offsetOutline(outline: readonly Vec2[], by: number): Vec2[] {
+  const sides = flatSides(outline)
+  return sides.map(({ a, na }, i) => {
+    const before = (sides.at(i - 1) as Side).na
+    const reach = by / (1 + dot(before, na))
+    return [a[0] + reach * (before[0] + na[0]), a[1] + reach * (before[1] + na[1])]
+  })
+}
+
+/** Bows the underside of a plate, so that it rests on two edges and arches by `rise` between them. */
+export function bow(outline: readonly Vec2[], holes: readonly ShownCylinder[], z0: number, height: number, rise: number): Solid {
+  const steps = 24
+  const fine = outline.flatMap((a, i) => {
+    const b = outline[(i + 1) % outline.length] as Vec2
+    return Array.from({ length: steps }, (_, n): Vec2 => [a[0] + ((b[0] - a[0]) * n) / steps, a[1] + ((b[1] - a[1]) * n) / steps])
+  })
+  const half = Math.max(...outline.map(([x]) => Math.abs(x)))
+  const solid = plate(fine, holes, z0, height)
+  const at = solid.body.getAttribute('position')
+  for (let i = 0; i < at.count; i++) if (at.getZ(i) === z0) at.setZ(i, z0 + rise * (1 - (at.getX(i) / half) ** 2))
+  return solid
+}
+
+/** A band between two outlines, standing on `z0`. */
+export function band(outer: readonly Vec2[], inner: readonly Vec2[], z0: number, height: number): THREE.BufferGeometry {
+  const path = (points: readonly Vec2[]) => points.map(([x, y]) => new THREE.Vector2(x, y))
+  const shape = new THREE.Shape(path(outer))
+  shape.holes.push(new THREE.Path(path(inner)))
+  return new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }).translate(0, 0, z0)
+}
+
 /** An upright pin. Nothing is left of it if the cut takes it away. */
 export function pin(at: Vec2, radius: number, z0: number, height: number, cut?: Cut): Solid | undefined {
   if (radius <= 0 || (cut && dot(minus(at, cut.through), cut.toward) >= radius)) return undefined

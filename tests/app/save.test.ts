@@ -10,6 +10,7 @@ const save: Save = {
       solved: false,
     },
   },
+  read: ['mmc'],
 }
 
 describe('saved progress', () => {
@@ -27,8 +28,14 @@ describe('saved progress', () => {
   })
 
   it('keeps the good puzzles when one is damaged', () => {
-    const text = JSON.stringify({ version: 1, puzzles: { ...save.puzzles, 'p09-x': { draft: 7 } } })
+    const text = JSON.stringify({ ...save, puzzles: { ...save.puzzles, 'p09-x': { draft: 7 } } })
     expect(readSave(text).save).toEqual(save)
+  })
+
+  it('opens a save from before the handbook', () => {
+    const { read, ...old } = save
+    expect(read).toEqual(['mmc'])
+    expect(readSave(JSON.stringify(old)).save).toEqual({ ...save, read: [] })
   })
 
   it('leaves progress from a newer version of the game alone', () => {

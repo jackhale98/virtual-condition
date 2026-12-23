@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const range = z.tuple([z.number(), z.number()]).transform(([min, max]) => ({ min, max }))
+export const range = z.tuple([z.number(), z.number()]).transform(([min, max]) => ({ min, max }))
 const modifier = z.enum(['M', 'L'])
 const letters = z.string().regex(/^[A-Z]{1,2}(-[A-Z]{1,2})*$/, 'A datum is a letter such as A, or a common datum such as A-B')
 type Datum = { letter: string; boundary?: 'M' | 'L' }

@@ -6,7 +6,8 @@ import { createJudge, inspect, type CylinderPattern, type CylinderState, pattern
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import { chooseFactor, clearance, crescent, exaggerate, move } from '../../src/stage/exaggerate'
-import { exampleState } from '../../src/stage/example'
+import { axisFrames, bodyLimits, exampleState, type Look } from '../../src/stage/example'
+import { offsetOutline } from '../../src/stage/solids'
 
 const puzzle = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles/p08-dowel-cover/puzzle.yaml'), 'utf8'))
 const judge = createJudge(puzzle.problem)
@@ -88,31 +89,86 @@ describe('the example part', () => {
   const setup = (answer: Answer) => {
     const part = answerToPart(puzzle, answer)
     const pattern: CylinderPattern = requireFeature(part, 'holes', 'cylinders')
-    const segment = part.controls.find((c) => c.characteristic === 'position')?.segments[0]
-    return { part, make: (look: Parameters<typeof exampleState>[3]) => exampleState(pattern, segment, patternHold(part, 'holes'), look) }
+    const frames = axisFrames(part, 'holes')
+    const make = (look: Partial<Look>) => exampleState(pattern, frames, patternHold(part, 'holes'), { size: 10.3, reach: 1, lean: 0, phase: 1, loose: 0.35, ...look })
+    return { part, make }
   }
-  const looks = fc.record({
-    size: fc.double({ min: 10.3, max: 10.5, noNaN: true }), reach: fc.double({ min: 0, max: 1, noNaN: true }),
-    phase: fc.double({ min: 0, max: 50, noNaN: true }), loose: fc.constant(0.35),
-  })
+  const unit = fc.double({ min: 0, max: 1, noNaN: true })
+  const looks = fc.record({ size: fc.double({ min: 10.3, max: 10.5, noNaN: true }), reach: unit, lean: unit, phase: fc.double({ min: 0, max: 50, noNaN: true }) })
+  const A = [{ letter: 'A' }]
+  const far = (s: CylinderState | undefined) => Math.max(...(s?.ends ?? []).map(([x, y]) => Math.hypot(x, y)))
+  const leanOf = ({ ends: [a, b] }: CylinderState): Vec2 => [a[0] - b[0], a[1] - b[1]]
+  const lean = (s: CylinderState | undefined) => Math.hypot(...leanOf(s as CylinderState))
 
-  it.each<[string, 'M' | 'L' | undefined]>([['MMC', 'M'], ['LMC', 'L'], ['RFS', undefined]])('is always one the drawing accepts: %s', async (_name, modifier) => {
-    const { part, make } = setup({ count: 4, position: { value: 0.2, datums: [{ letter: 'A' }], ...(modifier && { modifier }) } })
+  it.each<[string, Answer]>([
+    ['MMC', { count: 4, position: { value: 0.2, modifier: 'M', datums: A } }],
+    ['LMC', { count: 4, position: { value: 0.2, modifier: 'L', datums: A } }],
+    ['RFS', { count: 4, position: { value: 0.2, datums: A } }],
+    ['with a tighter perpendicularity', { count: 4, position: { value: 0.2, datums: A }, perpendicularity: { value: 0.05, modifier: 'M', datums: A } }],
+  ])('is always one the drawing accepts, wherever its sliders are: %s', async (_name, answer) => {
+    const { part, make } = setup(answer)
     await fc.assert(fc.property(looks, (look) => inspect(part, 'holes', { kind: 'cylinders', cylinders: make(look) })))
   })
 
-  it('lets the holes that the callout misses wander', () => {
-    const { make } = setup({ position: { value: 0.1, modifier: 'M', datums: [{ letter: 'A' }] } })
-    const [first, ...others] = make({ size: 10.3, reach: 1, phase: 1, loose: 0.35 })
-    const far = (s: CylinderState | undefined) => Math.max(...(s?.ends ?? []).map(([x, y]) => Math.hypot(x, y)))
-    expect(far(first)).toBeLessThanOrEqual(0.05 + 1e-9)
-    others.forEach((s) => { expect(far(s)).toBeGreaterThan(0.2) })
+  // The sliders show everything the drawing allows, not only what decides the fit.
+  it('reaches both ends of what the drawing allows', () => {
+    const { make } = setup({ count: 4, position: { value: 0.2, modifier: 'M', datums: A } })
+    expect(far(make({ size: 10.5, reach: 0 })[0])).toBe(0)
+    // 0.2 stated and 0.2 bonus is a zone of 0.4, so the axis can be 0.2 off, or lean 0.4 from side to side.
+    make({ size: 10.5 }).forEach((s) => { expect(far(s)).toBeCloseTo(0.2, 9) })
+    make({ size: 10.5, lean: 1 }).forEach((s) => { expect(lean(s)).toBeCloseTo(0.4, 9) })
+    make({ size: 10.5, reach: 0, lean: 1 }).forEach((s) => { expect(lean(s)).toBeCloseTo(0.2, 9) })
   })
 
-  it('leans every hole the same way when nothing holds the pattern square', () => {
+  it('leans no further than a perpendicularity frame lets it, wherever the hole is', () => {
+    const { make } = setup({ count: 4, perpendicularity: { value: 0.1, modifier: 'M', datums: A } })
+    make({ size: 10.4, lean: 1 }).forEach((s) => { expect(lean(s)).toBeCloseTo(0.2, 9) })
+    make({ size: 10.4, lean: 0 }).forEach((s) => { expect(lean(s)).toBeCloseTo(0, 9) })
+    expect(far(make({ reach: 1 })[0])).toBeGreaterThan(0.2)
+  })
+
+  it('lets the holes that the callout misses wander, wherever the sliders are', () => {
+    const { make } = setup({ position: { value: 0.1, modifier: 'M', datums: A } })
+    for (const reach of [0, 1]) {
+      const [first, ...others] = make({ reach })
+      expect(far(first)).toBeLessThanOrEqual(0.05 + 1e-9)
+      others.forEach((s) => { expect(far(s)).toBeGreaterThan(0.2) })
+    }
+  })
+
+  it('leans every hole the same way when they are held to each other but not square', () => {
     const { make } = setup({ count: 4, position: { value: 0, modifier: 'M', datums: [] } })
-    const leans = make({ size: 10.3, reach: 1, phase: 2, loose: 0.35 }).map(({ ends: [a, b] }) => [a[0] - b[0], a[1] - b[1]])
-    expect(Math.hypot(...(leans[0] as [number, number]))).toBeGreaterThan(0.2)
-    leans.forEach((l) => { expect(l).toEqual(leans[0]) })
+    const leans = make({ lean: 1, phase: 2 }).map(leanOf)
+    expect(Math.hypot(...(leans[0] as Vec2))).toBeGreaterThan(0.2)
+    leans.forEach((l) => { expect(l[0]).toBeCloseTo((leans[0] as Vec2)[0], 9) })
+  })
+
+  it('leans each hole its own way when nothing holds them to each other or to a datum', () => {
+    const { make } = setup({ count: 4, perpendicularity: { value: 0.5, datums: [], diameter: false } })
+    const ways = make({ lean: 1 }).map((s) => Math.atan2(...leanOf(s)).toFixed(2))
+    expect(new Set(ways).size).toBe(4)
+    make({ lean: 1 }).forEach((s) => { expect(lean(s)).toBeGreaterThan(0.2) })
+  })
+
+  it('leans freely the way that two flat planes leave open', () => {
+    const { make } = setup({ count: 4, perpendicularity: { value: 0.05, datums: A, diameter: false } })
+    make({ lean: 1 }).forEach((s) => {
+      const [x, y] = leanOf(s)
+      expect(Math.abs(x)).toBeLessThanOrEqual(0.05 + 1e-9)
+      expect(Math.abs(y)).toBeGreaterThan(0.15)
+    })
+  })
+
+  it('takes the face and the outline to the limits on their own frames', () => {
+    const { part } = setup({})
+    expect(bodyLimits(part)).toEqual({ face: 0.05, outside: 0.5, inside: 0.5 })
+  })
+})
+
+describe('the outline as made', () => {
+  const square: Vec2[] = [[60, 50], [-60, 50], [-60, -50], [60, -50]]
+  it('moves every side by the same amount', () => {
+    expect(offsetOutline(square, 2)).toEqual([[62, 52], [-62, 52], [-62, -52], [62, -52]])
+    expect(offsetOutline(square, -3)).toEqual([[57, 47], [-57, 47], [-57, -47], [57, -47]])
   })
 })

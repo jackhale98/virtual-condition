@@ -1,0 +1,38 @@
+# A shaft that turns in two bearings, with a roller that may only move so much. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  shaft:
+    use: shaft-in-bearings
+    roller: { size: [39.8, 40.0] }
+
+# The feature the player controls, and the symbols they may use.
+player: { part: shaft, feature: roller, tools: [circular-runout, total-runout] }
+
+# over is any-one-section or whole-surface.
+must_hold:
+  - max_fim: { part: shaft, feature: roller, over: whole-surface, limit: 0.08 }
+
+# Simulated parts for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: turned, seed: 1, size: [39.8, 40.0], eccentric_spread: 0.012, taper_spread: 0.03 }
+
+# The loosest answer that always works.
+reference: { total-runout: { value: 0.08, datums: [A-B] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is the indicator movement still allowed, in mm.
+expect:
+  - { answer: { circular-runout: { value: 0.08, datums: [A-B] } }, outcome: jams, margin: -0.1 }
+  - { answer: { total-runout: { value: 0.03, datums: [A-B] } }, outcome: wasteful, margin: 0.05 }
+  - { answer: { total-runout: { value: 0.08, datums: [] } }, outcome: sent-back, rule: runout-needs-axis }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

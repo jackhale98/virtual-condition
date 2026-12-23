@@ -1,2 +1,5 @@
 # Only the project owner changes the status to approved.
 status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "The runout frame is accepted on the size dimension as well as on the surface. Is that right?"

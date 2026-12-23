@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { bestFit } from '../../src/engine/judge/fit'
+import { bestFit, EPSILON, fits } from '../../src/engine/judge/fit'
 import { createRandom } from '../../src/engine/judge/random'
 import type { Vec2 } from '../../src/engine/model/types'
 
@@ -96,5 +96,35 @@ describe('bestFit', () => {
       ),
       { numRuns: 200, seed: 5 },
     )
+  })
+})
+
+// Most parts clearly fit or clearly do not, and saying so early is much faster. It must never change an answer.
+describe('fits', () => {
+  it('agrees with the full fit on random, uneven patterns', () => {
+    const random = createRandom(11)
+    const spread = (size: number) => (random() - 0.5) * 2 * size
+    let [yes, no] = [0, 0]
+    for (let i = 0; i < 4000; i++) {
+      const n = 1 + Math.floor(random() * 6)
+      const points = Array.from({ length: n }, () => [spread(60), spread(40)] as const)
+      // Both ends of an axis share a point, which leaves no line between them to measure along.
+      const all = i % 3 === 0 ? points.flatMap((p) => [p, p]) : points
+      const drift: [number, number] = i % 2 ? [spread(0.3), spread(0.3)] : [0, 0]
+      const offsets = all.map(() => [drift[0] + spread(0.2), drift[1] + spread(0.2)] as const)
+      const clearances = all.map(() => random() * 0.25 - 0.01)
+      const full = bestFit(all, offsets, clearances).value
+      // Too close to the limit for either method to be asked about.
+      if (Math.abs(full - EPSILON) < 1e-7) continue
+      expect(fits(all, offsets, clearances)).toBe(full <= EPSILON)
+      if (full <= EPSILON) yes++
+      else no++
+    }
+    expect(Math.min(yes, no)).toBeGreaterThan(400)
+  })
+
+  it('counts exactly zero clearance as a fit', () => {
+    expect(fits([[0, 0], [10, 0]], [[0.1, 0], [-0.1, 0]], [0.1, 0.1])).toBe(true)
+    expect(fits([[0, 0], [10, 0]], [[0.1, 0], [-0.1, 0]], [0.1, 0.0999])).toBe(false)
   })
 })

@@ -16,6 +16,7 @@ type Props = {
   rings: readonly string[]
   onAttach: (to: AttachPoint) => void
   onSelect: (control: string) => void
+  onLook: (control: string) => void
   /** What to do next, beside the tabs. */
   help?: ReactNode
   children?: ReactNode
@@ -24,7 +25,7 @@ type Props = {
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, rings, onAttach, onSelect, help, children }: Props) {
+export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, rings, onAttach, onSelect, onLook, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const tab = (name: SheetName, part: Part, note: string) => (
@@ -43,7 +44,7 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, r
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
         {width > 200 && height > 200 && (sheet === 'own'
-          ? <PlateDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} onAttach={onAttach} onSelect={onSelect} rings={rings} />
+          ? <PlateDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
           : <PlateDrawing part={mate} width={width} height={height} />)}
       </div>
       {children}

@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 and M1 are done. M2 is built and is at its review point: people need to play puzzle 8 before M3 starts. Puzzles 8 and 13 to 16 are drafts waiting for the owner's review.
+**Status:** M0, M1 and M2 are done. M3 is built and is at its review point: the owner needs to approve puzzle 8 from its packet, or send it back, before M4 starts. Puzzles 8 and 13 to 16 and the first five handbook pages are drafts.
 
 ## 1. Decisions already made
 
@@ -64,6 +64,19 @@ This view is where most of the learning happens, so it gets the most design atte
 
 Moving the actual size away from MMC on a control with the MMC modifier must visibly grow the zone, with a readout such as `0.2 stated + 0.1 bonus = 0.3`.
 
+**Part sliders cover everything the drawing allows.** They are never limited to what decides the fit, since that would hint at the answer and hide what the other callouts do. If a callout is on the drawing, the player can see what it permits. Three views keep the sliders few and the picture clear:
+
+| View | Part sliders | Drawn |
+|---|---|---|
+| Place | Hole size, hole position | 20× |
+| Lean | Hole size, hole lean | 20× |
+| Face, edge | Bow of the seating face, size of the outline | Each at its own factor, stated on screen |
+
+- Picking a locked frame on the drawing opens the view that shows it.
+- A slider never moves the part outside what the drawing allows. Where nothing limits it, the slider still works and reads "no limit".
+- The mating part has no sliders before release, because lining it up by hand would give the fit away.
+- The notes and the picture must describe the same thing. Perpendicularity with no datum holds nothing square, so the holes lean and the note says why.
+
 Every drawing slider is tied to a typed field. Typing a value moves the slider, and the reverse. Part sliders never affect the score.
 
 **Do not give away the answer.** The view shows the consequences for the player's own part. It does not compare them with the mating part until release. The first two or three puzzles may show the mating boundary as a teaching aid (`show_mate_boundary: true`).
@@ -109,10 +122,12 @@ src/
     motion/     seating order, degrees of freedom, contact points
   parts/      Reusable part shapes (plate, shaft, bracket ...)
   puzzle/     Puzzle file format and loader
+  handbook/   Handbook page format and loader
   drawing/    SVG drawing views, dimensions, frames, own symbol set
   stage/      three.js scene, bounds display, assembly animation
   app/        React interface, progress, routing
 puzzles/      One folder per puzzle: puzzle.yaml and review.yaml
+handbook/     One folder per page: page.yaml and review.yaml
 tools/        Check, sweep, review packet and new-puzzle commands
 tests/
 ```
@@ -174,6 +189,8 @@ Every requirement is checked two ways:
 - A requirement with no closed form is labelled `search-only` in the review packet, and CI runs it with many more starting points than the browser does.
 
 **Evidence so far (*measured*).** For four Ø10 pins with Ø0.1 position at MMC, entering Ø10.3 minimum holes, both methods put the limit at Ø0.2. Tests compare the methods on hundreds of random pin patterns, profile zones and runout frames. The pattern solver is also checked against brute force on random, uneven patterns.
+
+**Speed.** Inspecting 2,000 simulated parts was most of the cost of a verdict. `fits` in `judge/fit.ts` now settles the clear cases with two exact shortcuts before running the full fit. A test compares it with the full fit on 4,000 random patterns. The sweep of puzzle 8 went from 24.6 s to 5.4 s (*measured*).
 
 **Random sampling (Monte Carlo) never decides pass or fail.** It is used for one thing, the score: 2,000 simulated parts, always the same ones, show how many good parts a drawing would scrap. A worst case is too rare for sampling to find reliably. Position ⌀0.3 at MMC on puzzle 8 fails by 0.1, yet only 10 to 22 of 2,000 random covers jammed, even against the worst dowels (*measured*, three seeds). Sampling could earn a place in package 6, where statistical stack-ups are a topic of their own.
 
@@ -266,20 +283,56 @@ This is shortened. The complete files are in `puzzles/`.
 
 | Command | Does |
 |---|---|
-| `npm run puzzle:new` | Creates a puzzle from a template |
-| `npm run puzzle:check` | Validates the schema, reference answer, expected outcomes and rules |
-| `npm run puzzle:sweep` | Tries a grid of values, modifiers, datums and attachment points, and lists every passing answer |
-| `npm run puzzle:review` | Builds the review packet |
+| `npm run puzzle:new -- p17-loose-bracket "Loose bracket" plates` | Creates a working puzzle from a template: `plates`, `edge` or `shaft` |
+| `npm run puzzle:check` | Checks every puzzle and handbook page. Add `-- p08` for one |
+| `npm run puzzle:sweep -- p08` | Tries thousands of answers and lists every one that works |
+| `npm run puzzle:review -- p08` | Builds the review packet in `review/` |
 
-`puzzle:check` must also fail if the answer just past the limit (reference value plus 0.01 mm) still passes, or if any answer in the sweep scores higher than the reference.
+`puzzle:check` reports, in plain words:
+- anything misspelled or missing in the file, and any text still marked TODO
+- a locked part that is not complete, or a reference answer that is sent back, jams or is not the best answer
+- a reference with room to spare: each value plus 0.01 mm must fail
+- an answer with a frame, datum or count missing that still passes
+- an expected outcome, margin or rule that does not match
+- any answer in the sweep that scores higher than the reference
+- a topic with no handbook page, once the puzzle can be played
+- an approval that no longer matches
+
+The unit tests run the same check, so CI does too. `tests/tools/check.test.ts` breaks puzzle 8 in 14 ways and requires each to be caught.
+
+The sweep tries zero, a trace, and steps up to two and a half times the reference, for every tool, modifier, datum order, count, diameter symbol and attachment. For single frames it then finds each limit to 0.001 mm. It also tries pairs of frames, with fewer values.
 
 ### Review by the owner
 
-The packet is one page per puzzle: the drawing, the brief, the reference answer, the calculation written out step by step, every passing answer from the sweep, the rules used with their clause status, and a checklist.
+The packet is one page per puzzle: questions from the author, the drawing, the brief, the reference answer, the calculation written out step by step, every passing answer from the sweep, the rules used with their clause status, the handbook pages, and a checklist. The site builds every packet, and the drafts page (`#/drafts`) links to them, so reviewing needs no tools.
 
-`review.yaml` records the status (`draft`, `changes-requested` or `approved`), reviewer, date and a content hash. Approval lapses if the puzzle, its rules or its requirement code changes. CI publishes approved puzzles only. Drafts appear on a separate preview page.
+`review.yaml` records the status (`draft`, `changes-requested` or `approved`), reviewer, date, questions and a content mark. The packet ends with the exact lines to paste.
 
-The agent must never set a puzzle to `approved`.
+**What the mark covers.** The file without its comments, how each expected answer is judged, which answers solve the puzzle and up to what value, and the words of the rules. It does not cover the source code itself. Otherwise every engine change in M4 would cancel every approval, although nothing the reviewer saw had changed. If a judgement changes, the mark changes, and `puzzle:check` fails until the puzzle is reviewed again.
+
+The home page lists approved puzzles only. Until there is one, it links to the first draft and says so.
+
+The agent must never set a puzzle or a handbook page to `approved`.
+
+### Handbook
+
+A reference book the player can open at any time, for a symbol or use they have not met before.
+
+| Opened from | Shows |
+|---|---|
+| "Handbook" beside the puzzle's name | The pages this puzzle uses, with the unread ones marked. Opens by itself on a first visit, except on a phone |
+| The symbol in the frame editor, "Count", and "What do these mean?" under the modifiers | The page for that thing |
+| The shop's note when a drawing is sent back | The page that explains the reason (`RULE_PAGES` in `src/app/handbook.ts`) |
+| The home page | Every page |
+
+Each page fits one screen on a desktop: the symbol, what it says, a live plate with one slider, when to use it, and what it is often mixed up with. The format is in `src/handbook/schema.ts`.
+
+- **No spoilers.** Examples use a different part and different numbers from the puzzles that teach the topic. A test checks this.
+- **Pages arrive with puzzles.** A playable puzzle cannot teach a topic, or offer a tool, that has no page.
+- **Our own words and figures**, and no clause numbers until the owner has confirmed them.
+- Pages are reviewed and approved in the same way as puzzles.
+
+Written so far, all drafts: position, pattern-count, mmc, bonus, perpendicularity. Examples can only show plates with holes. Profile and runout pages in M4 need their own.
 
 ### Package 1: first 16 puzzles
 
@@ -390,11 +443,11 @@ Each milestone ends with a working deployment and a short written summary for th
 Extended at the owner's request to cover profile, runout and the under-control audit, with puzzles 13 to 16.
 *Done when* the solver test passes in CI, the closed form and search agree, all expected outcomes in the puzzle files pass, and no weakened reference answer passes.
 
-**M2. One finished puzzle (built, waiting for review).** Puzzle 8 from brief to animation, with drawing input, typed values, counts, both slider types and the chosen visual design. The mock-ups must also show a profile puzzle and a runout puzzle, so the design is not built around holes alone.
+**M2. One finished puzzle (built, accepted by the owner).** Puzzle 8 from brief to animation, with drawing input, typed values, counts, both slider types and the chosen visual design. The mock-ups must also show a profile puzzle and a runout puzzle, so the design is not built around holes alone.
 *Done when* the owner and about five engineers or students have played it.
-**Stop here and review.** If the live bounds and the release step are not clear and enjoyable, fix them before adding content.
+The owner accepted it on 23 December 2026. The other test players are still to try it.
 
-**M3. Authoring tools.** New, check, sweep and review commands, and the draft preview page.
+**M3. Handbook and authoring tools (built, waiting for review).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
 **M4. Package 1.** Profile and runout puzzles through the full interface, then the remaining 11 puzzles, delivered for review in groups of three or four.
@@ -414,6 +467,9 @@ Extended at the owner's request to cover profile, runout and the under-control a
 - Any uncontrolled feature added to a complete part is reported.
 - Every rule's valid and invalid examples.
 - Every puzzle's reference, expected outcomes and just-past-the-limit case.
+- Deliberately wrong puzzles, each caught by `puzzle:check`.
+- The packet's calculation ends with the margin the judge gives, for every answer in every puzzle.
+- Every rule and topic that links to a handbook page links to one that exists.
 - The exaggerated scene agrees with the engine on contact.
 - Browser tests that solve and fail each published puzzle through the real interface, at desktop, tablet and phone sizes (`e2e/`, run with `npm run build && npm run e2e`).
 - Screenshot comparison for drawings, frames and symbols.
@@ -446,11 +502,12 @@ Extended at the owner's request to cover profile, runout and the under-control a
 
 ## 16. Starting the next session
 
-The working rules are in `CLAUDE.md`. Do not start M3 until the owner has reviewed M2. Then begin with:
+The working rules are in `CLAUDE.md`. Do not start M4 until the owner has approved puzzle 8 or sent it back. Then begin with:
 
-> Read PLAN.md, then `src/engine/index.ts` and `src/app/PuzzleScreen.tsx`. Here is what I and the test players found in puzzle 8: ___. Fix that first, then build M3.
+> Read PLAN.md, then `tools/check.ts` and `src/app/PuzzleScreen.tsx`. Here is what I found in puzzle 8's packet, and what the test players said: ___. Fix that first, then start M4 with puzzles 13 and 14.
 
 Known gaps to pick up later:
 - The stage and the drawing only know plates with a hole or pin pattern. Puzzles 13 to 16 need their own drawing layouts and scenes, and release steps for `max_step` and `max_fim`.
 - The profile drawing for puzzles 13 and 14 needs a "between" note (D ↔ E). The engine does not model it yet.
-- The site shows puzzle 8 although it is a draft, and says so on the page. Section 8 says drafts belong on a separate preview page, which M3 builds.
+- A second frame that adds nothing, such as perpendicularity looser than the position above it, still gets full marks. The owner is asked about this in puzzle 8's packet.
+- Runout is accepted on the size dimension as well as on the surface. The owner is asked about this in the packets for puzzles 15 and 16.

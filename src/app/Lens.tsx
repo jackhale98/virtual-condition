@@ -6,6 +6,8 @@ import { type Circle, crescent } from '../stage/exaggerate'
 export type LensView = {
   center: Vec2
   hole: Circle
+  /** The far end of the hole, when it leans. */
+  far?: Circle
   /** The dowel or gauge pin in the hole. */
   pin?: Circle | undefined
   gauge?: boolean
@@ -21,6 +23,8 @@ type Props = {
   total: number
   at: Vec2
   radius: number
+  /** Pixels between the middle of the lens and the right edge, so that its caption stays in sight. */
+  room: number
   /** Called while the lens is moved, with its new middle. */
   onMove: (to: Vec2) => void
   onDrop: () => void
@@ -30,11 +34,14 @@ type Props = {
 const REACH = 13.5
 const outline = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}Z`
 
-export function Lens({ view, index, total, at, radius, onMove, onDrop, onNext }: Props) {
+export function Lens({ view, index, total, at, radius, room, onMove, onDrop, onNext }: Props) {
   const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
-  const { center: [cx, cy], hole, pin, gauge, zone, clear, caption, bad } = view
+  const { center: [cx, cy], hole, far, pin, gauge, zone, clear, caption, bad } = view
   const clash = pin ? crescent(pin, hole) : []
   const size = radius * 2 + 28
+  const words = `Hole ${index + 1}: ${caption}`
+  // About 7.7 pixels a letter, plus the paper around them.
+  const over = Math.max(0, (words.length * 7.7 + 24) / 2 + 6 - room)
 
   const down = (e: PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -76,6 +83,8 @@ export function Lens({ view, index, total, at, radius, onMove, onDrop, onNext }:
               {zone?.shape === 'round' && zone.stated < zone.radius - 1e-6 && <circle cx={cx} cy={-cy} r={zone.stated} className="stated" />}
               {clear !== undefined && clear > 0 && <circle cx={cx} cy={-cy} r={clear} className="clear" />}
               {clash.length > 0 && <path d={outline(clash)} className="clash" />}
+              {far && <circle cx={far.at[0]} cy={-far.at[1]} r={far.radius} className="far" />}
+              {far && <path d={`M${hole.at[0]},${-hole.at[1]}L${far.at[0]},${-far.at[1]}`} className="lean" />}
               <path d={`M${cx - 2.2},${-cy}h4.4M${cx},${-cy - 2.2}v4.4`} className="cross" />
               <circle cx={hole.at[0]} cy={-hole.at[1]} r={0.55} className="axis" />
             </g>
@@ -83,7 +92,7 @@ export function Lens({ view, index, total, at, radius, onMove, onDrop, onNext }:
           <circle r={radius} className="rim" />
         </svg>
       </button>
-      <span className="lens-caption">Hole {index + 1}: {caption}</span>
+      <span className="lens-caption" style={{ marginLeft: -over }}>{words}</span>
     </div>
   )
 }

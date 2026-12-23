@@ -1,0 +1,25 @@
+/* Letters and colors shared by the game and the review packets. */
+@font-face { font-family: 'Routed Gothic'; src: url('/fonts/routed-gothic.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Cabin'; src: url('/fonts/cabin-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Cabin'; src: url('/fonts/cabin-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+/* Cabin has no diameter sign, so it borrows the one drawn for drawings. */
+@font-face { font-family: 'Cabin'; src: url('/fonts/routed-gothic.ttf') format('truetype'); unicode-range: U+2300; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Cabin'; src: url('/fonts/routed-gothic.ttf') format('truetype'); unicode-range: U+2300; font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Patrick Hand'; src: url('/fonts/patrick-hand-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+
+:root {
+  --paper: #f3ead6;
+  --tag: #fbf3df;
+  --white: #fffbf1;
+  --ink: #2b1e16;
+  --blue: #1f3fa8;
+  --red: #b3261e;
+  --pencil: #6b4a36;
+  --brass: #e9bd66;
+  --brass-dark: #c4913a;
+  --walnut: #33221a;
+  --light: #f6ecd8;
+  --steel: #dbe3e4;
+  --drawn: 'Routed Gothic', 'Cabin', sans-serif;
+  --hand: 'Patrick Hand', 'Cabin', cursive;
+}

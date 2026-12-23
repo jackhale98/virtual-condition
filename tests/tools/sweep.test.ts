@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { loadPuzzle } from '../../src/puzzle/load'
+import { explain } from '../../tools/explain'
+import { sweep } from '../../tools/sweep'
+import { createJudge } from '../../src/engine'
+import { answerToPart } from '../../src/puzzle/load'
+
+const load = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles', id, 'puzzle.yaml'), 'utf8'))
+
+describe('sweep', () => {
+  const dowels = sweep(load('p08-dowel-cover'))
+
+  it('finds the reference answer among those that solve the puzzle', () => {
+    expect(dowels.forms.filter((f) => f.solved).map((f) => f.words)).toContain('4X position ⌀v Ⓜ A')
+  })
+
+  it('finds where each kind of answer stops working', () => {
+    const at = (words: string) => dowels.forms.find((f) => f.words === words)
+    expect(at('4X position ⌀v Ⓜ A')?.solved?.max).toBe(0.2)
+    expect(at('4X position ⌀v A')).toMatchObject({ solved: undefined, wasteful: { max: 0.2 } })
+  })
+
+  it('tries mistakes too, and says which rule stops them', () => {
+    expect(dowels.sentBack.map((s) => s.rule)).toEqual(expect.arrayContaining(['count-matches', 'uncontrolled', 'position-on-size', 'zero-needs-modifier']))
+    expect(dowels.tried).toBeGreaterThan(1000)
+  })
+
+  it('tries two frames together', () => {
+    expect(dowels.forms.some((f) => f.words.includes(' + '))).toBe(true)
+  })
+
+  it('finds no answer that beats the reference', () => {
+    expect(dowels.better).toEqual([])
+  })
+})
+
+describe('the calculation in the packet', () => {
+  it.each(['p08-dowel-cover', 'p13-flush-edge', 'p14-never-proud', 'p15-wiped-roller', 'p16-seal-line'])('ends with the margin the judge gives: %s', (id) => {
+    const puzzle = load(id)
+    const judge = createJudge(puzzle.problem)
+    for (const answer of [puzzle.reference, ...puzzle.expect.map((e) => e.answer)]) {
+      const part = answerToPart(puzzle, answer)
+      const verdict = judge(part)
+      if (verdict.margin === undefined) continue
+      expect(Math.min(...explain(puzzle.problem, part).map((c) => c.margin))).toBeCloseTo(verdict.margin, 9)
+    }
+  })
+
+  it('shows its working', () => {
+    const puzzle = load('p08-dowel-cover')
+    const [calculation] = explain(puzzle.problem, puzzle.problem.reference)
+    expect(calculation?.steps.map((s) => s.sum)).toEqual(['10 + 0.1 = 10.1', '10.3 − 0.2 = 10.1', '10.1 − 10.1 = 0'])
+  })
+})

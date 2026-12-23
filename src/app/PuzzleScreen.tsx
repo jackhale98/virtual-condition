@@ -6,6 +6,7 @@ import type { AttachPoint } from '../drawing/PlateDrawing'
 import { SymbolIcon } from '../drawing/symbols'
 import { answerToPart } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
+import { bodyLimits, leanRoom } from '../stage/example'
 import { chooseFactor, exaggerate } from '../stage/exaggerate'
 import { makeTimeline } from '../stage/timeline'
 import { type Change, change, type FrameName, same, start } from './attempt'
@@ -13,14 +14,17 @@ import type { Scene } from './Bench'
 import { CountEntry, MmEntry } from './Entry'
 import { FrameEditor, nameOf } from './FrameEditor'
 import { useArrangement, useCalm, useSize } from './hooks'
+import { bodyFactor, type Made } from './live'
+import { BookDialog, PageSymbol } from './Book'
+import { pageFor, RULE_PAGES } from './handbook'
 import type { Entry } from './puzzles'
 import { ReleaseBar, ShopSlip, usePlayer } from './Release'
 import { Rule } from './Rule'
 import { drawingMax } from './rule-scale'
-import { loadProgress, storeProgress, type Try } from './save'
+import { loadProgress, loadRead, storeProgress, type Try } from './save'
 import { Sheet, type SheetName } from './Sheet'
 import { openShop } from './shop'
-import { boundsNotes, type ShopNote, verdictNote } from './words'
+import { boundsNotes, type ShopNote, verdictNote, type View } from './words'
 
 const Bench = lazy(() => import('./Bench'))
 
@@ -31,6 +35,7 @@ type Shop =
   | { at: 'broken'; message: string }
 
 const DESK: Shop = { at: 'desk' }
+const VIEWS: readonly [View, string][] = [['place', 'Place'], ['lean', 'Lean'], ['body', 'Face, edge']]
 
 export function PuzzleScreen({ entry }: { entry: Entry }) {
   const { puzzle, approved } = entry
@@ -48,7 +53,28 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const [picked, setPicked] = useState<FrameName>()
   const [placing, setPlacing] = useState<{ frame?: FrameName; attach?: AttachPoint }>({})
   const [sheet, setSheet] = useState<SheetName>('own')
-  const [slip, setSlip] = useState<'hint' | 'tries'>()
+  /** The locked frame last picked on the drawing, while the rules show what it allows. */
+  const [looked, setLooked] = useState<string>()
+  // ---- the handbook ----
+  const inPuzzle = useMemo(() => [...new Set([...puzzle.teaches, ...player.tools])].flatMap((id) => pageFor(id) ?? []), [puzzle, player])
+  const [read, setRead] = useState(loadRead)
+  const fresh = inPuzzle.filter(({ page }) => !read.includes(page.id)).length
+  /** The page the book is open at, or its list of pages when there is no `id`. */
+  const [book, setBook] = useState<{ id?: string | undefined }>()
+  const firstVisit = arrangement !== 'phone' && fresh === inPuzzle.length && !saved.tries.length && !Object.keys(saved.draft).length
+  const [slip, setSlip] = useState<'hint' | 'tries' | 'book' | undefined>(firstVisit ? 'book' : undefined)
+  // The list of pages opens by itself, so it also puts itself away once the player starts on something else.
+  useEffect(() => {
+    if (slip !== 'book') return
+    const away = (e: Event) => { if (e.target instanceof Element && !e.target.closest('.rail.top')) setSlip(undefined) }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('focusin', away)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('focusin', away)
+    }
+  }, [slip])
+  const readPage = (id?: string) => { setSlip(undefined); setBook({ id }) }
   const [hintCount, setHintCount] = useState(1)
   const [phoneView, setPhoneView] = useState<'bench' | 'sheet'>('sheet')
   const answer = history.present
@@ -101,8 +127,12 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   }, [problem])
   const centers = requireFeature(problem.reference, feature, 'cylinders').centers
   const [size, setSize] = useState((pattern.size.min + pattern.size.max) / 2)
-  const [reach, setReach] = useState(1)
   const hold = patternHold(own, feature)
+  const [view, setView] = useState<View>('place')
+  // An upright hole is the plain case, but where nothing stops a hole leaning, it starts by leaning.
+  const [asMade, setAsMade] = useState<Omit<Made, 'size' | 'lean'> & { lean?: number }>({ reach: 1, face: 1, outline: 0 })
+  const made: Made = useMemo(() => ({ size, lean: hold.square === 'round' ? 0 : 1, ...asMade }), [size, hold.square, asMade])
+  const limits = bodyLimits(own)
   const position = controlsOn(own, feature).find((c) => c.characteristic === 'position' && c.target.attach === 'size')
   const segment = position && firstSegment(position)
   const zone = segment && hold.located !== 'no' ? zoneDiameter(pattern, segment, size) : undefined
@@ -158,7 +188,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const step = film?.timeline.stops.find((s) => play.time <= s.at + 1e-6) ?? film?.timeline.stops.at(-1)
   const scene: Scene = film
     ? { kind: 'release', timeline: film.timeline, section: film.section, focus: film.focus, time: play.time, playing: play.playing, scrapping: step?.step.kind === 'scrap' }
-    : { kind: 'live', part: own, size, reach }
+    : { kind: 'live', part: own, made, view }
 
   const rings = useMemo(() => {
     if (result?.verdict.outcome !== 'sent-back') return []
@@ -167,7 +197,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     return [...new Set([...frames, ...(callout ? ['callout'] : [])])]
   }, [result])
 
-  const notes = useMemo(() => (shop.at === 'desk' || shop.at === 'judging' ? boundsNotes(own, feature, size) : []), [shop.at, own, feature, size])
+  const notes = useMemo(() => (shop.at === 'desk' || shop.at === 'judging' ? boundsNotes(own, feature, size, view) : []), [shop.at, own, feature, size, view])
 
   // ---- keys ----
   useEffect(() => {
@@ -216,14 +246,22 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         {current && <button type="button" className="tool plain" onClick={() => { send({ type: 'remove', frame: current }) }}>Remove</button>}
       </div>
       <div className="editor-row">
-        <span className="count-label" aria-hidden="true">Count</span>
+        <button type="button" className="count-label" aria-label="What is a count?" onClick={() => { readPage('pattern-count') }}>Count</button>
         <CountEntry className="count" label="How many holes this callout covers, such as 4X" value={answer.count} onChange={(value) => { send({ type: 'count', value }) }} />
         {current && frame
-          ? <FrameEditor name={current} frame={frame} letters={[...own.datumFeatures.map((d) => d.letter), 'C']} send={send} />
+          ? <FrameEditor name={current} frame={frame} letters={[...own.datumFeatures.map((d) => d.letter), 'C']} send={send} onRead={readPage} />
           : <span className="frame-empty">No frame yet</span>}
       </div>
     </div>
   )
+
+  const vary = (change: Partial<typeof asMade>) => {
+    setAsMade((old) => ({ ...old, ...change }))
+    setShop(DESK)
+  }
+  const leanMost = hold.square === 'round' ? leanRoom(own, feature, pattern, hold, made) : undefined
+  const out = made.outline * (made.outline > 0 ? limits.outside : limits.inside)
+  const outlineWords = Math.abs(out) < 5e-3 ? 'as drawn' : `${Math.abs(out).toFixed(2)} ${out > 0 ? 'out' : 'in'}`
 
   const [heldMax, setHeldMax] = useState<number>()
   const max = heldMax ?? drawingMax(frame?.value ?? 0)
@@ -234,21 +272,49 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         readout={frame && current ? <MmEntry className="readout" label={`${nameOf(current)} tolerance, typed`} value={frame.value} onChange={(value) => { send({ type: 'edit', frame: current, set: { value }, gesture: 'type' }) }} /> : <span className="reading">–</span>}
         onChange={(value) => { if (current) send({ type: 'edit', frame: current, set: { value }, gesture: `slide-${heldMax === undefined ? 'key' : 'hold'}` }) }}
         onHold={(on) => { setHeldMax(on ? max : undefined); if (on) dispatch({ type: 'settle' }) }} />
-      <Rule kind="part" label={small ? 'Hole size' : 'Hole size, as made'} value={size} min={pattern.size.min} max={pattern.size.max} step={0.005}
-        spoken={`${formatMm(size)} millimetres`} readout={<span className="reading" aria-hidden="true">⌀{formatMm(size)}</span>}
-        onChange={(value) => { setSize(value); setShop(DESK) }} />
-      <Rule kind="part" label={small ? 'Hole position' : 'Hole position, in its zone'} value={zone === undefined ? 1 : reach} min={0} max={1} step={0.02} disabled={zone === undefined} ends={small ? ['true', 'edge'] : ['true position', 'edge of zone']}
-        spoken={zone === undefined ? 'Not held' : `${formatMm((reach * zone) / 2)} millimetres off`}
-        readout={<span className="reading" aria-hidden="true">{zone === undefined ? 'not held' : `${((reach * zone) / 2).toFixed(2)} off`}</span>}
-        onChange={(value) => { setReach(value); setShop(DESK) }} />
+      <div className="made" role="group" aria-label="The example cover, as made">
+        <div className="made-views">
+          {VIEWS.map(([name, words]) => <button key={name} type="button" aria-pressed={view === name} onClick={() => { setView(name); setShop(DESK) }}>{words}</button>)}
+        </div>
+        {view !== 'body' && (
+          <Rule kind="part" label={small ? 'Hole size' : 'Hole size, as made'} value={size} min={pattern.size.min} max={pattern.size.max} step={0.005}
+            spoken={`${formatMm(size)} millimetres`} readout={<span className="reading" aria-hidden="true">⌀{formatMm(size)}</span>}
+            onChange={(value) => { setSize(value); setShop(DESK) }} />
+        )}
+        {view === 'place' && (
+          <Rule kind="part" label={small ? 'Hole position' : 'Hole position, as made'} value={made.reach} min={0} max={1} step={0.02} ends={[small ? 'true' : 'true position', zone === undefined ? 'no limit' : small ? 'edge' : 'edge of zone']}
+            spoken={zone === undefined ? 'Nothing on the drawing limits this' : `${formatMm((made.reach * zone) / 2)} millimetres off`}
+            readout={<span className="reading" aria-hidden="true">{zone === undefined ? 'no limit' : `${((made.reach * zone) / 2).toFixed(2)} off`}</span>}
+            onChange={(reach) => { vary({ reach }) }} />
+        )}
+        {view === 'lean' && (
+          <Rule kind="part" label={small ? 'Hole lean' : 'Hole lean, as made'} value={made.lean} min={0} max={1} step={0.02} ends={['upright', leanMost === undefined ? 'no limit' : small ? 'most' : 'most allowed']}
+            spoken={leanMost === undefined ? 'Nothing on the drawing limits this' : `${formatMm(made.lean * leanMost)} millimetres from end to end`}
+            readout={<span className="reading" aria-hidden="true">{leanMost === undefined ? 'no limit' : `${(made.lean * leanMost).toFixed(2)}${small ? '' : ' lean'}`}</span>}
+            onChange={(lean) => { vary({ lean }) }} />
+        )}
+        {view === 'body' && (
+          <>
+            <Rule kind="part" label={small ? 'Face A' : 'Face A, as made'} value={made.face} min={0} max={1} step={0.02} ends={['flat', small ? 'bowed' : 'most allowed']}
+              spoken={`${formatMm(made.face * limits.face)} millimetres from flat`} readout={<span className="reading" aria-hidden="true">{(made.face * limits.face).toFixed(3)}{small ? '' : ' bow'}</span>}
+              onChange={(face) => { vary({ face }) }} />
+            <Rule kind="part" label={small ? 'Outline' : 'Outline, as made'} value={made.outline} min={-1} max={1} step={0.02} ends={['smallest', 'largest']}
+              spoken={outlineWords} readout={<span className="reading" aria-hidden="true">{outlineWords}</span>}
+              onChange={(outline) => { vary({ outline }) }} />
+          </>
+        )}
+      </div>
     </div>
   )
 
   // The share accepted says nothing about a drawing that lets a bad cover through, so it is left out then.
   const { score, outcome } = result?.verdict ?? {}
+  const reasons = outcome === 'sent-back' ? [...new Set(result?.verdict.rules.slice(0, 2).flatMap((hit) => pageFor(RULE_PAGES[hit.rule]) ?? []))] : []
   const shopSlip = noteShown && (
     <ShopSlip note={note} left={covered + (small ? 12 : 24)}
-      small={score === undefined || outcome === 'jams' ? undefined : `Good covers accepted: ${Math.min(100, Math.round(score * 100))} of 100, from 2,000 random covers. How much they vary is our assumption, not factory data.`} />
+      small={score === undefined || outcome === 'jams' ? undefined : `Good covers accepted: ${Math.min(100, Math.round(score * 100))} of 100, from 2,000 random covers. How much they vary is our assumption, not factory data.`}>
+      {reasons.map(({ page }) => <button key={page.id} type="button" className="read-more" onClick={() => { readPage(page.id) }}>Read about {/^[A-Z]{2}/.test(page.title) ? page.title : page.title.toLowerCase()}</button>)}
+    </ShopSlip>
   )
 
   const benchView = (
@@ -269,8 +335,19 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           <button type="button" disabled={!history.future.length} onClick={() => { send({ type: 'redo' }) }}>Redo</button>
           <button type="button" aria-expanded={slip === 'tries'} disabled={!tries.length} onClick={() => { setSlip(slip === 'tries' ? undefined : 'tries') }}>Tries{tries.length ? ` (${tries.length})` : ''}</button>
           <button type="button" aria-expanded={slip === 'hint'} onClick={() => { setSlip(slip === 'hint' ? undefined : 'hint') }}>Hint</button>
-          <a href="#/">All puzzles</a>
+          <button type="button" aria-expanded={slip === 'book'} onClick={() => { setSlip(slip === 'book' ? undefined : 'book') }}>Handbook{fresh > 0 && <span className="fresh">{fresh}<span> new</span></span>}</button>
+          <a href="#/">{arrangement === 'phone' ? 'Puzzles' : 'All puzzles'}</a>
         </nav>
+        {slip === 'book' && (
+          <div className="header-slip book-slip" role="region" aria-label="In this puzzle">
+            <h2>{fresh ? 'New in this puzzle' : 'In this puzzle'}</h2>
+            <ul>
+              {inPuzzle.map(({ page }) => <li key={page.id}><button type="button" onClick={() => { readPage(page.id) }}><PageSymbol symbol={page.symbol} size={28} />{page.title}{!read.includes(page.id) && <small>new</small>}</button></li>)}
+            </ul>
+            <button type="button" className="paper-button" onClick={() => { readPage() }}>Whole handbook</button>
+            <button type="button" className="paper-button plain" onClick={() => { setSlip(undefined) }}>Close</button>
+          </div>
+        )}
         {slip === 'hint' && (
           <div className="header-slip" role="region" aria-label="Hints">
             <ol>{hints.slice(0, hintCount).map((h) => <li key={h}>{h}</li>)}</ol>
@@ -292,20 +369,22 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <main className={`table${film ? ' playing' : ''}`}>
         <div className="bench-side">{benchView}</div>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={current && `${current}-${feature}`} rings={rings} onAttach={attach}
+          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={view === 'body' ? looked : current && `${current}-${feature}`} rings={rings} onAttach={attach}
             help={arrangement === 'wide' && help}
-            onSelect={(id) => { setPicked(tools.find((t) => id === `${t}-${feature}`)); setPlacing({}) }}>
+            onLook={(id) => { setView(view === 'body' && looked === id ? 'place' : 'body'); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
+            onSelect={(id) => { const name = tools.find((t) => id === `${t}-${feature}`); setPicked(name); setView(name === 'perpendicularity' ? 'lean' : 'place'); setPlacing({}) }}>
             {arrangement !== 'phone' && editor}
           </Sheet>
           {film && arrangement !== 'phone' && shopSlip}
         </div>
       </main>
+      {book && <BookDialog id={book.id} onOpen={(id) => { setBook({ id }) }} onClose={() => { setBook(undefined); setRead(loadRead()) }} />}
       <footer className="rail bottom">
         {arrangement === 'phone' && <>{shopSlip}{!film && editor}</>}
         {film && pose ? <ReleaseBar timeline={film.timeline} time={play.time} playing={play.playing} left={step?.step.kind === 'scrap' ? undefined : pose.left} onSeek={play.seek} onToggle={play.toggle} onStep={play.step} /> : rules}
         <div className="send">
           {sendButton}
-          <p>Errors drawn {factor}× larger.{approved ? '' : ' Draft puzzle, not yet reviewed.'}</p>
+          <p>{!film && view === 'body' ? `Face drawn ${bodyFactor(limits.face)}× larger, outline ${bodyFactor(limits.outside + limits.inside)}×.` : `Errors drawn ${factor}× larger.`}{approved ? '' : ' Draft puzzle, not yet reviewed.'}</p>
         </div>
       </footer>
     </div>

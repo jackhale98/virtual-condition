@@ -11,13 +11,15 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
 const ROUND: readonly Characteristic[] = ['position', 'perpendicularity', 'concentricity']
 
 /** How a frame is normally drawn, so that puzzle files only mention what is unusual. */
-function usualForm(characteristic: Characteristic): { diameter: boolean; attach: 'size' | 'surface' } {
+export function usualForm(characteristic: Characteristic): { diameter: boolean; attach: 'size' | 'surface' } {
   return ROUND.includes(characteristic) ? { diameter: true, attach: 'size' } : { diameter: false, attach: 'surface' }
 }
 
-function toControls(answer: Answer, feature: string): Control[] {
+export function toControls(answer: Answer, feature: string): Control[] {
   const { count, ...frames } = answer
-  return Object.entries(frames).flatMap(([name, frame]) => {
+  // The frame that places a feature goes above the one that only refines it.
+  const inOrder = Object.entries(frames).sort(([a], [b]) => Number(b === 'position') - Number(a === 'position'))
+  return inOrder.flatMap(([name, frame]) => {
     if (!frame) return []
     const characteristic = name as keyof typeof frames
     const usual = usualForm(characteristic)
@@ -108,3 +110,6 @@ export function loadPuzzle(text: string): Puzzle {
 export function answerToPart(puzzle: Puzzle, answer: Answer): Part {
   return withAnswer(blankPart(puzzle.problem), puzzle.problem.player.feature, answer)
 }
+
+/** Whether this version can draw a puzzle and act it out. */
+export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => r.type === 'assembles')

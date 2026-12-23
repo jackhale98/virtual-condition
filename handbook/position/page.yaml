@@ -1,0 +1,24 @@
+id: position
+title: Position
+order: 1
+symbol: { characteristic: position }
+short: Where a hole, pin or slot may be
+says: >-
+  Says where an axis or a center plane may be. Basic dimensions give the exact spot, and the frame puts a zone
+  around it. The finished axis must stay inside that zone through the whole thickness of the part.
+example:
+  plate: [124, 84]
+  holes: { at: [[-32, 0], [32, 0]], size: [12.2, 12.6] }
+  callout: { count: 2, position: { value: 0.3, datums: [A] } }
+  slide: place
+  try: Slide a hole from true position to the edge of its zone. The blue pin is the zone, and the axis never leaves it.
+use:
+  - Use it for holes, pins, slots and tabs that have to line up with something.
+  - Attach it to the size dimension. It controls the axis, not the wall of the hole.
+  - Add ⌀ for a round hole. The zone is then a cylinder, the same in every direction.
+mixed_up:
+  - with: The number
+    but: ⌀0.3 is the full width of the zone. The axis may be 0.15 from true position, not 0.3.
+  - with: Plus-or-minus dimensions
+    but: They make a square zone, so a hole may sit further off toward a corner than toward a side.
+see: [pattern-count, mmc, perpendicularity]

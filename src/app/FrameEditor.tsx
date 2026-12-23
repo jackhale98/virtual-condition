@@ -13,10 +13,10 @@ export const nameOf = (frame: FrameName): string => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void }
+type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void; onRead: (page: string) => void }
 
 /** The feature control frame the player is working on, large enough to use with a finger. */
-export function FrameEditor({ name, frame, letters, send }: Props) {
+export function FrameEditor({ name, frame, letters, send, onRead }: Props) {
   const { value, modifier, datums, diameter = false } = frame
   const set = (changes: Extract<Change, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
   const setDatum = (index: number, datum?: FrameSpec['datums'][number]) => {
@@ -24,13 +24,18 @@ export function FrameEditor({ name, frame, letters, send }: Props) {
   }
   return (
     <div className="frame-editor" role="group" aria-label={`${nameOf(name)} frame`}>
-      <span className="cell fixed" title={nameOf(name)}><SymbolIcon of={name} size={30} /></span>
+      <button type="button" className="cell about" aria-label={`What is ${name}?`} title={`What is ${name}?`} onClick={() => { onRead(name) }}><SymbolIcon of={name} size={30} /></button>
       <button type="button" className={`cell${diameter ? '' : ' off'}`} aria-pressed={diameter} aria-label="Diameter symbol" title="Diameter symbol" onClick={() => { set({ diameter: !diameter }) }}>⌀</button>
       <MmEntry className="cell value" label={`${nameOf(name)} tolerance in mm`} value={value} onChange={(v) => { set({ value: v }, 'type') }} />
       <Choice label={`Material condition: ${TOLERANCE.find(([m]) => m === modifier)?.[1] ?? ''}`} className={`cell${modifier ? '' : ' off'}`} face={icon(modifier)}>
-        {(close) => TOLERANCE.map(([m, words]) => (
-          <Option key={words} on={m === modifier} onPick={() => { set({ modifier: m }); close() }}>{icon(m)}{words}</Option>
-        ))}
+        {(close) => (
+          <>
+            {TOLERANCE.map(([m, words]) => (
+              <Option key={words} on={m === modifier} onPick={() => { set({ modifier: m }); close() }}>{icon(m)}{words}</Option>
+            ))}
+            <Option onPick={() => { close(); onRead('mmc') }}><span className="nothing">?</span>What do these mean?</Option>
+          </>
+        )}
       </Choice>
       {datums.map((datum, i) => (
         <Choice key={i} label={`Datum ${datum.letter}`} className="cell" face={<>{datum.letter}{datum.boundary && <ModifierIcon letter={datum.boundary} size={24} />}</>}>

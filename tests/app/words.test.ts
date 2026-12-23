@@ -34,9 +34,28 @@ describe('live notes', () => {
     ['no datum', at({ datums: [] }), /lean/i],
     ['no diameter symbol', at({ diameter: false }), /one way/i],
     ['on the surface', at({ attach: 'surface' }), /surface/i],
-    ['perpendicularity only', { count: 4, perpendicularity: { value: 0.2, datums: A } }, /anywhere/i],
+    ['perpendicularity only', { count: 4, perpendicularity: { value: 0.2, datums: A } }, /within ⌀0.2.*anywhere/i],
+    ['perpendicularity with no datum', { count: 4, perpendicularity: { value: 0.5, datums: [] } }, /square to.*lean.*anywhere/i],
+    ['perpendicularity with no diameter symbol', { count: 4, perpendicularity: { value: 0.5, datums: A, diameter: false } }, /one way.*anywhere/i],
   ])('says what is loose: %s', (_name, answer, words) => {
     expect(notes(answer).join(' ')).toMatch(words)
+  })
+
+  it('never says a hole stays upright when the frame names no datum', () => {
+    expect(notes({ count: 4, perpendicularity: { value: 0.5, datums: [], diameter: false } }).join(' ')).not.toMatch(/upright/i)
+  })
+
+  it('tells how far a hole may lean', () => {
+    const lean = (answer: Answer) => boundsNotes(answerToPart(puzzle, answer), 'holes', 10.4, 'lean').map((n) => `${n.head} | ${n.body}`).join(' ')
+    expect(lean(at({ modifier: 'M' }))).toMatch(/both ends/i)
+    // 0.1 stated at MMC, plus 0.1 because the hole is 10.4 and not 10.3.
+    expect(lean({ ...at({ modifier: 'M' }), perpendicularity: { value: 0.1, modifier: 'M', datums: A } })).toMatch(/lean of 0.2/i)
+  })
+
+  it('describes the face and the outline from the locked frames', () => {
+    const [outline, face] = boundsNotes(answerToPart(puzzle, at({})), 'holes', 10.4, 'body')
+    expect(outline?.head).toBe('0.5 in or out')
+    expect(face?.head).toBe('Flat within 0.05')
   })
 
   it('says nothing is loose on a complete drawing', () => {

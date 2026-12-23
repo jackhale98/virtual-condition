@@ -131,6 +131,9 @@ export class InkRenderer {
   dispose(): void {
     for (const t of [this.shapes, this.light, this.tints]) t.dispose()
     this.gl.dispose()
+    // Browsers keep only a few of these open, so one that has left the page is given back at once.
+    const canvas = this.gl.domElement
+    setTimeout(() => { if (!canvas.isConnected) this.gl.forceContextLoss() })
   }
 }
 

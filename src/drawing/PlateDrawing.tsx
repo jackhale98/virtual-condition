@@ -18,6 +18,8 @@ type Props = {
   selected?: string | undefined
   onAttach?: (to: AttachPoint) => void
   onSelect?: (control: string) => void
+  /** Called when a locked frame is picked, to see on the part what it allows. */
+  onLook?: (control: string) => void
   /** Names from the layout's boxes to ring in red pencil. */
   rings?: readonly string[]
 }
@@ -46,7 +48,7 @@ function CellShape({ cell, x, height, size }: { cell: Cell; x: number; height: n
   )
 }
 
-function FrameShapes({ placed }: { placed: PlacedFrame }) {
+export function FrameShapes({ placed }: { placed: PlacedFrame }) {
   const { shape, x, y } = placed
   const starts = shape.cells.map((_, i) => shape.cells.slice(0, i).reduce((sum, c) => sum + c.width, 0))
   return (
@@ -110,7 +112,7 @@ function reach(box: Box): Box {
 }
 
 export function PlateDrawing(props: Props) {
-  const { part, width, height, own, placing = false, selected, onAttach, onSelect, rings = [] } = props
+  const { part, width, height, own, placing = false, selected, onAttach, onSelect, onLook, rings = [] } = props
   const at = useMemo(() => layoutPlate(part, width, height), [part, width, height])
   const { front, side, holes, radius, callout, scale, text, pattern, boxes } = at
   const title = useId()
@@ -137,11 +139,25 @@ export function PlateDrawing(props: Props) {
     return (
       <Pick key={control.id} label={`Edit ${frameWords(control)}`} pressed={on} on={() => { onSelect(control.id) }}>
         <rect {...reach(box)} className="reach" />
-        {on && <rect {...grow(box, 5)} className="chosen" />}
+        {on && <rect {...grow(box, list.length > 1 ? 2.5 : 5)} className="chosen" />}
         <FrameShapes placed={placed} />
       </Pick>
     )
   })
+
+  const locked = (placed: PlacedFrame) => {
+    const { control, shape, x, y } = placed
+    const box = { x, y, width: shape.width, height: shape.height }
+    if (!onLook) return <FrameShapes placed={placed} />
+    const on = selected === control.id
+    return (
+      <Pick label={`See ${frameWords(control)} on the part`} pressed={on} on={() => { onLook(control.id) }}>
+        <rect {...reach(box)} className="reach" />
+        {on && <rect {...grow(box, 5)} className="chosen" />}
+        <FrameShapes placed={placed} />
+      </Pick>
+    )
+  }
 
   const sizeText = (
     <text x={callout.x} y={callout.y} fontSize={text + 1}>
@@ -170,14 +186,14 @@ export function PlateDrawing(props: Props) {
 
       {at.profile && (
         <g>
-          <FrameShapes placed={at.profile} />
+          {locked(at.profile)}
           <Leader points={[[at.profile.x + at.profile.shape.width, profileY], [at.profile.lead, profileY], [at.profile.lead, front.y]]} />
           <circle cx={at.profile.lead} cy={profileY} r={5.5} className="around" />
         </g>
       )}
       {at.flatness && (
         <g>
-          <FrameShapes placed={at.flatness} />
+          {locked(at.flatness)}
           <Leader points={pins
             ? [[at.flatness.x + 20, at.flatness.y], [at.flatness.x + 20, front.y + front.height + 8], [plateX, front.y + front.height - 12]]
             : [[at.flatness.x + at.flatness.shape.width - 10, at.flatness.y], [at.flatness.x + at.flatness.shape.width - 10, front.y + front.height + 8], [faceX, front.y + front.height - 12]]} />

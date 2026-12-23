@@ -1,0 +1,26 @@
+id: mmc
+title: MMC and LMC
+order: 3
+symbol: { modifier: M }
+short: What Ⓜ and Ⓛ do in a frame
+says: >-
+  Maximum material condition is the size limit that leaves the most metal: the smallest hole or the largest pin.
+  Least material condition is the other limit. In a frame, Ⓜ or Ⓛ says that the stated tolerance applies at that
+  size, and grows as the feature moves away from it.
+example:
+  plate: [124, 84]
+  holes: { at: [[-32, 0], [32, 0]], size: [12.2, 12.5] }
+  callout: { count: 2, position: { value: 0.3, modifier: M, datums: [A] } }
+  slide: size
+  modifiers: true
+  try: Slide the size, then change the modifier. With Ⓜ, a hole at the edge of its zone always touches the same blue ring. That ring is its virtual condition.
+use:
+  - Use Ⓜ when parts only have to go together, such as bolts through clearance holes.
+  - Use Ⓛ when metal must be left, such as a thin wall beside a hole.
+  - Use neither when a hole must hold something in place, such as a bearing.
+mixed_up:
+  - with: No symbol
+    but: The tolerance is then the same at every size. This is called regardless of feature size, or RFS.
+  - with: Ⓜ after a datum letter
+    but: There it is called MMB. It can let the whole part shift on that datum, but adds nothing to the tolerance.
+see: [bonus]

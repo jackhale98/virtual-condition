@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Timeline } from '../stage/timeline'
 import { useSize } from './hooks'
 import type { ShopNote } from './words'
@@ -95,12 +95,13 @@ export function ReleaseBar({ timeline, time, playing, left, onSeek, onToggle, on
   )
 }
 
-export function ShopSlip({ note, small, left }: { note: ShopNote; small?: string | undefined; left: number }) {
+export function ShopSlip({ note, small, left, children }: { note: ShopNote; small?: string | undefined; left: number; children?: ReactNode }) {
   return (
     <div className={`shop-slip ${note.tone}`} style={{ left }} role="status">
       <h2>{note.title}</h2>
       {note.lines.map((line) => <p key={line}>{line}</p>)}
       {small && <p className="small">{small}</p>}
+      {children}
     </div>
   )
 }

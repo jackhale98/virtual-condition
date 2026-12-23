@@ -6,10 +6,11 @@ const outside = (...folders) => folders.map((f) => `**/${f}/**`)
 export default tseslint.config(
   { ignores: ['dist', 'spike', 'node_modules'] },
   js.configs.recommended,
+  { files: ['tools/run.mjs'], languageOptions: { globals: { process: 'readonly', URL: 'readonly' } } },
   ...tseslint.configs.strict,
   {
     // Property tests return promises. One that is not awaited would pass without checking anything.
-    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts', 'e2e/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}', 'tests/**/*.ts', 'tools/**/*.{ts,tsx}', 'e2e/**/*.ts'],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
@@ -44,7 +45,7 @@ export default tseslint.config(
   },
   {
     // Part shapes and puzzle loading are data for the engine. They must not reach into the interface.
-    files: ['src/parts/**/*.ts', 'src/puzzle/**/*.ts'],
+    files: ['src/parts/**/*.ts', 'src/puzzle/**/*.ts', 'src/handbook/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

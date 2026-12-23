@@ -1,0 +1,58 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { checkDrawing } from '../../src/engine'
+import { pages, RULE_PAGES } from '../../src/app/handbook'
+import { entries } from '../../src/app/puzzles'
+import { rules } from '../../src/engine'
+import { examplePlate, loadPage } from '../../src/handbook/load'
+
+const root = join(import.meta.dirname, '../../handbook')
+const all = readdirSync(root).map((folder) => ({ folder, page: loadPage(readFileSync(join(root, folder, 'page.yaml'), 'utf8')) }))
+const ids = all.map(({ page }) => page.id)
+
+describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folder, { page }) => {
+  it('lives in a folder with its own name and has a review record', () => {
+    expect(page.id).toBe(folder)
+    expect(existsSync(join(root, folder, 'review.yaml'))).toBe(true)
+  })
+
+  it('shows a drawing that is complete and allowed', () => {
+    expect(checkDrawing(examplePlate(page))).toEqual([])
+    if (page.example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(examplePlate(page, { modifier }))).toEqual([])
+  })
+
+  it('only points to pages that exist, and not to itself', () => {
+    expect(ids).toEqual(expect.arrayContaining(page.see))
+    expect(page.see).not.toContain(page.id)
+  })
+
+  // The handbook explains the tool. It must not show the answer.
+  it('uses numbers of its own', () => {
+    for (const { puzzle } of entries.filter((e) => e.puzzle.teaches.includes(page.id))) {
+      const [own, theirs] = [page.example.callout, puzzle.reference]
+      expect(own.count).not.toBe(theirs.count)
+      for (const name of ['position', 'perpendicularity'] as const) if (own[name] && theirs[name]) expect(own[name].value).not.toBe(theirs[name].value)
+      const sizes = puzzle.problem.parts.flatMap((p) => p.features.flatMap((f) => ('size' in f ? [f.size.min, f.size.max] : [])))
+      expect(sizes).not.toContain(page.example.holes.size.min)
+    }
+  })
+})
+
+describe('the handbook', () => {
+  it('has a page for everything taught by each puzzle in the game, and for each control it offers', () => {
+    for (const { puzzle } of entries.filter((e) => e.playable)) for (const topic of [...puzzle.teaches, ...puzzle.player.tools]) expect(ids, puzzle.id).toContain(topic)
+  })
+
+  it('lists its pages in order, each with a place of its own', () => {
+    expect(pages.map((p) => p.page.id)).toEqual([...all].sort((a, b) => a.page.order - b.page.order).map((p) => p.page.id))
+    expect(new Set(all.map((p) => p.page.order)).size).toBe(all.length)
+  })
+
+  it('links the shop’s reasons to real pages', () => {
+    for (const [rule, page] of Object.entries(RULE_PAGES)) {
+      expect(rules.map((r) => r.id)).toContain(rule)
+      expect(ids).toContain(page)
+    }
+  })
+})

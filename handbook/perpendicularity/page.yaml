@@ -1,0 +1,24 @@
+id: perpendicularity
+title: Perpendicularity
+order: 5
+symbol: { characteristic: perpendicularity }
+short: How square an axis or a face must be
+says: >-
+  Says how square an axis or a face must be to a datum. On a hole it limits lean and nothing else. It never says
+  where the hole is.
+example:
+  plate: [124, 84]
+  holes: { at: [[-32, 0], [32, 0]], size: [12.2, 12.6] }
+  callout: { count: 2, position: { value: 0.4, datums: [A] }, perpendicularity: { value: 0.15, datums: [A] } }
+  slide: lean
+  try: Slide the lean. Position alone would let the axis cross its whole zone. Perpendicularity stops it sooner.
+use:
+  - Name a datum. Without one, there is nothing to be square to.
+  - Use it under a position frame when a hole may drift a little but has to stand straighter.
+  - Make it smaller than the position tolerance above it, or it adds nothing.
+mixed_up:
+  - with: Position
+    but: Position limits place and lean together. Perpendicularity on its own leaves a hole free to be anywhere.
+  - with: The same frame without ⌀
+    but: The zone is then two flat planes, so the axis is held square in one direction only.
+see: [position]

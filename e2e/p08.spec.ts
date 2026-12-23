@@ -117,6 +117,41 @@ test('work is still there after a reload, and earlier tries can be put back', as
   await expect(page.getByLabel('Position tolerance in mm')).toHaveValue('0.3')
 })
 
+test('the handbook opens over the puzzle, and from the reason a drawing is sent back', async ({ page }) => {
+  const nav = page.getByRole('navigation')
+  if (await page.getByRole('region', { name: 'In this puzzle' }).isHidden()) await nav.getByRole('button', { name: /^Handbook/ }).click()
+  await expect(nav.getByRole('button', { name: /^Handbook\s*5/ })).toBeVisible()
+  await page.getByRole('region', { name: 'In this puzzle' }).getByRole('button', { name: /^Bonus tolerance/ }).click()
+  const book = page.getByRole('dialog', { name: 'Handbook' })
+  await expect(book.getByRole('heading', { name: 'Bonus tolerance' })).toBeVisible()
+  await book.getByRole('button', { name: 'Back to the bench' }).click()
+  await expect(book).toHaveCount(0)
+  await expect(nav.getByRole('button', { name: /^Handbook\s*4/ })).toBeVisible()
+
+  await draw(page, { modifier: 'M', count: '' })
+  await send(page)
+  await page.getByRole('button', { name: 'Read about how many it covers' }).click()
+  await expect(book.getByRole('heading', { name: 'How many it covers' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(book).toHaveCount(0)
+  // The puzzle is as it was.
+  await expect(note(page)).toContainText('covers 1 of 4')
+  await toDrawing(page)
+  await page.getByRole('button', { name: 'What is position?' }).click()
+  await expect(book.getByRole('heading', { name: 'Position' })).toBeVisible()
+})
+
+test('drafts are listed apart, each with a packet for its reviewer', async ({ page }) => {
+  await page.goto('./#/')
+  await expect(page.getByText('Draft, not yet reviewed')).toBeVisible()
+  await page.getByRole('link', { name: /^Drafts and review packets/ }).click()
+  await expect(page.getByRole('link', { name: 'Review packet, with the answer' })).toHaveCount(5)
+  await page.getByRole('link', { name: 'Review packet, with the answer' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Why this answer' })).toBeVisible()
+  await expect(page.getByText('10.3 − 0.2 = 10.1')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
 test('the base drawing can be read', async ({ page }) => {
   await toDrawing(page)
   await page.getByRole('tab', { name: /^Base/ }).click()
@@ -159,6 +194,54 @@ test.describe('with the bench drawn', () => {
     await expect(page.getByText('⌀0.4 zone')).toBeVisible()
     // The virtual condition does not move, which is the point of it.
     await expect(page.getByText('⌀10.1 always clear')).toBeVisible()
+  })
+
+  test('everything the drawing limits can be varied on the part', async ({ page }) => {
+    const bench = page.getByRole('button', { name: 'Bench', exact: true })
+    const toBench = async () => { if (await bench.isVisible()) await bench.click() }
+    await draw(page, { modifier: 'M' })
+    await toBench()
+    await page.getByRole('button', { name: 'Lean', exact: true }).click()
+    await expect(page.getByText('Free to lean inside')).toBeVisible()
+    await page.getByRole('slider', { name: /^Hole lean/ }).press('End')
+    await expect(page.getByRole('slider', { name: /^Hole lean/ })).toHaveAttribute('aria-valuetext', /0\.3/)
+    // A locked frame on the drawing shows what it limits.
+    await toDrawing(page)
+    await page.getByRole('button', { name: /^See flatness/ }).click()
+    await toBench()
+    await expect(page.getByText('Flat within 0.05')).toBeVisible()
+    await expect(page.getByText('0.5 in or out')).toBeVisible()
+    await page.getByRole('slider', { name: /^Outline/ }).press('Home')
+    await expect(page.getByRole('slider', { name: /^Outline/ })).toHaveAttribute('aria-valuetext', /0\.5/)
+  })
+
+  // Reported by the owner: the note called these holes upright while the picture, rightly, showed them leaning.
+  test('a hole is only called square when there is a datum to be square to', async ({ page }) => {
+    const bench = page.getByRole('button', { name: 'Bench', exact: true })
+    const toBench = async () => { if (await bench.isVisible()) await bench.click() }
+    await toDrawing(page)
+    await page.getByLabel(/^How many holes/).fill('4')
+    await page.getByRole('button', { name: 'Perpendicularity', exact: true }).click()
+    await page.getByRole('button', { name: /^Size dimension/ }).click()
+    await page.getByRole('button', { name: 'Diameter symbol' }).click()
+    await toBench()
+    await expect(page.getByText('Nothing to be square to')).toBeVisible()
+    await toDrawing(page)
+    await page.getByRole('button', { name: 'Add a datum' }).click()
+    await page.getByRole('menuitem', { name: 'A', exact: true }).click()
+    await toBench()
+    await expect(page.getByText('Square, not placed')).toBeVisible()
+  })
+
+  test('the pages around the puzzle fit the screen', async ({ page }) => {
+    for (const to of ['./#/', './#/drafts', './#/handbook', './#/handbook/mmc']) {
+      await page.goto(to)
+      await expect(page.getByRole('heading').first()).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), to).toBeLessThanOrEqual(0)
+      const small = await page.locator('button:visible, input[type=range]:visible').evaluateAll((list) =>
+        list.filter((e) => e.getBoundingClientRect().height < 40).map((e) => e.getAttribute('aria-label') ?? e.textContent))
+      expect(small, to).toEqual([])
+    }
   })
 
   test('nothing hangs over the side, and every button is large enough for a finger', async ({ page }) => {

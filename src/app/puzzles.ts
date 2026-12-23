@@ -1,20 +1,14 @@
 import { parse } from 'yaml'
-import { loadPuzzle, type Puzzle } from '../puzzle/load'
+import { canShow, loadPuzzle, type Puzzle } from '../puzzle/load'
 
 const files = import.meta.glob<string>('../../puzzles/*/puzzle.yaml', { query: '?raw', import: 'default', eager: true })
 const reviews = import.meta.glob<string>('../../puzzles/*/review.yaml', { query: '?raw', import: 'default', eager: true })
 
-export type Entry = { puzzle: Puzzle; approved: boolean }
+/** `playable` is false for puzzles that are written but still need their own drawings and scenes. */
+export type Entry = { puzzle: Puzzle; approved: boolean; playable: boolean }
 
-/** Puzzles this version can draw and act out. The others are written, but still need their own scenes. */
-const PLAYABLE = ['p08-dowel-cover']
-
-const read = (id: string): Entry => {
-  const folder = `../../puzzles/${id}/`
-  const [text, review] = [files[`${folder}puzzle.yaml`], reviews[`${folder}review.yaml`]]
-  if (!text || !review) throw new Error(`Puzzle ${id} is missing a file`)
-  return { puzzle: loadPuzzle(text), approved: (parse(review) as { status?: string }).status === 'approved' }
-}
-
-export const entries: readonly Entry[] = PLAYABLE.map(read)
-export const comingCount = Object.keys(files).length - entries.length
+export const entries: readonly Entry[] = Object.entries(files).map(([path, text]) => {
+  const review = reviews[path.replace('puzzle.yaml', 'review.yaml')]
+  const puzzle = loadPuzzle(text)
+  return { puzzle, playable: canShow(puzzle), approved: review !== undefined && (parse(review) as { status?: string }).status === 'approved' }
+}).sort((a, b) => a.puzzle.id.localeCompare(b.puzzle.id))

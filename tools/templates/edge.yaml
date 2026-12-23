@@ -1,0 +1,41 @@
+# Two plates against the same stops, with curved edges that must line up. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  housing:
+    use: plate-with-curved-edge
+    edge:
+      controls: { profile-of-a-surface: { value: 0.1, datums: [A, B, C] } }
+  cover:
+    use: plate-with-curved-edge
+    edge: {}
+
+# The feature the player controls, and the symbols they may use.
+player: { part: cover, feature: edge, tools: [profile-of-a-surface] }
+
+must_hold:
+  - max_step: { part: cover, against: housing, feature: edge, proud: 0.2, recessed: 0.2 }
+
+# Simulated parts for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: edge, seed: 1, offset_spread: 0.06, waviness: 0.02 }
+
+# The loosest answer that always works.
+reference: { profile-of-a-surface: { value: 0.3, datums: [A, B, C] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is the smallest distance left before the step reaches its limit.
+expect:
+  - { answer: { profile-of-a-surface: { value: 0.4, datums: [A, B, C] } }, outcome: jams, margin: -0.05 }
+  - { answer: { profile-of-a-surface: { value: 0.1, datums: [A, B, C] } }, outcome: wasteful, margin: 0.1 }
+  - { answer: { profile-of-a-surface: { value: 0.3, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

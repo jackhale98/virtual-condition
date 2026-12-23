@@ -26,6 +26,7 @@ describe('folder boundaries', () => {
     ["import '../../app/App'", 'src/engine/judge/x.ts'],
     ["import '../puzzle/load'", 'src/engine/x.ts'],
     ["import '../app/App'", 'src/parts/x.ts'],
+    ["import '../app/words'", 'src/handbook/x.ts'],
     ["import '../app/words'", 'src/stage/x.ts'],
     ["import 'react'", 'src/stage/x.ts'],
     ["import '../app/words'", 'src/drawing/x.ts'],
