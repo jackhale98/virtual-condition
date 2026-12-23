@@ -343,8 +343,10 @@ Every step can be paused, stepped and scrubbed. Honour the reduced-motion settin
 
 Settled by the owner:
 - **Every 3D view is orthographic.** Never use a perspective camera, including in the animation.
-- **The 3D is illustrated, not realistic.** Ink outlines, flat colour washes and two or three tones of shade. Geometry stays exact. Deviations are magnified up to 100 times, which reads as an explanation in a drawing and as a bad part in a photograph.
 - **Cozy, not sterile.** No bare grey stone or steel.
+
+Proposed, and to be confirmed with the choice of mock-up:
+- **The 3D is illustrated, not realistic.** Ink outlines, flat colour washes and two or three tones of shade. Geometry stays exact. Deviations are magnified up to 100 times, which reads as an explanation in a drawing and as a bad part in a photograph. One mock-up shows the realistic version for comparison.
 
 | Name | Value | Use |
 |---|---|---|
