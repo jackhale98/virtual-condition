@@ -1,0 +1,48 @@
+import js from '@eslint/js'
+import tseslint from 'typescript-eslint'
+
+const outside = (...folders) => folders.map((f) => `**/${f}/**`)
+
+export default tseslint.config(
+  { ignores: ['dist', 'spike', 'node_modules'] },
+  js.configs.recommended,
+  ...tseslint.configs.strict,
+  {
+    // The engine decides pass or fail, so it must run anywhere and depend on nothing that draws.
+    files: ['src/engine/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['react', 'react/*', 'react-dom', 'react-dom/*', 'three', 'three/*', 'manifold-3d', 'node:*', 'zod', 'yaml'],
+              message: 'The engine takes no outside packages.',
+            },
+            {
+              group: outside('app', 'drawing', 'stage', 'parts', 'puzzle'),
+              message: 'The engine must not depend on other folders. They depend on it.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Part shapes and puzzle loading are data for the engine. They must not reach into the interface.
+    files: ['src/parts/**/*.ts', 'src/puzzle/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['react', 'react/*', 'react-dom', 'three', 'three/*', ...outside('app', 'drawing', 'stage')],
+              message: 'Parts and puzzles are data. They must not depend on the interface.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+)

@@ -1,0 +1,22 @@
+/* Placeholder page only. The real design is chosen from mock-ups in milestone M2. */
+:root {
+  --film: #e3e8e6;
+  --ink: #1c2224;
+  --marking-blue: #1f3fa8;
+}
+
+body {
+  margin: 0;
+  background: var(--film);
+  color: var(--ink);
+  font: 1.0625rem/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 34rem;
+  padding: 3rem 1.5rem;
+}
+
+a {
+  color: var(--marking-blue);
+}

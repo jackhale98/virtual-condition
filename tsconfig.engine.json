@@ -1,0 +1,6 @@
+{
+  "//": "The engine compiles without browser or Node types, so using either is a type error.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "include": ["src/engine"]
+}
