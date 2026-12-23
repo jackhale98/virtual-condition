@@ -149,7 +149,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
       <Section title="Handbook pages">
         {missing.length > 0 && <p>Still to be written: {missing.join(', ')}.</p>}
         {pageRows.map(({ page, mark, approved }) => (
-          <details key={page.id}>
+          <details key={page.id} id={page.id} open={!approved}>
             <summary>{page.title}{approved ? ', approved' : ', draft'}</summary>
             <p>{page.says}</p>
             <h3>When to use it</h3>

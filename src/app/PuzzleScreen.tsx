@@ -4,7 +4,7 @@ import { frameWords } from '../drawing/cells'
 import { formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PlateDrawing'
 import { SymbolIcon } from '../drawing/symbols'
-import { answerToPart } from '../puzzle/load'
+import { answerToPart, topicsOf } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
 import { bodyLimits, leanRoom } from '../stage/example'
 import { chooseFactor, exaggerate } from '../stage/exaggerate'
@@ -56,7 +56,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   /** The locked frame last picked on the drawing, while the rules show what it allows. */
   const [looked, setLooked] = useState<string>()
   // ---- the handbook ----
-  const inPuzzle = useMemo(() => [...new Set([...puzzle.teaches, ...player.tools])].flatMap((id) => pageFor(id) ?? []), [puzzle, player])
+  const inPuzzle = useMemo(() => topicsOf(puzzle).flatMap((id) => pageFor(id) ?? []), [puzzle])
   const [read, setRead] = useState(loadRead)
   const fresh = inPuzzle.filter(({ page }) => !read.includes(page.id)).length
   /** The page the book is open at, or its list of pages when there is no `id`. */

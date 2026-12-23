@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parse } from 'yaml'
 import drawing from '../../src/drawing/drawing.css?raw'
 import theme from '../../src/theme.css?raw'
+import { topicsOf } from '../../src/puzzle/load'
 import { reviewFile } from '../check'
 import { checkFolder, handbookPages, pick, root } from '../files'
 import { Packet } from '../Packet'
@@ -29,7 +30,7 @@ export default function run(args: string[]): number {
       continue
     }
     const { status, questions } = reviewFile.parse(parse(review))
-    const topics = [...new Set([...puzzle.teaches, ...puzzle.player.tools])]
+    const topics = topicsOf(puzzle)
     const body = renderToStaticMarkup(createElement(Packet, {
       puzzle, sweep, content, status, questions,
       pages: pages.filter((p) => topics.includes(p.page.id)),

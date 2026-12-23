@@ -6,6 +6,7 @@ import { pages, RULE_PAGES } from '../../src/app/handbook'
 import { entries } from '../../src/app/puzzles'
 import { rules } from '../../src/engine'
 import { examplePlate, loadPage } from '../../src/handbook/load'
+import { topicsOf } from '../../src/puzzle/load'
 
 const root = join(import.meta.dirname, '../../handbook')
 const all = readdirSync(root).map((folder) => ({ folder, page: loadPage(readFileSync(join(root, folder, 'page.yaml'), 'utf8')) }))
@@ -41,7 +42,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
 
 describe('the handbook', () => {
   it('has a page for everything taught by each puzzle in the game, and for each control it offers', () => {
-    for (const { puzzle } of entries.filter((e) => e.playable)) for (const topic of [...puzzle.teaches, ...puzzle.player.tools]) expect(ids, puzzle.id).toContain(topic)
+    for (const { puzzle } of entries.filter((e) => e.playable)) for (const topic of topicsOf(puzzle)) expect(ids, puzzle.id).toContain(topic)
   })
 
   it('lists its pages in order, each with a place of its own', () => {

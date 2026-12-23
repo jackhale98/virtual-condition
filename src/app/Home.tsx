@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from 'react'
 import { PlateDrawing } from '../drawing/PlateDrawing'
-import { answerToPart } from '../puzzle/load'
+import { answerToPart, topicsOf } from '../puzzle/load'
+import { Words } from './Book'
+import { pages } from './handbook'
 import { entries, type Entry } from './puzzles'
 import { loadProgress } from './save'
 
@@ -57,17 +59,22 @@ export function Home() {
       <div className="shelf-links">
         {!ready.length && first && <FirstDraft entry={first} />}
         <a className="book-link" href="#/handbook"><b>Handbook</b><span>Look up a symbol, or anything a puzzle uses.</span></a>
-        {entries.some((e) => !e.approved) && <a className="draft-link" href="#/drafts"><b>Drafts and review packets</b><span>Puzzles waiting for an engineer to check them.</span></a>}
+        {[...entries, ...pages].some((e) => !e.approved) && <a className="draft-link" href="#/drafts"><b>Drafts and review packets</b><span>What is waiting for an engineer to check it.</span></a>}
       </div>
     </Shelf>
   )
 }
 
-/** Puzzles still waiting for review, with what the reviewer needs. */
+/** Everything still waiting for review, with what the reviewer needs. A page is reviewed in the packet of a puzzle that uses it. */
 export function Drafts() {
   const drafts = entries.filter((e) => !e.approved)
+  const unplayable = drafts.filter((e) => !e.playable)
+  const toRead = pages.filter((p) => !p.approved).flatMap(({ page }) => {
+    const user = entries.find((e) => topicsOf(e.puzzle).includes(page.id))
+    return user ? [{ page, packet: `review/${user.puzzle.id}.html#${page.id}` }] : []
+  })
   return (
-    <Shelf title="Draft puzzles" words="These have not been reviewed yet, so something in them may be wrong. Each review packet shows the answer and how it was worked out.">
+    <Shelf title="Drafts" words="These have not been reviewed yet, so something in them may be wrong. Each review packet shows the answer and how it was worked out.">
       {drafts.filter((e) => e.playable).map((entry) => (
         <div className="draft" key={entry.puzzle.id}>
           <Card entry={entry} />
@@ -75,12 +82,14 @@ export function Drafts() {
         </div>
       ))}
       <div className="waiting">
-        <h2>Written, but not playable yet</h2>
-        <ul>
-          {drafts.filter((e) => !e.playable).map(({ puzzle }) => (
-            <li key={puzzle.id}><b>{puzzle.title}</b><span>{puzzle.brief}</span><a href={`review/${puzzle.id}.html`}>Review packet, with the answer</a></li>
-          ))}
-        </ul>
+        {toRead.length > 0 && <>
+          <h2>Handbook pages</h2>
+          <ul>{toRead.map(({ page, packet }) => <li key={page.id}><b>{page.title}</b><span><Words>{page.short}</Words></span><a href={packet}>Review this page</a></li>)}</ul>
+        </>}
+        {unplayable.length > 0 && <>
+          <h2>Puzzles written, but not playable yet</h2>
+          <ul>{unplayable.map(({ puzzle }) => <li key={puzzle.id}><b>{puzzle.title}</b><span>{puzzle.brief}</span><a href={`review/${puzzle.id}.html`}>Review packet, with the answer</a></li>)}</ul>
+        </>}
         <p><a href="#/">All puzzles</a></p>
       </div>
     </Shelf>

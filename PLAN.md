@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0, M1 and M2 are done. M3 is built and is at its review point: the owner needs to approve puzzle 8 from its packet, or send it back, before M4 starts. Puzzles 8 and 13 to 16 and the first five handbook pages are drafts.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is next. Puzzles 13 to 16 and the first five handbook pages are drafts.
 
 ## 1. Decisions already made
 
@@ -337,7 +337,7 @@ The sweep tries zero, a trace, and steps up to two and a half times the referenc
 
 ### Review by the owner
 
-The packet is one page per puzzle: questions from the author, the drawing, the brief, the reference answer, the calculation written out step by step, every passing answer from the sweep, the rules used with their clause status, the handbook pages, and a checklist. The site builds every packet, and the drafts page (`#/drafts`) links to them, so reviewing needs no tools.
+The packet is one page per puzzle: questions from the author, the drawing, the brief, the reference answer, the calculation written out step by step, every passing answer from the sweep, the rules used with their clause status, the handbook pages, and a checklist. The site builds every packet, and the drafts page (`#/drafts`) links to every draft puzzle's packet and to every draft handbook page inside one, so reviewing needs no tools. A handbook page is approved on its own, and stays listed there after the puzzle that uses it is approved.
 
 `review.yaml` records the status (`draft`, `changes-requested` or `approved`), reviewer, date, questions and a content mark. The packet ends with the exact lines to paste.
 
@@ -480,7 +480,7 @@ Extended at the owner's request to cover profile, runout and the under-control a
 *Done when* the owner and about five engineers or students have played it.
 The owner accepted it on 23 December 2026. The other test players are still to try it.
 
-**M3. Handbook and authoring tools (built, waiting for review).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
+**M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
 **M4. Package 1.** Profile and runout puzzles through the full interface, then the remaining 11 puzzles, delivered for review in groups of three or four.
@@ -535,13 +535,13 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 ## 16. Starting the next session
 
-The working rules are in `CLAUDE.md`. Do not start M4 until the owner has approved puzzle 8 or sent it back. Then begin with:
+The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `tools/check.ts` and `src/app/PuzzleScreen.tsx`. Here is what I found in puzzle 8's packet, and what the test players said: ___. Fix that first, then start M4 with puzzles 13 and 14.
+> Read PLAN.md, then `tools/check.ts` and `src/app/PuzzleScreen.tsx`. Here is what the test players said: ___. Fix that first, then start M4 with puzzles 13 and 14.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).
 - The stage and the drawing only know plates with a hole or pin pattern. Puzzles 13 to 16 need their own drawing layouts and scenes, and release steps for `max_step` and `max_fim`.
 - The profile drawing for puzzles 13 and 14 needs a "between" note (D ↔ E). The engine does not model it yet.
-- A second frame that adds nothing, such as perpendicularity looser than the position above it, still gets full marks. The owner is asked about this in puzzle 8's packet.
+- A second frame that adds nothing, such as perpendicularity looser than the position above it, still gets full marks. The owner was asked about this in puzzle 8's packet and approved the puzzle without a comment on it, so it stays as it is.
 - Runout is accepted on the size dimension as well as on the surface. The owner is asked about this in the packets for puzzles 15 and 16.

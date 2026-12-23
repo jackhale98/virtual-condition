@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page, test as base } from '@playwright/test'
 import { without3D } from './without-3d'
 
@@ -141,12 +143,30 @@ test('the handbook opens over the puzzle, and from the reason a drawing is sent 
   await expect(book.getByRole('heading', { name: 'Position' })).toBeVisible()
 })
 
-test('drafts are listed apart, each with a packet for its reviewer', async ({ page }) => {
+/** The folders whose review has not ended in approval. Only the owner changes that, so no test may assume it. */
+const waiting = (folder: string) => readdirSync(join(import.meta.dirname, '..', folder)).filter((id) => {
+  const review = join(import.meta.dirname, '..', folder, id, 'review.yaml')
+  return existsSync(review) && !/^status: approved/m.test(readFileSync(review, 'utf8'))
+})
+
+test('whatever waits for review is listed apart, with what its reviewer needs', async ({ page }) => {
+  const [puzzles, pages] = [waiting('puzzles'), waiting('handbook')]
   await page.goto('./#/')
-  await expect(page.getByText('Draft, not yet reviewed')).toBeVisible()
-  await page.getByRole('link', { name: /^Drafts and review packets/ }).click()
-  await expect(page.getByRole('link', { name: 'Review packet, with the answer' })).toHaveCount(5)
-  await page.getByRole('link', { name: 'Review packet, with the answer' }).first().click()
+  await expect(page.getByRole('link', { name: /Dowel cover/ })).toContainText(puzzles.includes('p08-dowel-cover') ? 'Draft, not yet reviewed' : 'Not tried yet')
+  await expect(page.getByRole('link', { name: /^Drafts and review packets/ })).toHaveCount(puzzles.length + pages.length ? 1 : 0)
+  await page.goto('./#/drafts')
+  await expect(page.getByRole('link', { name: 'Review packet, with the answer' })).toHaveCount(puzzles.length)
+  const links = page.getByRole('link', { name: 'Review this page' })
+  await expect(links).toHaveCount(pages.length)
+  if (pages.length) {
+    await links.first().click()
+    // It opens at that page, with the lines that approve it.
+    await expect(page.getByText(`handbook/${new URL(page.url()).hash.slice(1)}/review.yaml`)).toBeInViewport()
+  }
+})
+
+test('a review packet shows how the answer was worked out', async ({ page }) => {
+  await page.goto('./review/p08-dowel-cover.html')
   await expect(page.getByRole('heading', { name: 'Why this answer' })).toBeVisible()
   await expect(page.getByText('10.3 − 0.2 = 10.1')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)

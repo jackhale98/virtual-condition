@@ -117,5 +117,8 @@ export function answerToPart(puzzle: Puzzle, answer: Answer): Part {
   return withAnswer(blankPart(puzzle.problem), puzzle.problem.player.feature, answer)
 }
 
+/** Every handbook page a puzzle needs: what it teaches, and the controls it offers. */
+export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>): string[] => [...new Set([...teaches, ...player.tools])]
+
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => r.type === 'assembles')
