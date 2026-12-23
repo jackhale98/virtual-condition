@@ -9,7 +9,9 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   reporter: 'list',
-  timeout: 30_000,
+  // CI draws the 3D without a graphics card, which is many times slower. These are only waiting limits.
+  timeout: 60_000,
+  expect: { timeout: 20_000 },
   use: { baseURL: 'http://localhost:4173/virtual-condition/', launchOptions: { args }, ...calm },
   webServer: { command: 'npx vite preview --port 4173 --strictPort --base /virtual-condition/', url: 'http://localhost:4173/virtual-condition/', reuseExistingServer: false },
   projects: [
