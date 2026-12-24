@@ -341,6 +341,17 @@ expect:
     expect(() => from('{ neck: {}, drum: {} }')).toThrow(/starts_from/)
   })
 
+  it('turns in a pump that knows the shaft, and what each surface needs', () => {
+    const pump = change(SHAFT, /^batch:/m, 'machine: { use: feed-pump }\nbatch:')
+    const { machine } = loadPuzzle(pump)
+    if (!machine || !isKit(machine)) throw new Error('No machine')
+    expect(Object.entries(machine.runsIn ?? {}).map(([feature, { touch }]) => [feature, touch])).toEqual([['neck', 'lip'], ['drum', 'sleeve']])
+    expect(machine.sheet.notes.join(' ')).toMatch(/moves 0\.05\..*more than 0\.08 /)
+    // The seal is the one that needs a single ring, and it comes first.
+    expect(() => loadPuzzle(change(pump, 'feature: neck, over: any-one-section', 'feature: neck, over: whole-surface'))).toThrow(/feed pump/)
+    expect(() => loadPuzzle(change(pump, '      - { across: 50, long: 150 }\n', ''))).toThrow(/feed pump/)
+  })
+
   it('reads a frame that is misspelled as a mistake in the file', () => {
     expect(() => loadPuzzle(change(SHAFT, 'neck: { circular-runout', 'neck: { circular-runoff'))).toThrow(/circular-runoff/)
   })

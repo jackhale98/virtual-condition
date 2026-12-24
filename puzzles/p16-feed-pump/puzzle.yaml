@@ -1,0 +1,71 @@
+id: p16-feed-pump
+title: Feed pump shaft
+standard: ASME-Y14.5-2018
+teaches: [choosing-the-looser-control, circular-runout, total-runout, taper]
+brief: One shaft in this boiler feed pump blew its seal. The next one ground its drum away. Control both surfaces so that neither happens again, without scrapping good shafts.
+
+parts:
+  pump-shaft:
+    use: stepped-shaft
+    profile: 0.5
+    journals: { size: [34.98, 35], long: 40, runout: 0.01 }
+    # From the motor end: the lip of the seal, then the impellers, then the drum that takes their push.
+    steps:
+      - { called: seal-seat, size: [44.84, 45], long: 36 }
+      - { across: 55, long: 124 }
+      - { called: drum, size: [69.9, 70], long: 90 }
+
+player:
+  part: pump-shaft
+  feature: [seal-seat, drum]
+  tools: [circular-runout, total-runout]
+
+must_hold:
+  - max_fim: { part: pump-shaft, feature: seal-seat, over: any-one-section, limit: 0.05 }
+  - max_fim: { part: pump-shaft, feature: drum, over: whole-surface, limit: 0.08 }
+machine: { use: feed-pump }
+
+# Simulated shafts used for the score. The seat of the seal is ground with a slight taper, which does the lip no harm.
+# An assumption for the game, not real process data. One standard deviation, in mm.
+batch:
+  seal-seat: { kind: turned, seed: 16, size: [44.86, 44.98], eccentric_spread: 0.007, taper_spread: 0.05 }
+  drum: { kind: turned, seed: 17, size: [69.92, 69.98], eccentric_spread: 0.012, taper_spread: 0.02 }
+
+reference:
+  seal-seat: { circular-runout: { value: 0.05, datums: [A-B] } }
+  drum: { total-runout: { value: 0.08, datums: [A-B] } }
+
+expect:
+  # The same control on both. No ring of the drum moves too far, but its size limits let it taper by 0.05.
+  - answer:
+      seal-seat: { circular-runout: { value: 0.05, datums: [A-B] } }
+      drum: { circular-runout: { value: 0.08, datums: [A-B] } }
+    outcome: jams
+    margin: -0.05
+  - answer:
+      seal-seat: { circular-runout: { value: 0.08, datums: [A-B] } }
+      drum: { total-runout: { value: 0.08, datums: [A-B] } }
+    outcome: jams
+    margin: -0.03
+  # Safe, but it scraps shafts with a slight taper under the lip.
+  - answer:
+      seal-seat: { total-runout: { value: 0.05, datums: [A-B] } }
+      drum: { total-runout: { value: 0.08, datums: [A-B] } }
+    outcome: wasteful
+    margin: 0
+  # Safe as well, because taper can add no more than 0.05. But a ring that moves 0.05 on an even drum does no harm.
+  - answer:
+      seal-seat: { circular-runout: { value: 0.05, datums: [A-B] } }
+      drum: { circular-runout: { value: 0.03, datums: [A-B] } }
+    outcome: wasteful
+    margin: 0
+  - answer:
+      seal-seat: { circular-runout: { value: 0.05, datums: [A-B] } }
+      drum: { total-runout: { value: 0.05, datums: [A-B] } }
+    outcome: wasteful
+    margin: 0
+
+hints:
+  - The sheet of the pump says what each surface has to do. One of them is touched at a single ring, and the other is close to something all the way along.
+  - The size limits of the drum still let one end be larger than the other. Does your control on it say anything about that?
+  - A slight taper under the lip of the seal does no harm. Does your control there scrap shafts for it?

@@ -1,0 +1,8 @@
+# Only the project owner changes the status to approved.
+status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "The drum takes the push of the impellers, and the water in the gap around it keeps it clear as long as that gap changes by 0.08 at most over the whole drum. Is that a believable need, and a believable number, for a balance drum on a feed pump?"
+  - "The seal is a lip that runs on one ring and follows a surface that moves 0.05. A large feed pump would have a mechanical seal instead. Is a lip fair here, or would you rather have the other kind?"
+  - "The runout frames are accepted on the size dimension as well as on the surface. Is that right?"
+  - "Everything without a size of its own, such as the seat of the impellers and all the lengths, comes from the model with a general profile of 0.5 to A-B. Would you want a size on the impeller seat even though it is not part of the job?"

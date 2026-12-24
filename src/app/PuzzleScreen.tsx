@@ -13,6 +13,7 @@ import { CountEntry, MmEntry } from './Entry'
 import { FrameEditor, nameOf } from './FrameEditor'
 import { useArrangement, useCalm, useSize } from './hooks'
 import { pageFor, RULE_PAGES } from './handbook'
+import { capital } from './words'
 import type { Entry } from './puzzles'
 import { reportLink } from './report'
 import { Rule } from './Rule'
@@ -81,7 +82,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   }, [own])
   const lockedView = (id: string) => {
     const control = own.controls.find((c) => c.id === id)
-    return control ? act.viewOf(control.characteristic, true, control.target.feature) : home
+    // The general note is on the sheet, but on no feature.
+    return control ? act.viewOf(control.characteristic, true, control.target.feature) : act.viewOf('profile-of-a-surface', true)
   }
   const tools = player.tools as readonly FrameName[]
   /** Whether everything but the datums is agreed already. */
@@ -170,10 +172,13 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
 
   const rings = useMemo(() => {
     if (result?.verdict.outcome !== 'sent-back') return []
-    const frames = result.verdict.rules.flatMap((hit) => hit.control ?? [])
-    const callout = !frames.length || result.verdict.rules.some((hit) => hit.rule === 'count-matches')
+    const { rules } = result.verdict
+    // Where the player has several features, what is missing is missing on one of them.
+    if (several) return [...new Set(rules.flatMap((hit) => hit.control ?? (hit.feature ? `callout ${hit.feature}` : [])))]
+    const frames = rules.flatMap((hit) => hit.control ?? [])
+    const callout = !frames.length || rules.some((hit) => hit.rule === 'count-matches')
     return [...new Set([...frames, ...(callout ? ['callout'] : [])])]
-  }, [result])
+  }, [result, several])
 
   // ---- keys ----
   useEffect(() => {
@@ -223,7 +228,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       {several && <div className="which" role="group" aria-label="What to work on">
         {features.map((f) => (
           <button key={f} type="button" aria-pressed={f === feature} onClick={() => { setPlacing({}); setSheet('own'); if (!film) setShop(DESK); workOn(f) }}>
-            {called(f)}<small>{tools.some((t) => drawn[f]?.[t]) ? 'has a frame' : 'no frame yet'}</small>
+            {capital(called(f))} <small>{tools.some((t) => drawn[f]?.[t]) ? 'has a frame' : 'no frame yet'}</small>
           </button>
         ))}
       </div>}
@@ -279,7 +284,14 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       )}
       <div className="made" style={{ '--count': desk.sliders.length } as CSSProperties} role="group" aria-label={`The example ${names.part}, as made`}>
         <div className="made-views">
-          {act.views.map(({ id, label }) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); setShop(DESK) }}>{label}</button>)}
+          {act.views.map(({ id, label, on }) => (
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => {
+              // The frame and the bench are always about the same one of the player's features.
+              if (on && on !== feature) { workOn(on); setPlacing({}) }
+              setView(id)
+              setShop(DESK)
+            }}>{label}</button>
+          ))}
         </div>
         {desk.sliders.map(({ key, readout, ...slider }) => (
           <Rule key={key} kind="part" {...slider} readout={<span className="reading" aria-hidden="true">{readout}</span>}

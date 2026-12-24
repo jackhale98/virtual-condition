@@ -9,7 +9,7 @@ says: >-
   around the axis, and the number is the space between them.
 example:
   shaft: { size: [39.8, 40] }
-  callout: { total-runout: { value: 0.08, datums: [A-B] } }
+  callout: { total-runout: { value: 0.1, datums: [A-B] } }
   slide: off
   try: Slide the wobble. The more the surface is off the axis, the less it may taper, because both use the same space.
 use:

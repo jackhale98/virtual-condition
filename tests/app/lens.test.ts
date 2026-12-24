@@ -9,6 +9,7 @@ import { holesDirector } from '../../src/app/acts/holes-bench'
 import { mountDirector } from '../../src/app/acts/mount-bench'
 import { plugDirector } from '../../src/app/acts/plug-bench'
 import { railDirector } from '../../src/app/acts/rail-bench'
+import { rotorDirector } from '../../src/app/acts/rotor-bench'
 import { screwDirector } from '../../src/app/acts/screws-bench'
 import { shaftDirector } from '../../src/app/acts/shaft-bench'
 import { shellsDirector } from '../../src/app/acts/shells-bench'
@@ -19,7 +20,7 @@ import { entries } from '../../src/app/puzzles'
 import { answerToPart } from '../../src/puzzle/load'
 import { RIGHT } from '../../src/stage/view'
 
-const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector }
+const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, rotor: rotorDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector }
 const momentOf = (scene: Scene): Moment<unknown> => (DIRECTORS[scene.kind] as unknown as Director<Scene, unknown>).moment(scene, 0)
 
 const views = entries.flatMap(({ puzzle }) => {
@@ -28,7 +29,17 @@ const views = entries.flatMap(({ puzzle }) => {
 })
 
 /** Views where the lens has a drawn glass of its own for the part of the drawing that they are about. */
-const DRAWN = ['slab', 'shaft']
+const DRAWN = ['slab', 'shaft', 'rotor']
+
+describe('what a press on the drawing opens', () => {
+  it.each(entries.map(({ puzzle }) => ({ puzzle, name: puzzle.id })))('is a view that exists, for every locked frame and the general note: $name', ({ puzzle }) => {
+    const act = actFor(puzzle)
+    const shown = act.views.map((v) => v.id)
+    const { controls } = answerToPart(puzzle, {})
+    for (const { characteristic, target } of controls) expect(shown).toContain(act.viewOf(characteristic, true, target.feature))
+    expect(shown).toContain(act.viewOf('profile-of-a-surface', true))
+  })
+})
 
 describe('what the lens looks at', () => {
   it.each(views)('is what the rules change: $name', ({ puzzle, act, view }) => {

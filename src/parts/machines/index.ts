@@ -17,5 +17,6 @@ export { dieselKit } from './diesel'
 export { discBrakeKit } from './disc-brake'
 export { elevatorKit } from './elevator'
 export { engineKit } from './engine'
+export { feedPumpKit } from './feed-pump'
 export { reactorKit } from './reactor'
 export type { Kit }

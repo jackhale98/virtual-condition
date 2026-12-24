@@ -82,7 +82,7 @@ export type ReleaseStep =
   /** The worst legal part, in what it has to be thick enough and thin enough for. */
   | ({ kind: 'close' | 'close-section' } & ThicknessResult)
   /** What the part belongs to runs, or fails to. */
-  | { kind: 'work'; margin: number }
+  | { kind: 'work'; margin: number; needs?: readonly { feature: string; margin: number }[] }
   /** A part that works, but that this drawing rejects. `made` is all of it, where the player controls several features. */
   | { kind: 'scrap'; state: FeatureState; made?: Made }
   /** Parts that were turned down before are measured again: how many of them this drawing takes back, and how many really work. */

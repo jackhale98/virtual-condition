@@ -104,6 +104,19 @@ a { color: inherit; }
 /* ---- tools and the frame editor ---- */
 .panel { padding: 8px 14px 14px; display: grid; gap: 10px; }
 .help { color: var(--pencil); font-size: 1rem; min-height: 1.4em; }
+/* Which of the player's features is being worked on. They stand on one line, as names on a form. */
+.which { display: flex; gap: 6px 18px; flex-wrap: wrap; }
+.which button { min-height: 44px; padding: 2px 4px; border-bottom: 3px solid transparent; text-align: left; }
+.which button:hover { border-color: var(--pencil); }
+.which [aria-pressed='true'] { border-color: var(--blue); }
+.which small { margin-left: 4px; font-size: 0.8em; opacity: 0.75; }
+/* On a low screen the names stand beside the frame, which leaves that row to the drawing. What they say after the name can still be heard. */
+@media (max-height: 699px) {
+  .wide .panel:has(.which) { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
+  .wide .panel:has(.which) .tools { grid-column: 1 / -1; order: 1; }
+  .wide .which { gap: 6px; }
+  .wide .which small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .tool { min-height: 44px; padding: 0 13px 0 9px; display: flex; align-items: center; gap: 7px; border: 1.6px solid var(--pencil); border-radius: 4px; }
 .tool:hover { background: var(--white); }
@@ -315,7 +328,8 @@ a { color: inherit; }
 .release-words { min-height: 42px; display: flex; align-items: center; line-height: 1.25; }
 .release .rule { position: relative; }
 .step { position: absolute; top: 25px; height: 44px; font: 1.02rem/1 var(--drawn); color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.step[aria-current] { font-size: 1.12rem; text-decoration: underline; text-underline-offset: 4px; }
+.step[aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+.step .whole { white-space: nowrap; }
 .freedom { width: 132px; line-height: 1.2; font-size: 0.97rem; }
 .freedom b { display: block; font: 400 2.1rem/1 var(--drawn); }
 

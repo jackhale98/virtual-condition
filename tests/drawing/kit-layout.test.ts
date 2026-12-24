@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutKit } from '../../src/drawing/kit-layout'
 import type { Box } from '../../src/drawing/layout'
-import { aileronKit, bucketKit, discBrakeKit, elevatorKit, reactorKit } from '../../src/parts/machines'
+import { aileronKit, bucketKit, discBrakeKit, elevatorKit, feedPumpKit, reactorKit } from '../../src/parts/machines'
 
 const kits = {
   bucket: bucketKit({ pin: { size: 36, length: 105 }, bushing: { radius: 25, collar: 6, length: 62 }, play: 0.3 }),
@@ -12,6 +12,7 @@ const kits = {
     bore: 24, distance: 30000, within: 35,
   }),
   brake: discBrakeKit({ radius: 100, from: 11.9, to: 12.1, even: 0.03 }),
+  pump: feedPumpKit({ shaft: [{ long: 40, across: 40 }, { long: 36, across: 45 }, { long: 124, across: 55 }, { long: 90, across: 70 }, { long: 40, across: 40 }], seal: { feature: 'seat', limit: 0.05 }, drum: { feature: 'drum', limit: 0.08 } }),
 }
 const SHEETS: [number, number][] = [[330, 250], [346, 330], [390, 260], [420, 300], [512, 400], [560, 420], [600, 560], [700, 400], [900, 640]]
 const apart = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y

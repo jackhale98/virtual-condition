@@ -153,6 +153,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('elevator-shaft') }),
   /** For a `pressure-rail` with `min_wall`. It feeds the injectors, and `pressure` is in bar. */
   z.strictObject({ use: z.literal('diesel-engine'), pressure: z.number().positive() }),
+  /** For a `stepped-shaft` with a journal, a seat for a seal, one for the impellers, a drum and the other journal, and `max_fim` for the seal and for the drum. */
+  z.strictObject({ use: z.literal('feed-pump') }),
   /** For a `molded-half` with `closes_on`. Two of them close around the motor of a drill, and it drives a screw. */
   z.strictObject({ use: z.literal('cordless-drill') }),
 ])

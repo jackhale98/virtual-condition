@@ -371,6 +371,8 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
         const { size } = requireFeature(body, need.feature, 'turned')
         const taper = (size.max - size.min) / 2
         const whole = need.over === 'whole-surface'
+        // With one surface there is nothing to mix it up with.
+        const several = problem.requirements.filter((r) => r.type === 'max-fim').length > 1
         const frames = controlsOn(body, need.feature)
           .filter((c) => c.characteristic === 'circular-runout' || c.characteristic === 'total-runout')
           .map((c) => ({ value: firstSegment(c).value, loose: whole && c.characteristic === 'circular-runout', name: c.characteristic.replace('-', ' ') }))
@@ -383,7 +385,7 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
             ]
           : [{ says: `The most an indicator can move ${whole ? 'as it travels along the turning surface' : 'at any one ring'} is the ${tightest.name} value itself.`, sum: mm(tightest.value) }]
         return {
-          asks: `The surface may move ${mm(need.limit)} at most, ${whole ? 'over its whole length' : 'at any one ring'}.`,
+          asks: `The ${several ? need.feature.replaceAll('-', ' ') : 'surface'} may move ${mm(need.limit)} at most, ${whole ? 'over its whole length' : 'at any one ring'}.`,
           steps: [...steps, { says: 'Left of what is allowed.', sum: sum(need.limit, '−', movement(tightest)) }],
           margin: need.limit - movement(tightest),
           means: 'the indicator movement still allowed',

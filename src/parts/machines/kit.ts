@@ -22,13 +22,19 @@ export type Piece = {
 }
 
 /**
+ * A solid that lies along the view: the same section all the way from the first `u` to the second. The section is away
+ * from the viewer and up. It is one outline without crossings, counterclockwise from the right end, or round, perhaps with a bore.
+ */
+export type Lying = { moves: string; u: Vec2; section: readonly Vec2[] | { at: Vec2; radius: number; bore?: number }; color: string }
+
+/**
  * A flat shape that faces the viewer, such as a flame. Its outline runs across and up, convex and counterclockwise, and
  * `v` is how far away it stands. It is never cut open, and it is not on the sheet.
  */
 export type Flat = { moves: string; outline: readonly Vec2[]; v: number; color: string }
 
-/** How it turns out: it works, the part does not go in, there is too much room, it shakes, or something gets out past the part. */
-export const FATES = ['works', 'tight', 'loose', 'shakes', 'leaks'] as const
+/** How it turns out: it works, the part does not go in, there is too much room, it shakes, something gets out past the part, the part rubs, or both of these last two. */
+export const FATES = ['works', 'tight', 'loose', 'shakes', 'leaks', 'rubs', 'wrecks'] as const
 export type Fate = (typeof FATES)[number]
 
 /** `start` is what happens before the part moves, and `run` what happens once it has. Both from 0 to 1. */
@@ -48,10 +54,12 @@ export type Now = {
   line?: { at: Vec2; through: number; deep?: number } | undefined
   /** Of something that shines: how far from the middle of its mark the beam lands, as drawn. */
   miss?: Vec2 | undefined
+  /** Of a shaft: how high it still is above where it runs. Whatever has been put on it is as high. */
+  lift?: number | undefined
 }
 
-/** Where a group is, against where its pieces were drawn. `turn` is about something upright and `roll` in the picture, about its hinge. Both are in radians. */
-export type Placement = { turn?: number; roll?: number; shift?: Place; color?: string; gone?: boolean }
+/** Where a group is, against where its pieces were drawn. `turn` is about something upright and `roll` in the picture, about its hinge. `spin` is about the axis of a part that lies along the view. All in radians. */
+export type Placement = { turn?: number; roll?: number; spin?: number; shift?: Place; color?: string; gone?: boolean }
 
 export type Moves = {
   groups: Readonly<Record<string, Placement>>
@@ -71,7 +79,7 @@ export type KitSheet = {
   front: { u: Vec2; z: Vec2 }
   above?: { v: Vec2; z: number; /** The player's part in it, as outlines, where that is not just round. */ mine?: readonly (readonly Vec2[])[] } | undefined
   /** What the player's part goes into, where the machine itself does not draw it. */
-  also?: readonly Piece[]
+  also?: readonly (Piece | Lying)[]
   /** The player's part, as boxes in the front view: from and to across, then up. */
   mine: readonly { u: Vec2; z: Vec2 }[]
   /** What is what, in the front view, with any size of the machine itself. With `above`, in the view from above, across and then away. */
@@ -86,6 +94,14 @@ export type Kit = {
   /** What it is called on its tab, in one word. */
   name: string
   pieces: readonly Piece[]
+  /** What lies along the view, such as a pipe or the housing around a shaft. */
+  lying?: readonly Lying[]
+  /**
+   * For a shaft: what each of the player's surfaces runs in, by its name. A lip touches it at one ring, and a sleeve goes
+   * around all of it. `opening` is the radius, as drawn, of the sleeve or of what holds the lip, `called` finishes "against
+   * the", and `fault` is what happens if that surface moves too much. Where more than one does, the machine `wrecks`.
+   */
+  runsIn?: Readonly<Record<string, { touch: 'lip' | 'sleeve'; opening: number; called: string; color: string; fault: Fate }>>
   flats?: readonly Flat[]
   /** What each group turns about, where that is not the axis of the player's part. */
   about?: Readonly<Record<string, Vec2>>
@@ -93,7 +109,7 @@ export type Kit = {
   hinges?: Readonly<Record<string, Vec2>>
   /**
    * How the player's part is drawn in it: how high its foot stands, how high the opening starts that it goes into, how
-   * far above that it waits, and how long it is drawn. `wall` is how thick the opening's wall is, where that has no sheet.
+   * far above that it waits, and how long it is drawn. For a shaft, `foot` is how high its axis is. `wall` is how thick the opening's wall is, where that has no sheet.
    */
   holds: { foot: number; low: number; waits: number; long: number; wall?: number }
   /** Where it takes more than one of the same part, how high the foot of each of them stands. */
@@ -161,6 +177,29 @@ const between = (value: number, from: number, to: number) => Math.min(1, Math.ma
 export const blow = (run: number, at: number, lasts = 0.09): number => (run < at || run > at + lasts ? 0 : 1 - between(run, at, at + lasts) ** 2)
 export { between }
 
+/** The part of an outline that is at least this far to the right. */
+export function rightOf(outline: readonly Vec2[], from: number): Vec2[] {
+  return outline.flatMap((a, i): Vec2[] => {
+    const b = outline[(i + 1) % outline.length] as Vec2
+    const kept: Vec2[] = a[0] >= from ? [a] : []
+    return (a[0] >= from) === (b[0] >= from) ? kept : [...kept, [from, a[1] + ((b[1] - a[1]) * (from - a[0])) / (b[0] - a[0])]]
+  })
+}
+
+/** Between which heights the plane through the middle goes through something that lies along the view, from the lowest up. */
+export function heights({ section }: Lying): Vec2[] {
+  if ('radius' in section) {
+    const { at: [v, z], radius, bore = 0 } = section
+    const [out, hole] = [radius, bore].map((r) => Math.sqrt(Math.max(0, r ** 2 - v ** 2))) as [number, number]
+    return out <= 0 ? [] : hole > 0 ? [[z - out, z - hole], [z + hole, z + out]] : [[z - out, z + out]]
+  }
+  const at = section.flatMap((a, i) => {
+    const b = section[(i + 1) % section.length] as Vec2
+    return (a[0] < 0) === (b[0] < 0) ? [] : [a[1] + ((b[1] - a[1]) * -a[0]) / (b[0] - a[0])]
+  }).sort((a, b) => a - b)
+  return at.flatMap((z, i): Vec2[] => { const top = at[i + 1]; return i % 2 || top === undefined || top - z < 1e-6 ? [] : [[z, top]] })
+}
+
 /** Where a piece is cut by the line through the middle, from left to right, in the front view. */
 export function crossed({ shape, holes = [] }: Piece): Vec2[] {
   const across = (points: readonly Vec2[]): Vec2 | undefined => {
@@ -181,3 +220,6 @@ export function crossed({ shape, holes = [] }: Piece): Vec2[] {
     return !gap ? parts : parts.flatMap(([a, b]): Vec2[] => (gap[1] <= a || gap[0] >= b ? [[a, b]] : [[a, gap[0]], [gap[1], b]])).filter(([a, b]) => b - a > 1e-6)
   }, [whole])
 }
+
+/** Where the plane through the middle cuts a solid: across, and up. */
+export const slices = (p: Piece | Lying): { u: Vec2; z: Vec2 }[] => ('u' in p ? heights(p).map((z) => ({ u: p.u, z })) : crossed(p).map((u) => ({ u, z: [p.from, p.to] })))

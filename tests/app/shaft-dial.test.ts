@@ -10,8 +10,8 @@ import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import type { ShaftLook } from '../../src/stage/shaft-scenery'
 
-const load = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${id}/puzzle.yaml`), 'utf8'))
-const [wiped, sealed] = [load('p15-wiped-roller'), load('p16-seal-line')]
+const load = (path: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../${path}.yaml`), 'utf8'))
+const [wiped, sealed] = [load('../puzzles/p15-wiped-roller/puzzle'), load('fixtures/seal-line')]
 const axis = (value: number) => ({ value, datums: [{ letter: 'A-B' }] })
 
 /** Builds one moment as the stage would, then measures from the point of the dial straight down to the roller as it is drawn. */
@@ -31,8 +31,8 @@ function gapUnderDial(scenery: ReturnType<typeof shaftDirector.scenery>, look: S
 const films: [string, typeof wiped, Answer][] = [
   ['the answer to puzzle 15', wiped, { 'total-runout': axis(0.05) }], ['too much total runout', wiped, { 'total-runout': axis(0.3) }],
   ['circular runout, which allows a taper', wiped, { 'circular-runout': axis(0.05) }], ['too tight', wiped, { 'total-runout': axis(0.02) }],
-  ['the answer to puzzle 16', sealed, { 'circular-runout': axis(0.05) }], ['too much circular runout', sealed, { 'circular-runout': axis(0.2) }],
-  ['total runout on puzzle 16', sealed, { 'total-runout': axis(0.05) }],
+  ['under the lip of a seal', sealed, { 'circular-runout': axis(0.05) }], ['too much circular runout', sealed, { 'circular-runout': axis(0.2) }],
+  ['total runout under a lip', sealed, { 'total-runout': axis(0.05) }],
 ]
 
 describe('the dial indicator and the roller, as drawn', () => {

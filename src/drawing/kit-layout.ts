@@ -1,5 +1,5 @@
 import type { Vec2 } from '../engine'
-import { circle, crossed, isRound, type Kit } from '../parts/machines/kit'
+import { circle, isRound, type Kit, slices } from '../parts/machines/kit'
 import { textWidth, wavy, wrap } from './glyphs'
 import type { Box } from './layout'
 
@@ -24,7 +24,7 @@ const [EDGE, ROW, GAP] = [14, 1.38, 16]
 const [LEAST, NAMED] = [1.05, 0.7]
 
 /** The sheet of a machine that is made from pieces: cut open from the front, with what each thing is called and what the machine needs. */
-export function layoutKit({ pieces, sheet }: Kit, width: number, height: number): KitLayout {
+export function layoutKit({ pieces, lying = [], sheet }: Kit, width: number, height: number): KitLayout {
   const text = Math.min(16, Math.max(12, Math.min(width / 34, height / 22)))
   const row = text * ROW
   const { front, above } = sheet
@@ -64,15 +64,15 @@ export function layoutKit({ pieces, sheet }: Kit, width: number, height: number)
   const up = (z: number) => low.y + (front.z[1] - z) * scale
   const back = (v: number) => high.y + ((above?.v[1] ?? 0) - v) * scale
   const rect = ([u0, u1]: Vec2, [z0, z1]: Vec2): Vec2[] => [[at(u0), up(z0)], [at(u1), up(z0)], [at(u1), up(z1)], [at(u0), up(z1)]]
-  const inside = [...pieces.filter((p) => p.moves !== 'mallet'), ...(sheet.also ?? [])]
+  const inside = [...pieces.filter((p) => p.moves !== 'mallet'), ...lying, ...(sheet.also ?? [])]
 
   const groups = [...new Set(inside.map((p) => p.moves))]
-  const cut = groups.map((name) => ({ name, shapes: inside.filter((p) => p.moves === name).flatMap((p) => crossed(p).map((u) => rect(u, [p.from, p.to]))) }))
-  const ends = inside.flatMap((p) => crossed(p).flatMap(([u0, u1]) => front.u.flatMap((edge) => (u0 < edge && edge < u1 ? [wavy([at(edge), up(p.from)], [at(edge), up(p.to)])] : []))))
+  const cut = groups.map((name) => ({ name, shapes: inside.filter((p) => p.moves === name).flatMap((p) => slices(p).map(({ u, z }) => rect(u, z))) }))
+  const ends = inside.flatMap((p) => slices(p).flatMap(({ u: [u0, u1], z: [z0, z1] }) => front.u.flatMap((edge) => (u0 < edge && edge < u1 ? [wavy([at(edge), up(z0)], [at(edge), up(z1)])] : []))))
   const seen: KitView | undefined = both && above ? {
     window: high, ends: [],
     // What is higher covers what is lower.
-    groups: inside.filter((p) => p.from < above.z).sort((a, b) => a.to - b.to).map((p) => ({ name: p.moves, shapes: [(isRound(p.shape) ? circle(p.shape.at, p.shape.radius, 72) : p.shape).map(([u, v]): Vec2 => [at(u), back(v)])] })),
+    groups: inside.flatMap((p) => ('u' in p ? [] : [p])).filter((p) => p.from < above.z).sort((a, b) => a.to - b.to).map((p) => ({ name: p.moves, shapes: [(isRound(p.shape) ? circle(p.shape.at, p.shape.radius, 72) : p.shape).map(([u, v]): Vec2 => [at(u), back(v)])] })),
     mine: (above.mine ?? sheet.mine.slice(-1).map(({ u }) => circle([0, 0], (u[1] - u[0]) / 2, 72))).map((outline) => outline.map(([x, y]): Vec2 => [at(x), back(y)])),
   } : undefined
 

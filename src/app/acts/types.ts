@@ -14,6 +14,8 @@ import type { MountShape } from '../../stage/mount-shape'
 import type { HalfBody } from '../../parts/halves'
 import type { RailBody } from '../../parts/rails'
 import type { RailPose, RailSeat } from '../../stage/rail-film'
+import type { RotorPose } from '../../stage/rotor-film'
+import type { RotorPlan, RotorShape } from '../../stage/rotor-shape'
 import type { RailShape } from '../../stage/rail-shape'
 import type { ShellsPose } from '../../stage/shells-film'
 import type { ShellsShape } from '../../stage/shells-shape'
@@ -61,6 +63,8 @@ export type ActView = {
   label: string
   /** Shows what the player's own frames do. The other views show the locked ones. */
   own: boolean
+  /** The feature that it is about, where the player controls several and each has a view of its own. */
+  on?: string
 }
 
 /** What the screen shows while the drawing is being edited. */
@@ -161,7 +165,10 @@ export type RailPlan = { body: RailBody; letters: Readonly<Record<RailSeat, stri
 /** `zone` is how wide the zone of the bore on the bench is, as drawn, by its size. */
 export type RailScene = { kind: 'rail'; plan: RailPlan; shape: RailShape } & ((Live & { /** Whether inspection passes it, where the drawing holds the bore at all. */ passes: boolean | undefined }) | (Release<RailPose> & { worst: WorstWall; drawing: Part }))
 
-export type Scene = RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/** A shaft with several lengths. In the live view, `view` and `feature` name the surface that the rules are about, or one of the other views. */
+export type RotorScene = { kind: 'rotor'; plan: RotorPlan } & (Live | (Release<RotorPose> & { shape: RotorShape; needs: Extract<ReleaseStep, { kind: 'turn-each' }>['needs'] }))
+
+export type Scene = RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

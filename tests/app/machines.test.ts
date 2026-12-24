@@ -11,11 +11,15 @@ import type { MountPose } from '../../src/stage/mount-film'
 import type { PlugPose } from '../../src/stage/plug-film'
 import type { RailPose } from '../../src/stage/rail-film'
 import type { Drilled } from '../../src/stage/rail-shape'
+import type { RotorPose } from '../../src/stage/rotor-film'
+import type { RotorMade } from '../../src/stage/rotor-shape'
 import type { SlabPose } from '../../src/stage/slab-film'
 
-type Pose = PlugPose | SlabPose | MountPose | AimPose | (RailPose & { part: { state: Drilled; lift: number; aside: number } })
-/** A rail is on its side, so its film says how high its feet are instead of how far it is lifted. */
-const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose, foot: number): Pose => ('rail' in pose ? { ...pose, part: { state: pose.rail.bore, lift: pose.rail.foot - foot, aside: pose.rail.aside } } : pose)
+type Pose = PlugPose | SlabPose | MountPose | AimPose | (RailPose & { part: { state: Drilled; lift: number; aside: number } }) | (RotorPose & { part: { state: RotorMade; lift: number; aside: number } })
+/** What lies on its side has a film that says how high its feet or its axis are, instead of how far it is lifted. */
+const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose, foot: number): Pose =>
+  ('rail' in pose ? { ...pose, part: { state: pose.rail.bore, lift: pose.rail.foot - foot, aside: pose.rail.aside } }
+    : 'rotor' in pose ? { ...pose, part: { state: pose.rotor.made, lift: pose.rotor.height - foot, aside: pose.rotor.aside } } : pose)
 
 /*
  * Every puzzle whose part works in a machine that is made from pieces, with every answer that its file
@@ -38,7 +42,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   const film = act.film(drawing, verdict)
   if (!film) throw new Error('Nothing to show')
   const scene = film.sceneAt(0, false, false)
-  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail') || scene.mode !== 'release') throw new Error('This act has no machine')
+  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor') || scene.mode !== 'release') throw new Error('This act has no machine')
   const { timeline } = scene
   const poses: Pose[] = Array.from({ length: 901 }, (_, i) => poseOf(timeline.poseAt((i / 900) * timeline.duration), machine.holds.foot))
   const jams = verdict.outcome === 'jams'

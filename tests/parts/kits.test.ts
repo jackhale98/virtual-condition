@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { entries } from '../../src/app/puzzles'
 import type { Vec2 } from '../../src/engine'
 import { aileronKit, bucketKit, discBrakeKit, elevatorKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
-import { crossed, type Fate, FATES, hull, isRound, type Now, type Piece } from '../../src/parts/machines/kit'
+import { type Fate, FATES, heights, hull, isRound, type Lying, type Now, type Piece, rightOf, slices } from '../../src/parts/machines/kit'
 
 const engine = engineKit({
   size: [150, 88], high: 40, gap: 0.08, cylinders: [{ at: [-30, 0], radius: 24 }, { at: [30, 0], radius: 24 }],
@@ -29,10 +29,23 @@ const moments = (fate: Fate): Now[] => Array.from({ length: 61 }, (_, i) => i / 
   { start: 1, run: at, fate, top: 60, face: (turn: number) => 10 + Math.cos(turn), drawn: (size: number) => size },
 ])
 
+/** Of an outline that is counterclockwise. */
+const areaOf = (points: readonly Vec2[]) => points.reduce((sum, [x, y], i) => { const [p, q] = points[(i + 1) % points.length] as Vec2; return sum + (x * q - p * y) / 2 }, 0)
+
+it('finds the heights that the plane through the middle goes through', () => {
+  const of = (section: Lying['section']) => heights({ moves: 'it', u: [0, 1], section, color: '' })
+  expect(of({ at: [0, 20], radius: 10 })).toEqual([[10, 30]])
+  expect(of({ at: [0, 20], radius: 10, bore: 4 })).toEqual([[10, 16], [24, 30]])
+  expect(of({ at: [12, 20], radius: 10 })).toEqual([])
+  // A block with a trough in its top.
+  expect(of([[-9, 0], [9, 0], [9, 10], [4, 10], [4, 6], [-4, 6], [-4, 10], [-9, 10]])).toEqual([[0, 6]])
+  expect(slices({ moves: 'it', u: [3, 5], section: { at: [0, 20], radius: 10 }, color: '' })).toEqual([{ u: [3, 5], z: [10, 30] }])
+})
+
 it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(8) })
 
 describe.each(kits)('the pieces of %s', (_name, kit) => {
-  const groups = new Set([...kit.pieces, ...(kit.flats ?? [])].map((p) => p.moves))
+  const groups = new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.flats ?? [])].map((p) => p.moves))
 
   it('are solid, convex and counterclockwise, so that they can be drawn and cut open', () => {
     for (const { shape, from, to, moves, holes = [] } of kit.pieces) {
@@ -57,6 +70,21 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     expect(Math.min(...kit.pieces.map((p) => p.from))).toBeGreaterThanOrEqual(0)
   })
 
+  it('lie along the view with a section that can be cut open, and nothing of them in the bench', () => {
+    for (const { moves, u, section } of kit.lying ?? []) {
+      expect(u[1], moves).toBeGreaterThan(u[0])
+      if ('radius' in section) {
+        expect(section.radius, moves).toBeGreaterThan(section.bore ?? 0)
+        expect(section.at[1] - section.radius, moves).toBeGreaterThanOrEqual(0)
+        continue
+      }
+      expect(Math.min(...section.map((p) => p[1])), moves).toBeGreaterThanOrEqual(0)
+      expect(areaOf(section), moves).toBeGreaterThan(0)
+      // Nothing is lost or made where it is cut in two.
+      expect(areaOf(rightOf(section, 0)) + areaOf(rightOf(section.map(([v, z]): Vec2 => [-v, z]).reverse(), 0)), moves).toBeCloseTo(areaOf(section), 6)
+    }
+  })
+
   it('only move, come in and turn in groups that are there', () => {
     const named = [...kit.fromLeft, ...(kit.spins ?? []), ...Object.keys(kit.about ?? {}), ...Object.keys(kit.hinges ?? {}), ...FATES.flatMap((fate) => moments(fate).flatMap((now) => Object.keys(kit.moves(now).groups)))]
     expect([...new Set(named)].filter((name) => !groups.has(name))).toEqual([])
@@ -66,7 +94,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     for (const now of moments(fate)) {
       const { groups: placed, slide = 0, turn = 0, bangs = [], presses } = kit.moves(now)
       expect(kit.moves(now)).toEqual({ groups: placed, ...(kit.moves(now).slide !== undefined && { slide }), ...(kit.moves(now).turn !== undefined && { turn }), ...(kit.moves(now).bangs && { bangs }), ...(presses && { presses }) })
-      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, p.roll ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
+      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, p.roll ?? 0, p.spin ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
       expect(numbers.every(Number.isFinite)).toBe(true)
       expect(Math.abs(slide)).toBeLessThanOrEqual(1 + 1e-9)
       for (const { hard } of bangs) { expect(hard).toBeGreaterThanOrEqual(0); expect(hard).toBeLessThanOrEqual(1) }
@@ -87,7 +115,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
 
   it('have a sheet that points at the right things', () => {
     const { sheet } = kit
-    const cut = [...kit.pieces, ...(sheet.also ?? [])].flatMap((p) => crossed(p).map((u) => ({ u, z: [p.from, p.to] as Vec2 })))
+    const cut = [...kit.pieces, ...(kit.lying ?? []), ...(sheet.also ?? [])].flatMap(slices)
     const on = (at: Vec2, list: readonly { u: Vec2; z: Vec2 }[]) => list.some(({ u, z }) => at[0] >= u[0] - 1e-6 && at[0] <= u[1] + 1e-6 && at[1] >= z[0] - 1e-6 && at[1] <= z[1] + 1e-6)
     for (const { text, at, mine, above } of sheet.names) {
       if (above) {

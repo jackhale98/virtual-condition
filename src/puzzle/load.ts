@@ -4,12 +4,12 @@ import type { BatchSpec, Characteristic, Control, CylinderPattern, Features, Ope
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
-import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
+import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { pressureRail, railOf } from '../parts/rails'
 import { plateWithBoss, roundRod } from '../parts/rods'
-import { shaftInBearings, steppedShaft } from '../parts/shafts'
+import { shaftInBearings, steppedOf, steppedShaft } from '../parts/shafts'
 import { drawnOn } from './answers'
 import { type Answer, type Drawn, framesOf, type PuzzleFile, readFile } from './schema'
 
@@ -233,6 +233,14 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
       if (!thick || !rail || thick.outer !== rail.outside.id || thick.feature !== rail.bore.id) throw new Error('A diesel engine needs min_wall between the bore and the outside of a pressure-rail')
       const { feet, outlets, long, outside, bore } = rail
       return dieselKit({ rail: { radius: half(outside.size), long, bore: 2 * half(bore.size), feet, outlets }, wall: thick.limit, pressure: spec.pressure })
+    }
+    case 'feed-pump': {
+      const turns = needs.flatMap((r) => ('max_fim' in r ? [r.max_fim] : []))
+      const [seal, drum] = (['any-one-section', 'whole-surface'] as const).map((over) => turns.find((t) => t.over === over))
+      const part = parts.find((p) => p.id === seal?.part)
+      const steps = (part && steppedOf(part)?.steps) ?? []
+      if (!seal || !drum || steps.length !== 5 || steps[1]?.feature !== seal.feature || steps[3]?.feature !== drum.feature) throw new Error('A feed pump needs a stepped-shaft with a seat for a seal, a length for the impellers and a drum, and max_fim for one ring of the first and all of the last')
+      return feedPumpKit({ shaft: steps, seal, drum })
     }
     case 'cordless-drill': {
       const shut = needs.flatMap((r) => ('closes_on' in r ? [r.closes_on] : []))[0]

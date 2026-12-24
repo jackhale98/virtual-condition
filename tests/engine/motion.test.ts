@@ -83,7 +83,7 @@ describe('release sequence for a step between two edges', () => {
 })
 
 const turn = (file: string, answer: Answer) => {
-  const own = loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${file}/puzzle.yaml`), 'utf8'))
+  const own = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles', file.endsWith('.yaml') ? file : `${file}/puzzle.yaml`), 'utf8'))
   const drawing = answerToPart(own, answer)
   const verdict = createJudge(own.problem)(drawing)
   return { drawing, verdict, steps: releaseSteps(drawing, 'roller', verdict) }
@@ -121,7 +121,7 @@ describe('release sequence for a surface that turns', () => {
   })
 
   it('has the same worst ring all along the part when only one ring matters', () => {
-    const { drawing, verdict, steps } = turn('p16-seal-line', { 'circular-runout': toAxis(0.05) })
+    const { drawing, verdict, steps } = turn('../tests/fixtures/seal-line.yaml', { 'circular-runout': toAxis(0.05) })
     if (verdict.worst?.type !== 'max-fim') throw new Error('Expected a worst surface')
     const { sections } = verdict.worst
     expect(sections[0]).toEqual(sections[1])
@@ -131,7 +131,7 @@ describe('release sequence for a surface that turns', () => {
   })
 
   it('shows a tapered shaft being scrapped when total runout is too much to ask', () => {
-    const { drawing, steps } = turn('p16-seal-line', { 'total-runout': toAxis(0.05) })
+    const { drawing, steps } = turn('../tests/fixtures/seal-line.yaml', { 'total-runout': toAxis(0.05) })
     const last = steps.at(-1)
     if (last?.kind !== 'scrap') throw new Error('Expected a scrapped part')
     expect(last.state.kind).toBe('turned')

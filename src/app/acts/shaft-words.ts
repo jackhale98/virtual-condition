@@ -12,6 +12,12 @@ export function shaftNotes(part: Part, feature: string, view: ShaftView = 'surfa
   if (view === 'journals') return [{ head: `Journals within ${formatMm(runout)}`, body: `Each one runs true to the axis that the two make together, ${both}. They are ⌀${formatMm(size.min)} to ⌀${formatMm(size.max)}.`, about: 'journals' }]
   if (view === 'lengths') return [{ head: 'Lengths', body: `The surface is ${formatMm(lengths.surface.min)} to ${formatMm(lengths.surface.max)} long, and each journal ${formatMm(lengths.journal.min)} to ${formatMm(lengths.journal.max)}.`, about: 'lengths' }]
 
+  return surfaceNotes(part, feature)
+}
+
+/** What the player's own frames do to one surface that turns. */
+export function surfaceNotes(part: Part, feature: string): Note[] {
+  const both = part.seating[0] ?? ''
   const { ring, whole, free } = turnedHold(part, feature)
   const limits = requireFeature(part, feature, 'turned').size
   const taper = formatMm((limits.max - limits.min) / 2)

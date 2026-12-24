@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ReleaseStep } from '../engine'
 import type { Film } from './acts/types'
 import { useSize } from './hooks'
@@ -89,7 +89,10 @@ export function ReleaseBar({ words, timeline, time, playing, left, onSeek, onTog
             const from = stops[i - 1]?.at ?? 0
             return (
               <button key={s.at} type="button" className="step" aria-current={s === step ? 'step' : undefined}
-                style={{ left: i ? x(from) : 2, width: (i === stops.length - 1 ? width - 2 : x(s.at)) - (i ? x(from) : 2) }} onClick={() => { onStep(i) }}>{s.label}</button>
+                style={{ left: i ? x(from) : 2, width: (i === stops.length - 1 ? width - 2 : x(s.at)) - (i ? x(from) : 2) }} onClick={() => { onStep(i) }}>
+                {/* Letters joined by a hyphen, such as A-B, stay on one line. */}
+                {s.label.split(' ').map((word, at) => <Fragment key={at}>{at > 0 && ' '}{word.includes('-') ? <span className="whole">{word}</span> : word}</Fragment>)}
+              </button>
             )
           })}
         </div>
