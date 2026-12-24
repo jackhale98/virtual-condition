@@ -76,8 +76,8 @@ describe('a beam along the axis of a bore', () => {
 describe('the puzzle around it', () => {
   const need = { type: 'aims-at' as const, part: 'housing', feature: 'tested', distance: 8000, limit: 20 }
   const problem = (reference = housing([locatedFrom('A', 'B', 'C'), square(0.05)])): Problem => ({
-    parts: [reference], player: { part: 'housing', feature: 'tested' }, reference, requirements: [need], solvedAt: 0.95,
-    batch: { kind: 'cylinders', seed: 5, count: 400, size: { min: 22, max: 22.02 }, locationSpread: 0.01, tiltSpread: 0.004 },
+    parts: [reference], player: { part: 'housing', features: ['tested'] }, reference, requirements: [need], solvedAt: 0.95,
+    batch: { tested: { kind: 'cylinders', seed: 5, count: 400, size: { min: 22, max: 22.02 }, locationSpread: 0.01, tiltSpread: 0.004 } },
   })
   const square = (value: number, modifier?: MaterialModifier) => frame('perpendicularity', { value, ...(modifier && { modifier }) })
 

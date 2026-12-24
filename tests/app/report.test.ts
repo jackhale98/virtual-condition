@@ -5,7 +5,8 @@ import { reportLink } from '../../src/app/report'
 import { entries } from '../../src/app/puzzles'
 import { createJudge } from '../../src/engine'
 import { answerToPart } from '../../src/puzzle/load'
-import { answer as answerForm } from '../../src/puzzle/schema'
+import { asWritten } from '../../src/puzzle/answers'
+import { type Answer, answer as answerForm } from '../../src/puzzle/schema'
 
 type Field = { type: string; id?: string; attributes: { label?: string; options?: string[] }; validations?: { required?: boolean } }
 const { body: fields } = parse(form) as { body: Field[] }
@@ -33,8 +34,11 @@ describe.each(entries.map((e) => [e.puzzle.id, e] as const))('a report about %s'
   it('holds the drawing in a form that can be pasted into the puzzle file', () => {
     const [, written = ''] = get('drawing').split('\n')
     // A size is a pair in the file, and has names once it is read.
-    const { size, ...frames } = answer
-    expect(answerForm.parse(parse(written))).toEqual(answerForm.parse({ ...frames, ...(size && { size: [size.min, size.max] }) }))
+    const inFile = ({ size, ...frames }: Answer) => answerForm.parse({ ...frames, ...(size && { size: [size.min, size.max] }) })
+    const { features } = puzzle.problem.player
+    const file = parse(written) as Record<string, unknown>
+    if (features.length === 1) expect(answerForm.parse(file)).toEqual(inFile(asWritten(features, answer) as Answer))
+    else expect(Object.fromEntries(features.map((f) => [f, answerForm.parse(file[f] ?? {})]))).toEqual(Object.fromEntries(features.map((f) => [f, inFile(answer[f] ?? {})])))
   })
 
   it('says what the shop answered', () => { expect(get('shop')).toContain(verdict.outcome) })

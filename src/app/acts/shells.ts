@@ -63,7 +63,7 @@ export function shellsSliders(view: ShellsView, part: Part, feature: string, mad
 
 /** The player controls the groove in one half of a housing, which closes with its mirror image around something round. */
 export function shellsAct({ problem, names, rejects = [] }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const need = problem.requirements.find((r) => r.type === 'closes-on')
   if (!need) throw new Error('Two halves need something to close around')
   const { size: motor, play } = need

@@ -18,7 +18,7 @@ import type { Act } from './types'
 /** The act for the kind of feature this puzzle is about. */
 export function actFor(puzzle: Puzzle): Act {
   const { reference, player } = puzzle.problem
-  const own = reference.features.find((f) => f.id === player.feature)
+  const own = reference.features.find((f) => f.id === player.features[0])
   const kind = own?.kind
   if (puzzle.problem.requirements.some((r) => r.type === 'lines-up')) return mountAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'aims-at')) return aimAct(puzzle)

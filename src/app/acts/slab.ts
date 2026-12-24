@@ -79,7 +79,7 @@ export function slabSliders(view: SlabView, part: Part, feature: string, made: S
 
 /** The player controls one face of a cover or a spacer, or the thickness behind it. */
 export function slabAct({ problem, names, machine: runs }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const machine = runs && isKit(runs) ? runs : undefined
   const plan = slabPlan(problem.reference, feature, machine)
   const { body, letter, letters, called } = plan

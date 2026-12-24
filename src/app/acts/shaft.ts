@@ -61,7 +61,7 @@ export function lettersOnShaft(part: Part, feature: string): [string, string] {
 
 /** The player controls a surface that turns about the axis of two journals. */
 export function shaftAct({ problem, names }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const { reference } = problem
   const requirement = problem.requirements.find((r) => r.type === 'max-fim')
   const plan: ShaftScenePlan = { ...shaftPlan(reference, feature, requirement?.over === 'any-one-section' ? 'lip' : 'blade'), letters: lettersOnShaft(reference, feature) }

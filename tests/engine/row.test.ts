@@ -121,8 +121,8 @@ describe('a drawing for three parts and one pin', () => {
   const pin = Number((bore.size.min - 0.1).toFixed(3))
   const need = { type: 'lines-up' as const, part: 'housing', feature: 'tested', pin }
   const problem: Problem = {
-    parts: [reference], player: { part: 'housing', feature: 'tested' }, requirements: [need], reference, solvedAt: 0.95,
-    batch: { kind: 'cylinders', seed: 1, count: 200, size: bore.size, locationSpread: 0.01, tiltSpread: 0.002 },
+    parts: [reference], player: { part: 'housing', features: ['tested'] }, requirements: [need], reference, solvedAt: 0.95,
+    batch: { tested: { kind: 'cylinders', seed: 1, count: 200, size: bore.size, locationSpread: 0.01, tiltSpread: 0.002 } },
   }
   const judge = createJudge(problem)
 

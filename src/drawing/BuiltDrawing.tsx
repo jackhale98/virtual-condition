@@ -11,7 +11,8 @@ const closed = (points: readonly Vec2[]) => `${line(points)}Z`
 /** The two views of a part made from pieces. Its layout finds a place for every callout by itself. */
 export function BuiltDrawing(props: DrawingProps) {
   const { part, width, height, own, placing = false, selected, onAttach, onSelect, onLook, rings = [] } = props
-  const at = useMemo(() => layoutBuilt(part, width, height, own), [part, width, height, own])
+  const mine = own?.[0]
+  const at = useMemo(() => layoutBuilt(part, width, height, mine), [part, width, height, mine])
   const { text, boxes, leads, note } = at
   const title = useId()
   const lead = (name: string) => { const points = leads[name]; return points && <Leader points={points} /> }

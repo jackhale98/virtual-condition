@@ -22,7 +22,7 @@ const plan = slabPlan(puzzle.problem.reference, 'face', machine)
 
 describe('the live cylinder head', () => {
   it('starts from a drawing that a colleague made, which does not work', () => {
-    expect(puzzle.startsFrom).toEqual(middle(0.05))
+    expect(puzzle.startsFrom).toEqual({ face: middle(0.05) })
     expect(createJudge(puzzle.problem)(answerToPart(puzzle, middle(0.05)))).toMatchObject({ outcome: 'jams' })
   })
 

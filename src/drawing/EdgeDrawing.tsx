@@ -13,7 +13,7 @@ export function EdgeDrawing(props: DrawingProps) {
   const at = useMemo(() => layoutEdge(part, width, height), [part, width, height])
   const { front, side, edge, text, round, frames, lead, note, boxes, dimensions, long, end, flatness } = at
   const title = useId()
-  const yours = own === edge.id
+  const yours = own?.includes(edge.id)
   const [across, up] = [edge.stations[0]?.[0] ?? 0, edge.stations.at(-1)?.[1] ?? 0]
   const [from, to] = edge.between ?? []
   const floor = front.y + front.height

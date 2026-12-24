@@ -1,6 +1,6 @@
 import { formatLimits, formatMm } from '../src/drawing/format'
-import { type Answer, framesOf } from '../src/puzzle/schema'
-import { usualForm } from '../src/puzzle/load'
+import { ofThickness, type Puzzle, usualForm } from '../src/puzzle/load'
+import { type Answer, type Drawn, framesOf } from '../src/puzzle/schema'
 
 const CIRCLED = { M: 'Ⓜ', L: 'Ⓛ' } as const
 
@@ -22,3 +22,10 @@ export function describeAnswer(answer: Answer, thick: boolean, as?: { value: str
   })
   return [count !== undefined && `${count}X`, size && (thick ? `${formatLimits(size)} thick` : `⌀${formatLimits(size)}`), words.join(' + ') || 'no frame'].filter(Boolean).join(' ')
 }
+
+/** What an answer on one feature is called: by itself where the player has only that one, and otherwise after its name. */
+export const about = ({ problem: { player: { features } } }: Puzzle, feature: string, words: string): string => (features.length > 1 ? `${feature.replaceAll('-', ' ')}: ${words}` : words)
+
+/** Everything on a drawing, on one line. */
+export const describeDrawn = (puzzle: Puzzle, drawn: Drawn): string =>
+  puzzle.problem.player.features.map((f) => about(puzzle, f, describeAnswer(drawn[f] ?? {}, ofThickness(puzzle)))).join(', ')

@@ -59,7 +59,7 @@ export function screwSliders(view: ScrewView, part: Part, feature: string, made:
 
 /** The player controls tapped holes, and screws have to go through another part into them. */
 export function screwsAct({ problem, names }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const plan = screwPlan(problem.reference, feature, problem.parts.find((p) => p.id !== problem.player.part))
   const { letters } = plan
 

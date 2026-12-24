@@ -1,5 +1,6 @@
-import type { SizeLimits, Verdict } from '../engine'
-import type { Answer } from '../puzzle/schema'
+import type { Verdict } from '../engine'
+import { asWritten } from '../puzzle/answers'
+import type { Drawn } from '../puzzle/schema'
 import { answerWords } from './answer-words'
 import type { Entry } from './puzzles'
 
@@ -18,7 +19,7 @@ export const ideaLink = issue('idea.yml')
 const BUILD = import.meta.env.VITE_BUILD?.slice(0, 7) ?? 'a copy built by hand'
 
 /** An answer the way puzzle files write it, so that a report can be pasted under `expect` and tried again. */
-const asWritten = ({ size, ...rest }: Answer) => JSON.stringify({ ...(size && { size: [size.min, size.max] satisfies [SizeLimits['min'], SizeLimits['max']] }), ...rest })
+const inFile = (_key: string, value: unknown): unknown => (value && typeof value === 'object' && 'min' in value && 'max' in value ? [value.min, value.max] : value)
 
 function shopWords({ verdict, broken }: Shop): string {
   if (broken !== undefined) return `The game stopped with: ${broken}`
@@ -30,13 +31,13 @@ function shopWords({ verdict, broken }: Shop): string {
 type Shop = { verdict?: Verdict | undefined; broken?: string | undefined; /** What the player said of each quote, where there are any. */ order?: string }
 
 /** Where to report a mistake in a puzzle, with the drawing as it is now and what the shop said about it. */
-export function reportLink(entry: Entry | undefined, answer: Answer, shop: Shop): string {
+export function reportLink(entry: Entry | undefined, drawn: Drawn, shop: Shop): string {
   if (!entry) return issue('puzzle.yml', { shop: shopWords(shop), build: BUILD })
   const { puzzle, approved } = entry
   return issue('puzzle.yml', {
     title: `${puzzle.title}: `,
     puzzle: `${puzzle.id} (${approved ? 'approved' : 'draft'})`,
-    drawing: [answerWords(puzzle, answer), asWritten(answer), ...(shop.order ? [shop.order] : [])].join('\n'),
+    drawing: [answerWords(puzzle, drawn), JSON.stringify(asWritten(puzzle.problem.player.features, drawn), inFile), ...(shop.order ? [shop.order] : [])].join('\n'),
     shop: shopWords(shop),
     build: BUILD,
   })

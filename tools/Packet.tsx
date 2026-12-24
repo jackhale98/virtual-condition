@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
-import { answerToPart, ofThickness, type Puzzle, type Quote } from '../src/puzzle/load'
+import { answerToPart, type Puzzle, type Quote } from '../src/puzzle/load'
 import type { Page } from '../src/handbook/schema'
-import type { Answer } from '../src/puzzle/schema'
+import type { Drawn } from '../src/puzzle/schema'
 import { controlsOn, createJudge, type Part, rules, type Verdict } from '../src/engine'
 import { CalloutPicture } from '../src/drawing/CalloutPicture'
 import { formatMm } from '../src/drawing/format'
 import { PartDrawing, shapeOf } from '../src/drawing/PartDrawing'
-import { describeAnswer } from './describe'
+import { describeAnswer, describeDrawn } from './describe'
 import { explain } from './explain'
 import type { ReviewedPage } from './files'
 import type { Form, Sweep } from './sweep'
@@ -19,10 +19,11 @@ const KIND = { standard: 'Not allowed', incomplete: 'Not finished', input: 'Unus
 const Section = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2>{children}</section>
 
 function Drawings({ puzzle }: { puzzle: Puzzle }) {
-  const { problem, player } = puzzle
+  const { problem } = puzzle
+  const { player } = problem
   const parts = [problem.reference, ...problem.parts.filter((p) => p.id !== player.part)]
   if (parts.every(shapeOf)) {
-    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.feature })} /><figcaption>The {part.id.replaceAll('-', ' ')}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
+    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.features })} /><figcaption>The {part.id.replaceAll('-', ' ')}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
   }
   return (
     <>
@@ -48,16 +49,16 @@ function Callouts({ part }: { part: Part }) {
   )
 }
 
-function Worked({ puzzle, answer, verdict }: { puzzle: Puzzle; answer: Answer; verdict: Verdict }) {
+function Worked({ puzzle, answer, verdict }: { puzzle: Puzzle; answer: Drawn; verdict: Verdict }) {
   const calculations = explain(puzzle.problem, answerToPart(puzzle, answer))
-  return calculations.map((c) => (
+  return calculations.map((c, i) => (
     <div key={c.asks} className="worked">
       <p>{c.asks}</p>
       <table className="sums"><tbody>
         {c.steps.map((s) => <tr key={s.says + s.sum}><td>{s.says}</td><td>{s.sum}</td></tr>)}
       </tbody></table>
       <p><strong>Margin {formatMm(c.margin)}</strong>, {c.means}. {Math.abs(c.margin) < 1e-9 ? 'Nothing is left over, so this is the loosest value that always works.' : ''}</p>
-      <p className="aside">The game works this out twice: with this formula, and by searching for the worst legal part without it. The search found {formatMm(verdict.worst?.margin ?? NaN)}.</p>
+      <p className="aside">The game works this out twice: with this formula, and by searching for the worst legal part without it. The search found {formatMm((verdict.needs?.[i]?.worst ?? verdict.worst)?.margin ?? NaN)}.</p>
     </div>
   ))
 }
@@ -153,7 +154,7 @@ function Pallet({ puzzle: { problem }, rejects }: { puzzle: Puzzle; rejects: rea
 }
 
 /** What each shop offers, what becomes of it, and a part that proves what is wrong with it. */
-function Quotes({ puzzle, quotes, judged }: { puzzle: Puzzle; quotes: readonly Quote[]; judged: (answer: Answer) => Verdict }) {
+function Quotes({ puzzle, quotes, judged }: { puzzle: Puzzle; quotes: readonly Quote[]; judged: (answer: Drawn) => Verdict }) {
   const role = { solved: 'The one to order from', jams: 'Lets through parts that fail', wasteful: 'Turns down parts that would have worked', 'sent-back': 'Sent back' }
   const made = ({ worst, rejected }: Verdict) => {
     const state = worst?.type === 'min-wall' && !rejected ? worst.state : rejected?.kind === 'cylinders' ? rejected.cylinders[0] : undefined
@@ -166,7 +167,7 @@ function Quotes({ puzzle, quotes, judged }: { puzzle: Puzzle; quotes: readonly Q
         <thead><tr><th>Shop</th><th>Its callout</th><th>What it is</th><th>For example</th></tr></thead>
         <tbody>{quotes.map(({ from, answer }) => {
           const verdict = judged(answer)
-          return <tr key={from} className={verdict.outcome === 'solved' ? 'solves' : ''}><td>{from}</td><td>{describeAnswer(answer, ofThickness(puzzle))}</td><td>{role[verdict.outcome]}</td><td>{verdict.outcome === 'solved' ? '' : made(verdict)}</td></tr>
+          return <tr key={from} className={verdict.outcome === 'solved' ? 'solves' : ''}><td>{from}</td><td>{describeDrawn(puzzle, answer)}</td><td>{role[verdict.outcome]}</td><td>{verdict.outcome === 'solved' ? '' : made(verdict)}</td></tr>
         })}</tbody>
       </table>
       {quotes.map(({ from, answer }) => <details key={from}><summary>The sum for {from}</summary><Worked puzzle={puzzle} answer={answer} verdict={judged(answer)} /></details>)}
@@ -179,7 +180,7 @@ export type PacketProps = { puzzle: Puzzle; sweep: Sweep; content: string; statu
 /** Everything the reviewer needs to approve a puzzle or send it back, on one page. */
 export function Packet({ puzzle, sweep, content, status, questions, pages, missing }: PacketProps) {
   const judge = createJudge(puzzle.problem)
-  const judged = (answer: Answer) => judge(answerToPart(puzzle, answer))
+  const judged = (answer: Drawn) => judge(answerToPart(puzzle, answer))
   const { reference, expect } = puzzle
   const used = new Set([...sweep.sentBack.map((s) => s.rule), ...expect.flatMap((e) => e.rule ?? [])])
   const [single, double] = [sweep.forms.filter((f) => f.exact), sweep.forms.filter((f) => !f.exact)]
@@ -200,14 +201,14 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
 
       {puzzle.startsFrom && (
         <Section title="The drawing it starts from">
-          <p className="answer">{describeAnswer(puzzle.startsFrom, ofThickness(puzzle))}</p>
+          <p className="answer">{describeDrawn(puzzle, puzzle.startsFrom)}</p>
           <p>A colleague drew this, and the player has to find what is wrong with it.</p>
           {judged(puzzle.startsFrom).outcome === 'sent-back' ? <p>The shop sends it back.</p> : <Worked puzzle={puzzle} answer={puzzle.startsFrom} verdict={judged(puzzle.startsFrom)} />}
         </Section>
       )}
 
       <Section title="Why this answer">
-        <p className="answer">{describeAnswer(reference, ofThickness(puzzle))}</p>
+        <p className="answer">{describeDrawn(puzzle, reference)}</p>
         <Worked puzzle={puzzle} answer={reference} verdict={judged(reference)} />
       </Section>
 
@@ -230,7 +231,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
           <thead><tr><th>Answer</th><th>What happens</th><th>Margin</th><th>Score</th><th>Rule</th></tr></thead>
           <tbody>{expect.map((e) => {
             const v = judged(e.answer)
-            return <tr key={describeAnswer(e.answer, ofThickness(puzzle))}><td>{describeAnswer(e.answer, ofThickness(puzzle))}</td><td>{OUTCOME[v.outcome]}</td><td>{v.margin === undefined ? '' : formatMm(v.margin)}</td><td>{v.outcome === 'wasteful' || v.outcome === 'solved' ? percent(v.score ?? 0) : ''}</td><td>{e.rule}</td></tr>
+            return <tr key={describeDrawn(puzzle, e.answer)}><td>{describeDrawn(puzzle, e.answer)}</td><td>{OUTCOME[v.outcome]}</td><td>{v.margin === undefined ? '' : formatMm(v.margin)}</td><td>{v.outcome === 'wasteful' || v.outcome === 'solved' ? percent(v.score ?? 0) : ''}</td><td>{e.rule}</td></tr>
           })}</tbody>
         </table>
       </Section>

@@ -160,8 +160,8 @@ describe('judging tapped holes', () => {
   const at = answer({}).features.flatMap((f) => (f.kind === 'cylinders' ? [f.centers] : []))[0] ?? []
   const problem: Problem = {
     parts: [answer({}), { ...cover, features: cover.features.map((f) => (f.kind === 'cylinders' ? { ...f, centers: at } : f)) }],
-    player: { part: 'tapped plate', feature: 'tested' }, requirements: [{ type: 'screws-through', parts: ['tapped plate', 'cover'] }],
-    batch: { kind: 'cylinders', seed: 10, count: 2000, size: { min: 8, max: 8 }, locationSpread: 0.045, tiltSpread: 0.025 }, reference: answer({ projected: 12 }), solvedAt: 0.95,
+    player: { part: 'tapped plate', features: ['tested'] }, requirements: [{ type: 'screws-through', parts: ['tapped plate', 'cover'] }],
+    batch: { tested: { kind: 'cylinders', seed: 10, count: 2000, size: { min: 8, max: 8 }, locationSpread: 0.045, tiltSpread: 0.025 } }, reference: answer({ projected: 12 }), solvedAt: 0.95,
   }
   const judge = createJudge(problem)
 

@@ -66,9 +66,10 @@ const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
   indicate: 'Check it',
   turn: 'Turn it',
   'turn-section': 'Cut it',
+  'turn-each': 'Cut it',
   scrap: 'Scrap bin',
 }
-export const labelOf = (step: ReleaseStep): string => (step.kind === 'seat' ? `Seat on ${step.datum}` : LABELS[step.kind])
+export const labelOf = (step: ReleaseStep): string => (step.kind === 'seat' ? `Seat on ${step.datum}` : step.kind === 'indicate' && step.feature ? `Check ${step.feature.replaceAll('-', ' ')}` : LABELS[step.kind])
 
 /** Loose bolts on their way from one place to another. */
 function between(from: readonly CylinderState[], to: readonly CylinderState[], u: number): readonly CylinderState[] {

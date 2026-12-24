@@ -1,6 +1,6 @@
 import { parse } from 'yaml'
 import { profileZone, shellWorks } from '../engine'
-import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
+import type { BatchSpec, Characteristic, Control, CylinderPattern, Features, Opening, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
@@ -9,16 +9,21 @@ import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { pressureRail, railOf } from '../parts/rails'
 import { plateWithBoss, roundRod } from '../parts/rods'
-import { shaftInBearings } from '../parts/shafts'
-import { type Answer, framesOf, puzzleFile, type PuzzleFile } from './schema'
+import { shaftInBearings, steppedShaft } from '../parts/shafts'
+import { drawnOn } from './answers'
+import { type Answer, type Drawn, framesOf, type PuzzleFile, readFile } from './schema'
 
-export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'player' | 'reference' | 'expect' | 'hints'> & {
+export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'hints'> & {
+  /** What the player has to work with. Which part and which features are theirs is in `problem`. */
+  player: Pick<PuzzleFile['player'], 'tools' | 'sets_size' | 'only'>
+  reference: Drawn
+  expect: readonly (Omit<PuzzleFile['expect'][number], 'answer'> & { answer: Drawn })[]
   problem: Problem
   names: Names
   /** What the part works in, where that has a sheet of its own. */
   machine?: Machine
   /** What a colleague has already drawn, where the player does not start from a blank callout. */
-  startsFrom?: Answer
+  startsFrom?: Drawn
   /** Halves that were turned down by that drawing: how far the groove of each is outside its true profile, or inside when negative. */
   rejects?: readonly number[]
   /** Finished drawings to choose from, where the player draws nothing. One of them is the reference. */
@@ -26,7 +31,7 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
 }
 
 /** A callout that a shop offers to work to, and the name of that shop. */
-export type Quote = { from: string; answer: Answer }
+export type Quote = { from: string; answer: Drawn }
 
 /** What to call things when talking about this puzzle: the player's part, and the pin it goes over, the part it must match or what it turns against. */
 export type Names = { part: string; mate: string }
@@ -106,6 +111,13 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
       const { outside, length, profile, feet, outlets, bore } = spec
       return pressureRail({ id, outside, length, profile, feet, outlets, bore: bore.size, controls: toControls(bore.controls ?? {}, 'bore') })
     }
+    case 'stepped-shaft': {
+      const { profile, journals, steps } = spec
+      return steppedShaft({
+        id, profile, journals, steps: steps.map((s) => ('called' in s ? { id: s.called, size: s.size, long: s.long } : s)),
+        controls: steps.flatMap((s) => ('called' in s ? toControls(s.controls ?? {}, s.called) : [])),
+      })
+    }
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -130,7 +142,8 @@ function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   return { type: 'max-fim', ...spec.max_fim }
 }
 
-function toBatch(spec: PuzzleFile['batch']): BatchSpec {
+type OneBatch = Extract<PuzzleFile['batch'], { seed: number }>
+function toBatch(spec: OneBatch): BatchSpec {
   const { seed, count } = spec
   switch (spec.kind) {
     case 'cylinders':
@@ -275,29 +288,36 @@ function toGears(spec: Extract<MachineSpec, { use: 'gear-pair' }>, parts: readon
   return { ...spec, distance, limit: need.limit, bearing: { min: from.size.min, max: from.size.min }, bores: [need.from, need.to] }
 }
 
-function blankPart(problem: Pick<Problem, 'parts' | 'player'>): Part {
-  const { parts, player } = problem
+/** The player's part as it is before they start. */
+function blankPart({ parts, player }: Pick<Problem, 'parts' | 'player'>): Part {
   const blank = parts.find((p) => p.id === player.part)
-  if (!blank?.features.some((f) => f.id === player.feature)) {
-    throw new Error(`The player's feature "${player.part}/${player.feature}" is not in the parts list`)
-  }
+  const lost = player.features.find((f) => !blank?.features.some((other) => other.id === f))
+  if (!blank || lost !== undefined) throw new Error(`The player's feature "${player.part}/${lost ?? player.features[0]}" is not in the parts list`)
   return blank
 }
 
+/** A puzzle file with every answer in it by feature. */
+type Whole = Pick<PuzzleFile, 'must_hold'> & Pick<Puzzle, 'player' | 'startsFrom' | 'reference' | 'expect'> & { part: string }
+
 /** The player has to be able to change everything that is wrong, so the drawing can only hold what they could have put on it. */
-function couldDraw(drawn: Answer, player: PuzzleFile['player']): void {
-  const [frames, strange] = [framesOf(drawn), framesOf(drawn).find(([name]) => !player.tools.includes(name))]
-  if (!frames.length && !drawn.size && drawn.count === undefined) throw new Error('starts_from has nothing on it. Leave it out for a blank callout')
+function couldDraw(drawn: Drawn, player: Puzzle['player']): void {
+  const answers = Object.values(drawn)
+  const [frames, sizes] = [answers.flatMap(framesOf), answers.flatMap((a) => a.size ?? [])]
+  const strange = frames.find(([name]) => !player.tools.includes(name))
+  if (!frames.length && !sizes.length && answers.every((a) => a.count === undefined)) throw new Error('starts_from has nothing on it. Leave it out for a blank callout')
   if (strange) throw new Error(`starts_from has ${strange[0]} on it, which the player has no tool for`)
-  if (drawn.size && !player.sets_size) throw new Error('starts_from has a size on it, which the player cannot set')
+  if (sizes.length && !player.sets_size) throw new Error('starts_from has a size on it, which the player cannot set')
 }
 
+/** The same drawing for each feature in the same order, whatever is left out. */
+const eachOf = (drawn: Drawn, says: (answer: Answer) => unknown): string => JSON.stringify(Object.entries(drawn).sort(([a], [b]) => (a < b ? -1 : 1)).map(([feature, answer]) => [feature, says(answer)]))
+
 /** What a drawing says, however it was written down. */
-const meant = (answer: Answer): string => JSON.stringify([answer.count, answer.size, toControls(answer, '').map(({ characteristic, target, segments }) => [characteristic, target.attach, segments.map((s) => [s.value, s.diameter, s.modifier, s.unequal, s.projected, s.datums.map((d) => [d.letter, d.boundary])])]).sort()])
+const meant = (drawn: Drawn): string => eachOf(drawn, (answer) => [answer.count, answer.size, toControls(answer, '').map(({ characteristic, target, segments }) => [characteristic, target.attach, segments.map((s) => [s.value, s.diameter, s.modifier, s.unequal, s.projected, s.datums.map((d) => [d.letter, d.boundary])])]).sort()])
 
 /** Three finished drawings leave nothing to draw, and no two of them may come to the same. */
-function choices(quotes: readonly Quote[], { player, starts_from, reference }: PuzzleFile): void {
-  if (player.tools.length || player.sets_size || starts_from) throw new Error('With quotes to choose from the player draws nothing, so there can be no tools, no size to set and no starts_from')
+function choices(quotes: readonly Quote[], { player, startsFrom, reference }: Whole): void {
+  if (player.tools.length || player.sets_size || startsFrom) throw new Error('With quotes to choose from the player draws nothing, so there can be no tools, no size to set and no starts_from')
   const names = quotes.map((q) => q.from)
   const twice = names.find((name, i) => names.indexOf(name) !== i)
   if (twice) throw new Error(`Two of the quotes are from ${twice}`)
@@ -307,10 +327,10 @@ function choices(quotes: readonly Quote[], { player, starts_from, reference }: P
 }
 
 /** Whether two drawings are the same but for the datums in their frames. */
-const datumsAside = (answer: Answer): string => JSON.stringify([answer.count, answer.size, framesOf(answer).map(([name, frame]) => [name, frame.value, frame.modifier, frame.unequal, frame.projected, frame.diameter, frame.attach])])
+const datumsAside = (drawn: Drawn): string => eachOf(drawn, (answer) => [answer.count, answer.size, framesOf(answer).map(([name, frame]) => [name, frame.value, frame.modifier, frame.unequal, frame.projected, frame.diameter, frame.attach])])
 
 /** Where only the datums can be changed, whatever else the best drawing has must be on it from the start. */
-function onlyDatums({ starts_from: drawn, reference, expect }: PuzzleFile): void {
+function onlyDatums({ startsFrom: drawn, reference, expect }: Whole): void {
   if (!drawn) throw new Error('The player can only change the datums, so the puzzle needs a starts_from with everything else on it')
   if (datumsAside(drawn) !== datumsAside(reference)) throw new Error('The player can only change the datums, but starts_from and the reference differ in something else')
   const strange = expect.findIndex(({ answer }) => datumsAside(answer) !== datumsAside(reference))
@@ -318,15 +338,16 @@ function onlyDatums({ starts_from: drawn, reference, expect }: PuzzleFile): void
 }
 
 /** A pallet of rejects is there to be sorted: this drawing turned all of them down, and the best one gets back just those that work. */
-function sortable(rejects: readonly number[], drawn: Answer | undefined, parts: readonly Part[], { must_hold, player, reference }: PuzzleFile): void {
+function sortable(rejects: readonly number[], parts: readonly Part[], { must_hold, part, startsFrom, reference }: Whole): void {
   const need = must_hold.flatMap((r) => ('closes_on' in r ? [r.closes_on] : []))[0]
   const cradle = parts.find((p) => p.id === need?.part)?.features.find((f) => f.id === need?.feature && f.kind === 'cradle')
-  if (!need || cradle?.kind !== 'cradle' || need.part !== player.part) throw new Error('Only halves that close around something can be on the reject pallet')
-  const [passes, best] = [drawn, reference].map((a) => a?.['profile-of-a-surface']).map((frame) => {
+  if (!need || cradle?.kind !== 'cradle' || need.part !== part) throw new Error('Only halves that close around something can be on the reject pallet')
+  const frames = [startsFrom, reference].map((drawn) => drawn?.[need.feature]?.['profile-of-a-surface'])
+  const [passes, best] = frames.map((frame) => {
     const { outside, inside } = frame ? profileZone(frame) : { outside: 0, inside: 0 }
     return (d: number) => d <= outside + 1e-9 && d >= -inside - 1e-9
   }) as [(d: number) => boolean, (d: number) => boolean]
-  if (!drawn?.['profile-of-a-surface']) throw new Error('The rejects were turned down by a drawing, so the puzzle needs a starts_from with a profile on it')
+  if (!frames[0]) throw new Error('The rejects were turned down by a drawing, so the puzzle needs a starts_from with a profile on it')
   const kept = rejects.find(passes)
   if (kept !== undefined) throw new Error(`The half that is ${kept} off is on the reject pallet, but starts_from accepts it`)
   const wrong = rejects.find((d) => best(d) !== shellWorks({ radius: cradle.radius, holds: need.size, play: need.play }, [d], 1e-9))
@@ -334,28 +355,58 @@ function sortable(rejects: readonly number[], drawn: Answer | undefined, parts: 
   if (rejects.every(best) || !rejects.some(best)) throw new Error('Some of the rejects have to be good, and some of them bad')
 }
 
+/** The features that are the player's. */
+function featuresOf({ feature }: PuzzleFile['player']): Features {
+  const [first, ...others] = typeof feature === 'string' ? [feature] : feature
+  if (first === undefined) throw new Error('The player needs a feature')
+  const twice = [first, ...others].find((f, i, all) => all.indexOf(f) !== i)
+  if (twice !== undefined) throw new Error(`The player has ${twice} twice`)
+  return [first, ...others]
+}
+
+/** A batch for each of the player's features. */
+function toBatches(batch: PuzzleFile['batch'], features: Features): Problem['batch'] {
+  const by = 'seed' in batch && typeof batch.seed === 'number' ? { [features[0]]: batch as OneBatch } : batch as Readonly<Record<string, OneBatch>>
+  const strange = Object.keys(by).find((name) => !features.includes(name)) ?? features.find((f) => !by[f])
+  if (strange !== undefined) throw new Error(`There has to be one batch for each of the player's features, which are ${features.join(' and ')}, but not for anything else: look at ${strange}`)
+  return Object.fromEntries(Object.entries(by).map(([feature, spec]) => [feature, toBatch(spec)]))
+}
+
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
-  const whole = puzzleFile.parse(parse(text))
-  const { machine: runs, starts_from: startsFrom, rejects, quotes, ...file } = whole
-  const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
-  const player = { part: file.player.part, feature: file.player.feature }
-  if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
+  const file = readFile(parse(text))
+  const { id, title, teaches, brief, hints, must_hold, rejects } = file
+  const { part, tools, sets_size, only } = file.player
+  const features = featuresOf(file.player)
+  const drawn = (answer: Answer | Drawn) => drawnOn(features, answer)
+  const parts = Object.entries(file.parts).map(([name, spec]) => buildPart(name, spec))
+  const player = { part, features }
+  const blank = blankPart({ parts, player })
+  if (sets_size && blank.features.some((f) => features.includes(f.id) && f.kind !== 'cylinders' && f.kind !== 'slab')) {
     throw new Error('The player can only set the size limits of something round, or a thickness')
   }
+  const startsFrom = file.starts_from && drawn(file.starts_from)
+  const quotes = file.quotes?.map((q) => ({ from: q.from, answer: drawn(q.answer) }))
+  const whole: Whole = {
+    must_hold, part, player: { tools, sets_size, only }, reference: drawn(file.reference), expect: file.expect.map((e) => ({ ...e, answer: drawn(e.answer) })),
+    ...(startsFrom && { startsFrom }),
+  }
+  const nothing = features.length > 1 ? features.find((f) => !Object.keys(whole.reference[f] ?? {}).length) : undefined
+  if (nothing !== undefined) throw new Error(`The reference has nothing on ${nothing}`)
   if (quotes) choices(quotes, whole)
-  if (startsFrom) couldDraw(startsFrom, file.player)
-  if (file.player.only) onlyDatums(whole)
-  if (rejects) sortable(rejects, startsFrom, parts, whole)
+  if (startsFrom) couldDraw(startsFrom, whole.player)
+  if (only) onlyDatums(whole)
+  if (rejects) sortable(rejects, parts, whole)
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
-  const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
+  const other = parts.find((p) => p.id !== part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
-  const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
-  const machine = runs && toMachine(runs, parts, file.must_hold)
+  const against = must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
+  const machine = file.machine && toMachine(file.machine, parts, must_hold)
   const mate = (machine && !isKit(machine) ? { 'gear-pair': 'gears', 'cordless-drill': 'motor' }[machine.use] : undefined) ?? pin ?? other ?? against ?? 'pin'
+  const { reference, expect } = whole
   return {
-    ...file,
-    names: { part: player.part.replaceAll('-', ' '), mate },
+    id, title, teaches, brief, hints, player: whole.player, reference, expect,
+    names: { part: part.replaceAll('-', ' '), mate },
     ...(machine && { machine }),
     ...(startsFrom && { startsFrom }),
     ...(rejects && { rejects }),
@@ -363,17 +414,19 @@ export function loadPuzzle(text: string): Puzzle {
     problem: {
       parts,
       player,
-      requirements: file.must_hold.map(toRequirement),
-      batch: toBatch(file.batch),
-      reference: withAnswer(blankPart({ parts, player }), player.feature, file.reference),
+      requirements: must_hold.map(toRequirement),
+      batch: toBatches(file.batch, features),
+      reference: withAnswers(blank, reference),
       solvedAt: file.solved_at,
     },
   }
 }
 
-/** The player's part with an answer filled in. */
-export function answerToPart(puzzle: Puzzle, answer: Answer): Part {
-  return withAnswer(blankPart(puzzle.problem), puzzle.problem.player.feature, answer)
+const withAnswers = (part: Part, drawn: Drawn): Part => Object.entries(drawn).reduce((so, [feature, answer]) => withAnswer(so, feature, answer), part)
+
+/** The player's part with an answer filled in: one for each of their features, or one by itself where they have only one. */
+export function answerToPart({ problem }: Pick<Puzzle, 'problem'>, answer: Answer | Drawn): Part {
+  return withAnswers(blankPart(problem), drawnOn(problem.player.features, answer))
 }
 
 /** Every handbook page a puzzle needs: what it teaches, and the controls it offers. */
@@ -385,4 +438,4 @@ const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true,
 
 /** Whether the size on the player's callout is a thickness and not a diameter. */
 export const ofThickness = ({ problem: { reference, player } }: Pick<Puzzle, 'problem'>): boolean =>
-  reference.features.some((f) => f.id === player.feature && f.kind === 'slab')
+  reference.features.some((f) => player.features.includes(f.id) && f.kind === 'slab')

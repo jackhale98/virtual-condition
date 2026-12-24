@@ -33,7 +33,7 @@ const count = z.number().int().positive()
 const frames = Object.fromEntries(characteristic.options.map((name) => [name, frame.optional()])) as
   Record<z.infer<typeof characteristic>, z.ZodOptional<typeof frame>>
 export const controls = z.strictObject(frames)
-/** What the player has put on the drawing. `count` is the 4 in 4X, and `size` the limits, where the player may set them. */
+/** What the player has put on one feature. `count` is the 4 in 4X, and `size` the limits, where the player may set them. */
 export const answer = z.strictObject({ count: count.optional(), size: range.optional(), ...frames })
 
 const pattern = z.strictObject({ size: range, count: count.optional(), controls: controls.optional() })
@@ -117,6 +117,19 @@ const part = z.discriminatedUnion('use', [
     feet: z.strictObject({ at: z.array(z.number()).min(1), long: z.number().positive(), wide: z.number().positive(), down: z.number().positive(), thick: z.number().positive(), hole: z.number().positive() }),
     outlets: z.strictObject({ at: z.array(z.number()).min(1), size: z.number().positive(), up: z.number().positive(), hole: z.number().positive() }),
   }),
+  /**
+   * A shaft that turns in two bearings, with any number of lengths between its two journals. See `src/parts/shafts.ts`. The
+   * axis of both journals is A-B, and `runout` holds each of them to it. A length that is `called` something is a surface with
+   * size limits. The others are only drawn. `profile` is for every surface without a frame of its own.
+   */
+  z.strictObject({
+    use: z.literal('stepped-shaft'), profile: z.number().positive(),
+    journals: z.strictObject({ size: range, long: z.number().positive(), runout: z.number().positive() }),
+    steps: z.array(z.union([
+      z.strictObject({ called: z.string().regex(/^[a-z]+(-[a-z]+)*$/, 'A name in small letters, such as seal-seat'), size: range, long: z.number().positive(), controls: controls.optional() }),
+      z.strictObject({ across: z.number().positive(), long: z.number().positive() }),
+    ])).min(1),
+  }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
 
@@ -192,7 +205,13 @@ const batch = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('turned'), ...sampling, size: range, eccentric_spread: spread, taper_spread: spread }),
 ])
 
-export const puzzleFile = z.strictObject({
+const featureName = z.string().min(1)
+
+/**
+ * A puzzle file. Most puzzles give the player one feature of a part, and then every answer and the batch are about that
+ * one. With several features in `player`, each answer and the batch say which one they are about: `neck: { ... }`.
+ */
+const fileOf = <Feature extends z.ZodType, Drawn extends z.ZodType, Batch extends z.ZodType>(feature: Feature, drawn: Drawn, batches: Batch) => z.strictObject({
   id: z.string().regex(/^p\d{2}-[a-z0-9-]+$/),
   title: z.string().min(1),
   standard: z.literal('ASME-Y14.5-2018'),
@@ -200,7 +219,7 @@ export const puzzleFile = z.strictObject({
   brief: z.string().min(1).max(200),
   parts: z.record(z.string(), part),
   player: z.strictObject({
-    part: z.string(), feature: z.string(),
+    part: z.string(), feature,
     /** The symbols they may use. None, where the size limits are all there is to set. */
     tools: z.array(characteristic),
     /** Whether the player also sets the size limits. The part's own limits are then only where they start. */
@@ -210,10 +229,10 @@ export const puzzleFile = z.strictObject({
   }).refine((p) => !p.only || (p.tools.length === 1 && !p.sets_size), 'Where only the datums can be changed, there is one tool and no size to set'),
   must_hold: z.array(requirement).min(1),
   machine: machine.optional(),
-  batch,
+  batch: batches,
   solved_at: z.number().min(0).max(1).default(0.95),
   /** A drawing that a colleague has already made, with a mistake in it for the player to find. Without one the player starts from a blank callout. */
-  starts_from: answer.optional(),
+  starts_from: drawn.optional(),
   /**
    * Parts that the shop has already made and that `starts_from` turned down, for the player to get back: how far the
    * groove of each half is outside its true profile, or inside it when negative. Some of them really are no good.
@@ -223,10 +242,10 @@ export const puzzleFile = z.strictObject({
    * Finished drawings to choose from, each from a shop with a name of its own. The player draws nothing. One of them is
    * the reference. One of the others lets through parts that fail, and one turns down parts that would have worked.
    */
-  quotes: z.array(z.strictObject({ from: z.string().regex(/^[A-Z][a-z]{2,9}$/, 'One word that is a name, such as Harbor'), answer })).length(3, 'There are three quotes: the best one, one that is unsafe, and one that is wasteful').optional(),
-  reference: answer,
+  quotes: z.array(z.strictObject({ from: z.string().regex(/^[A-Z][a-z]{2,9}$/, 'One word that is a name, such as Harbor'), answer: drawn })).length(3, 'There are three quotes: the best one, one that is unsafe, and one that is wasteful').optional(),
+  reference: drawn,
   expect: z.array(z.strictObject({
-    answer,
+    answer: drawn,
     outcome: z.enum(['sent-back', 'jams', 'wasteful', 'solved']),
     margin: z.number().optional(),
     rule: z.string().optional(),
@@ -234,8 +253,18 @@ export const puzzleFile = z.strictObject({
   hints: z.array(z.string()).default([]),
 }).refine(({ player, quotes }) => player.tools.length > 0 || player.sets_size || quotes, 'The player needs a tool, the size limits to set, or quotes to choose from')
 
-export type PuzzleFile = z.output<typeof puzzleFile>
+const oneFeature = fileOf(featureName, answer, batch)
+const severalFeatures = fileOf(z.array(featureName).min(2), z.record(featureName, answer), z.record(featureName, batch))
+
+/** Reads the values in a puzzle file. Throws a `ZodError` if anything in it is missing or misspelled. */
+export const readFile = (values: unknown): PuzzleFile => (isSeveral(values) ? severalFeatures : oneFeature).parse(values)
+const isSeveral = (values: unknown): boolean => z.object({ player: z.object({ feature: z.array(z.unknown()) }) }).safeParse(values).success
+
+export type PuzzleFile = z.output<typeof oneFeature> | z.output<typeof severalFeatures>
+/** What the player has put on one feature. */
 export type Answer = z.output<typeof answer>
+/** The same for every feature that is theirs, by its name. */
+export type Drawn = Readonly<Record<string, Answer>>
 export type FrameName = Exclude<keyof Answer, 'count' | 'size'>
 export type FrameSpec = NonNullable<Answer[FrameName]>
 

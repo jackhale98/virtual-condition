@@ -12,7 +12,7 @@ import type { Act, ActView, AimPlan, Slider } from './types'
 
 /** Everything the bench needs to know about the part and the machine that it shines a beam into. */
 export function aimPlan({ problem, machine }: Pick<Puzzle, 'problem' | 'machine'>): AimPlan {
-  const { reference, player: { feature }, requirements } = problem
+  const { reference, player: { features: [feature] }, requirements } = problem
   const need = requirements.find((r) => r.type === 'aims-at')
   if (!need || !machine || !isKit(machine) || !machine.beam || !reference.thickness) throw new Error('A beam needs a machine with a mark in it')
   const plan = builtPlan(reference, feature)
@@ -30,7 +30,7 @@ function aimSliders(view: AimView, part: Part, feature: string, made: BuiltMade,
 /** The player controls one bore with a beam along it, which has to hit a mark far away. */
 export function aimAct(puzzle: Puzzle): Act {
   const { problem, names } = puzzle
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const plan = aimPlan(puzzle)
   const { letters, machine } = plan
   const views: ActView[] = [

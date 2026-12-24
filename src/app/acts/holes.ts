@@ -11,7 +11,7 @@ import type { Act, HolesPlan, Slider } from './types'
 
 /** The player controls a pattern of holes that goes over pins. */
 export function holesAct({ problem, names }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const mate = problem.parts.find((p) => p.id !== problem.player.part)
   const bolts = problem.requirements.find((r) => r.type === 'bolts-through')
   const pins = mate?.features.find((f) => f.kind === 'cylinders')

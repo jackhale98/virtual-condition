@@ -14,7 +14,7 @@ import { beamPath } from '../../src/stage/aim-film'
 
 const [puzzle] = entries.map((e) => e.puzzle).filter((p) => p.problem.requirements.some((r) => r.type === 'aims-at'))
 if (!puzzle) throw new Error('No beam')
-const { problem: { player: { feature } } } = puzzle
+const { problem: { player: { features: [feature] } } } = puzzle
 const plan = aimPlan(puzzle)
 const act = actFor(puzzle)
 const at = (value: number, letters = 'ABC') => ({ value, datums: [...letters].map((letter) => ({ letter })) })

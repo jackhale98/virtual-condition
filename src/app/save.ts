@@ -1,9 +1,12 @@
 import { z } from 'zod'
 import type { Puzzle } from '../puzzle/load'
-import { answer as answerInFile } from '../puzzle/schema'
+import { asWritten, drawnOn } from '../puzzle/answers'
+import { type Answer, answer as answerInFile, type Drawn } from '../puzzle/schema'
 
 /** A puzzle file writes a size as [min, max], but an answer in play holds it by name. */
-const answer = answerInFile.extend({ size: z.object({ min: z.number(), max: z.number() }).optional() })
+const one = answerInFile.extend({ size: z.object({ min: z.number(), max: z.number() }).optional() })
+/** Where a puzzle has several features for the player, there is one for each of them, by its name. */
+const answer = z.union([one, z.record(z.string(), one)])
 
 /** What the player says of each shop's drawing, by its name, and the part on the bench that shows it. */
 const order = z.record(z.string(), z.object({ claim: z.enum(['order', 'unsafe', 'wasteful']), made: z.record(z.string(), z.number()).optional() }))
@@ -19,12 +22,13 @@ const attempt = z.object({
 })
 const progress = z.object({ draft: answer, tries: z.array(attempt), solved: z.boolean(), order: order.optional().catch(undefined) })
 
-/** One drawing the player released, and what came of it. */
 export type Order = z.output<typeof order>
-export type Try = z.output<typeof attempt>
-export type Progress = z.output<typeof progress>
+type Kept = z.output<typeof progress>
+/** One drawing the player released, and what came of it. */
+export type Try = Omit<Kept['tries'][number], 'answer'> & { answer: Drawn }
+export type Progress = Omit<Kept, 'draft' | 'tries'> & { draft: Drawn; tries: Try[] }
 /** `read` lists the handbook pages the player has opened. */
-export type Save = { version: 1; puzzles: Record<string, Progress>; read: string[] }
+export type Save = { version: 1; puzzles: Record<string, Kept>; read: string[] }
 
 export const emptySave: Save = { version: 1, puzzles: {}, read: [] }
 
@@ -55,11 +59,27 @@ export const writeSave = (save: Save): string => JSON.stringify(save)
 const KEY = 'virtual-condition'
 
 /** How far the player is with a puzzle, or where it starts: a blank callout, or what a colleague has drawn. */
-export const progressIn = (save: Save, { id, startsFrom = {} }: Pick<Puzzle, 'id' | 'startsFrom'>): Progress =>
-  save.puzzles[id] ?? { draft: startsFrom, tries: [], solved: false }
+export function progressIn(save: Save, { id, startsFrom = {}, problem: { player: { features } } }: Saved): Progress {
+  const kept = save.puzzles[id]
+  const on = (written: Answer | Drawn) => drawnOn(features, written)
+  try {
+    if (kept) return { ...kept, draft: on(kept.draft), tries: kept.tries.map((t) => ({ ...t, answer: on(t.answer) })) }
+  } catch {
+    // It was drawn on features that this puzzle no longer has.
+  }
+  return { draft: on(startsFrom), tries: [], solved: false }
+}
+
+type Saved = Pick<Puzzle, 'id' | 'startsFrom'> & { problem: Pick<Puzzle['problem'], 'player'> }
+
+/** The save with this in it. */
+export function withProgress(save: Save, { id, problem: { player: { features } } }: Saved, { draft, tries, ...rest }: Progress): Save {
+  const kept: Kept = { ...rest, draft: asWritten(features, draft), tries: tries.map((t) => ({ ...t, answer: asWritten(features, t.answer) })) }
+  return { ...save, puzzles: { ...save.puzzles, [id]: kept } }
+}
 
 /** Browser storage can be missing or full. The game still works then, without saving. */
-export function loadProgress(puzzle: Pick<Puzzle, 'id' | 'startsFrom'>): Progress {
+export function loadProgress(puzzle: Saved): Progress {
   try {
     return progressIn(readSave(localStorage.getItem(KEY)).save, puzzle)
   } catch {
@@ -76,8 +96,8 @@ function update(change: (save: Save) => Save): void {
   }
 }
 
-export function storeProgress(id: string, value: Progress): void {
-  update((save) => ({ ...save, puzzles: { ...save.puzzles, [id]: value } }))
+export function storeProgress(puzzle: Saved, value: Progress): void {
+  update((save) => withProgress(save, puzzle, value))
 }
 
 export function loadRead(): readonly string[] {

@@ -14,7 +14,7 @@ export function PlateDrawing(props: DrawingProps) {
   const title = useId()
   const profileY = at.profile ? at.profile.y + at.profile.shape.height / 2 : 0
   const pins = pattern.material === 'external'
-  const yours = own === pattern.id
+  const yours = own?.includes(pattern.id)
   const [first, , , last] = holes as [Vec2, Vec2, Vec2, Vec2]
   const xs = [...new Set(holes.map(([x]) => x))].sort((a, b) => a - b)
   const ys = [...new Set(holes.map(([, y]) => y))].sort((a, b) => a - b)

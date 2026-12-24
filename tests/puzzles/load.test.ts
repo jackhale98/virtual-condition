@@ -68,7 +68,7 @@ describe('a puzzle that starts from a drawing someone else made', () => {
   const from = (drawn: string) => loadPuzzle(change(seal, /^reference:/m, `starts_from: ${drawn}\nreference:`))
 
   it('has that drawing as the first answer', () => {
-    expect(from('{ flatness: { value: 0.05, attach: size, datums: [] } }').startsFrom).toEqual({ flatness: { value: 0.05, attach: 'size', datums: [] } })
+    expect(from('{ flatness: { value: 0.05, attach: size, datums: [] } }').startsFrom).toEqual({ face: { flatness: { value: 0.05, attach: 'size', datums: [] } } })
     expect(loadPuzzle(seal).startsFrom).toBeUndefined()
   })
 
@@ -168,8 +168,9 @@ describe('a puzzle where only the datums can be changed', () => {
   it('starts from a drawing with everything else on it already', () => {
     const { player, startsFrom, reference } = loadPuzzle(hinge)
     expect(player.only).toBe('datums')
-    expect(startsFrom?.position?.datums).toHaveLength(3)
-    expect(startsFrom?.position?.value).toBe(reference.position?.value)
+    const [drawnFirst, best] = [startsFrom?.['pin-hole']?.position, reference['pin-hole']?.position]
+    expect(drawnFirst?.datums).toHaveLength(3)
+    expect(drawnFirst?.value).toBe(best?.value)
     expect(() => loadPuzzle(change(hinge, drawn, ''))).toThrow(/starts_from/)
     expect(() => loadPuzzle(change(hinge, drawn, drawn.replace('0.1', '0.2')))).toThrow(/differ in something else/)
     expect(() => loadPuzzle(change(hinge, drawn, drawn.replace('modifier: M, ', '')))).toThrow(/differ in something else/)
@@ -277,5 +278,70 @@ describe('a puzzle where the player chooses between finished drawings', () => {
     if (!machine || !isKit(machine)) throw new Error('No machine')
     expect(machine.sheet.notes.join(' ')).toContain('8.5')
     expect(() => loadPuzzle(change(rail, /^ {2}- min_wall.*\n/m, '  - max_offset: { part: fuel-rail, feature: bore, limit: 0.3 }\n'))).toThrow(/min_wall/)
+  })
+})
+
+describe('a puzzle where the player controls several features of one part', () => {
+  const SHAFT = `
+id: p16-shaft
+title: Shaft
+standard: ASME-Y14.5-2018
+teaches: [circular-runout]
+brief: A shaft.
+parts:
+  shaft:
+    use: stepped-shaft
+    profile: 0.3
+    journals: { size: [39.98, 40], long: 40, runout: 0.01 }
+    steps:
+      - { called: neck, size: [44.84, 45], long: 30 }
+      - { across: 50, long: 150 }
+      - { called: drum, size: [59.9, 60], long: 110 }
+player: { part: shaft, feature: [neck, drum], tools: [circular-runout, total-runout] }
+must_hold:
+  - max_fim: { part: shaft, feature: neck, over: any-one-section, limit: 0.05 }
+  - max_fim: { part: shaft, feature: drum, over: whole-surface, limit: 0.08 }
+batch:
+  neck: { kind: turned, seed: 1, count: 300, size: [44.86, 44.98], eccentric_spread: 0.007, taper_spread: 0.05 }
+  drum: { kind: turned, seed: 2, count: 300, size: [59.92, 59.98], eccentric_spread: 0.007, taper_spread: 0.01 }
+reference:
+  neck: { circular-runout: { value: 0.05, datums: [A-B] } }
+  drum: { total-runout: { value: 0.08, datums: [A-B] } }
+expect:
+  - { answer: { neck: { total-runout: { value: 0.05, datums: [A-B] } }, drum: { total-runout: { value: 0.08, datums: [A-B] } } }, outcome: wasteful }
+`
+  const runout = (kind: 'circular-runout' | 'total-runout', value: number): Answer => ({ [kind]: { value, datums: [{ letter: 'A-B' }] } })
+
+  it('has an answer for each of them, by its name', () => {
+    const puzzle = loadPuzzle(SHAFT)
+    expect(puzzle.problem.player.features).toEqual(['neck', 'drum'])
+    expect(puzzle.reference).toEqual({ neck: runout('circular-runout', 0.05), drum: runout('total-runout', 0.08) })
+    expect(Object.keys(puzzle.problem.batch)).toEqual(['neck', 'drum'])
+    const judge = createJudge(puzzle.problem)
+    expect(judge(answerToPart(puzzle, puzzle.reference)).outcome).toBe('solved')
+    expect(judge(answerToPart(puzzle, { ...puzzle.reference, drum: runout('total-runout', 0.09) })).margin).toBeCloseTo(-0.01, 6)
+    // Whatever is left out is blank.
+    expect(findLoose(answerToPart(puzzle, { neck: runout('circular-runout', 0.05) })).map((l) => l.feature)).toEqual(['drum'])
+    expect(findLoose(answerToPart(puzzle, {})).map((l) => l.feature)).toEqual(['neck', 'drum'])
+  })
+
+  it('says which of them each frame is on, everywhere', () => {
+    expect(() => answerToPart(loadPuzzle(SHAFT), runout('circular-runout', 0.05))).toThrow(/neck or drum/)
+    expect(() => loadPuzzle(change(SHAFT, /^ {2}drum: \{ total.*\n/m, ''))).toThrow(/drum/)
+    expect(() => loadPuzzle(change(SHAFT, '  drum: { total', '  dram: { total'))).toThrow(/dram/)
+    expect(() => loadPuzzle(change(SHAFT, '  drum: { kind', '  dram: { kind'))).toThrow(/dram/)
+    expect(() => loadPuzzle(change(SHAFT, 'feature: [neck, drum]', 'feature: [neck, neck]'))).toThrow(/twice/)
+    expect(() => loadPuzzle(change(SHAFT, 'feature: [neck, drum]', 'feature: [neck, disc]'))).toThrow(/disc/)
+  })
+
+  it('can start from a drawing with something on each of them', () => {
+    const from = (drawn: string) => loadPuzzle(change(SHAFT, /^reference:/m, `starts_from: ${drawn}\nreference:`))
+    expect(from('{ neck: { total-runout: { value: 0.05, datums: [A-B] } } }').startsFrom).toEqual({ neck: runout('total-runout', 0.05), drum: {} })
+    expect(() => from('{ neck: { flatness: { value: 0.05, datums: [] } } }')).toThrow(/flatness/)
+    expect(() => from('{ neck: {}, drum: {} }')).toThrow(/starts_from/)
+  })
+
+  it('reads a frame that is misspelled as a mistake in the file', () => {
+    expect(() => loadPuzzle(change(SHAFT, 'neck: { circular-runout', 'neck: { circular-runoff'))).toThrow(/circular-runoff/)
   })
 })

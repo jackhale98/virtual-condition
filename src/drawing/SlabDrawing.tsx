@@ -12,7 +12,7 @@ export function SlabDrawing(props: DrawingProps) {
   const { own: { box, id }, callout, text, leads, boxes, beside, past, datum } = at
   const title = useId()
   const name = part.id.replaceAll('-', ' ')
-  const yours = ownId === id
+  const yours = ownId?.includes(id)
   const target = yours && onAttach
   const [right, foot] = [box.x + box.width, box.y + box.height]
   const [middle, level] = [box.x + box.width / 2, datum.at[1]]

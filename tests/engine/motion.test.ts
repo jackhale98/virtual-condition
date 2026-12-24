@@ -27,7 +27,7 @@ const judge = createJudge(puzzle.problem)
 const release = (position: Partial<NonNullable<Answer['position']>>, count = 4) => {
   const drawing = answerToPart(puzzle, { count, position: { value: 0.2, datums: [{ letter: 'A' }], ...position } })
   const verdict = judge(drawing)
-  return { drawing, verdict, steps: releaseSteps(drawing, puzzle.player.feature, verdict) }
+  return { drawing, verdict, steps: releaseSteps(drawing, puzzle.problem.player.features[0], verdict) }
 }
 const kinds = (r: ReturnType<typeof release>) => r.steps.map((s) => s.kind)
 
@@ -147,8 +147,8 @@ describe('the good part a wasteful drawing rejects', () => {
     const { drawing, verdict } = release({})
     const { rejected } = verdict
     if (!rejected) throw new Error('Expected a rejected part')
-    expect(inspect(drawing, puzzle.player.feature, rejected)).toBe(false)
-    expect(inspect(puzzle.problem.reference, puzzle.player.feature, rejected)).toBe(true)
+    expect(inspect(drawing, puzzle.problem.player.features[0], rejected)).toBe(false)
+    expect(inspect(puzzle.problem.reference, puzzle.problem.player.features[0], rejected)).toBe(true)
   })
 
   it('is only given when the drawing is wasteful', () => {

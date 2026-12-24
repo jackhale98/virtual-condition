@@ -78,8 +78,8 @@ describe('a half that is held by its face and two holes', () => {
 
   const need = { type: 'closes-on' as const, part: 'molded half', feature: 'tested', size: { min: 35.95, max: 36 }, play: 0.45 }
   const problem: Problem = {
-    parts: [moldedHalf([profile('ABC', { value: 0.2, unequal: 0.05 })])], player: { part: 'molded half', feature: 'tested' }, requirements: [need],
-    batch: { kind: 'edge', seed: 3, count: 400, offsetMean: -0.05, offsetSpread: 0.05, waviness: 0.01 },
+    parts: [moldedHalf([profile('ABC', { value: 0.2, unequal: 0.05 })])], player: { part: 'molded half', features: ['tested'] }, requirements: [need],
+    batch: { tested: { kind: 'edge', seed: 3, count: 400, offsetMean: -0.05, offsetSpread: 0.05, waviness: 0.01 } },
     reference: moldedHalf([profile('ABC', { value: 0.2, unequal: 0.05 })]), solvedAt: 0.95,
   }
   const judge = createJudge(problem)

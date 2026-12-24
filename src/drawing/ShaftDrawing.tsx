@@ -12,7 +12,7 @@ export function ShaftDrawing(props: DrawingProps) {
   const at = useMemo(() => layoutShaft(part, width, height), [part, width, height])
   const { own: { box, id }, journals, callout, text, lines, axis, boxes } = at
   const title = useId()
-  const yours = ownId === id
+  const yours = ownId?.includes(id)
   const target = yours && onAttach
   const [first, last] = journals as [PlacedJournal, PlacedJournal]
   const foot = box.y + box.height

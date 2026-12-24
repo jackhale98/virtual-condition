@@ -113,6 +113,9 @@ export type Opening = { at: Vec2; radius: number; from: number; to: number }
 /** A place along a turned part: how far in from its end, and the radius there. */
 export type Turned = readonly Vec2[]
 
+/** One length of a stepped shaft. The largest it may be across, how long it is, and the feature on it, if it has one. */
+export type ShaftStep = { across: number; long: number; feature?: string }
+
 /**
  * One half of a housing, as it lies on its back with its open face up. The `barrel` has the groove in it, the groove's
  * axis is halfway up it, and the back of it has corners of radius `round`. The `grip` hangs from its underside: corners
@@ -139,6 +142,8 @@ export type Looks =
   | { general: number; rail: Rail }
   | { layers: readonly Layer[]; openings?: readonly Opening[] }
   | { general: number; ends: { top: Turned; foot: Turned } }
+  /** From one end to the other. The model also gives how long each of its features is. */
+  | { general: number; steps: readonly ShaftStep[] }
   | { general: number; holes: readonly { at: Vec2; radius: number }[] }
 
 export type Part = {
@@ -173,13 +178,19 @@ export type Section = { size: number; offset: Vec2 }
  */
 export type SlabState = { face: readonly number[]; back: readonly number[] }
 
-/** The manufactured condition of the one feature the player controls. */
+/** The manufactured condition of one feature that the player controls. */
 export type FeatureState =
   /** `others` are the locked holes of the same part that this one is judged with, by feature. */
   | { kind: 'cylinders'; cylinders: CylinderState[]; others?: Readonly<Record<string, CylinderState>> }
   | { kind: 'edge'; offsets: EdgeState }
   | { kind: 'turned'; sections: Section[] }
   | ({ kind: 'slab' } & SlabState)
+
+/** One manufactured part: the condition of each feature that the player controls, by its name. */
+export type Made = Readonly<Record<string, FeatureState>>
+
+/** The names of the features of one part that are the player's. Most puzzles have one. */
+export type Features = readonly [string, ...string[]]
 
 /** How far one edge may stand proud of another, or sit back from it. */
 export type StepLimit = { proud: number; recessed: number }
@@ -235,10 +246,12 @@ export type BatchSpec = { seed: number; count: number } & (
 
 export type Problem = {
   parts: Part[]
-  /** The part and feature the player controls. */
-  player: { part: string; feature: string }
+  /** The part the player controls, and which of its features. */
+  player: { part: string; features: Features }
+  /** With several features, each of these is about one of them. */
   requirements: Requirement[]
-  batch: BatchSpec
+  /** What the shop makes of each of those features. The first part has the first state of each, and so on. */
+  batch: Readonly<Record<string, BatchSpec>>
   /** The player's part, completed with the reference answer. */
   reference: Part
   /** Score at or above which a working drawing counts as solved. */

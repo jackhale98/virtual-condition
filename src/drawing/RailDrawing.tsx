@@ -16,7 +16,7 @@ export function RailDrawing(props: DrawingProps) {
     <FramePick key={placed.control.id} placed={placed} to={yours && onSelect ? 'edit' : 'look'} onPick={yours && onSelect ? onSelect : onLook} selected={selected} stacked={sizes[of].frames.length > 1} />
   ))
   const words = (of: keyof typeof sizes) => <text x={sizes[of].x} y={sizes[of].y} fontSize={text + 1}>{sizes[of].words}</text>
-  const yours = own === BORE
+  const yours = own?.includes(BORE) ?? false
   return (
     <svg width={width} height={height} viewBox={`0 0 ${at.width} ${at.height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
       <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')}: ${sizes.outside.words} outside, ${at.long.text} long, with a bore of ${sizes.bore.words} through all of it`}</title>

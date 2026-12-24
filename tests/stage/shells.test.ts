@@ -13,7 +13,7 @@ import { matrixOf, ShellsScenery } from '../../src/stage/shells-scenery'
 const puzzles = entries.map((e) => e.puzzle).filter((p) => p.problem.requirements.some((r) => r.type === 'closes-on'))
 const [puzzle] = puzzles
 if (!puzzle) throw new Error('No puzzle with two halves')
-const { feature } = puzzle.problem.player
+const [feature] = puzzle.problem.player.features
 const answer = (value: number, unequal?: number): Answer => ({ 'profile-of-a-surface': { value, ...(unequal !== undefined && { unequal }), datums: ['A', 'B', 'C'].map((letter) => ({ letter })) } })
 const act = shellsAct(puzzle)
 const judge = createJudge(puzzle.problem)

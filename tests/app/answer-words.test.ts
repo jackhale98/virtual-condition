@@ -9,8 +9,8 @@ const placeName = (attach: 'size' | 'surface') => (attach === 'size' ? 'thicknes
 
 it('says where a frame is when that is not where it usually goes, so that two tries can be told apart', () => {
   const flat = { value: 0.05, datums: [] }
-  expect(answerWords(seal, { flatness: flat }, false, placeName)).toBe('Flatness 0.05, no datums')
-  expect(answerWords(seal, { flatness: { ...flat, attach: 'surface' } }, false, placeName)).toBe('Flatness 0.05, no datums')
-  expect(answerWords(seal, { flatness: { ...flat, attach: 'size' } }, false, placeName)).toBe('Flatness 0.05, no datums, on the thickness')
+  expect(answerWords(seal, { face: { flatness: flat } }, false, placeName)).toBe('Flatness 0.05, no datums')
+  expect(answerWords(seal, { face: { flatness: { ...flat, attach: 'surface' } } }, false, placeName)).toBe('Flatness 0.05, no datums')
+  expect(answerWords(seal, { face: { flatness: { ...flat, attach: 'size' } } }, false, placeName)).toBe('Flatness 0.05, no datums, on the thickness')
   expect(answerWords(seal, {}, false, placeName)).toBe('No frame')
 })

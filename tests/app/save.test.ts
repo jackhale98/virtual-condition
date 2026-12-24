@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptySave, progressIn, readSave, type Save, writeSave } from '../../src/app/save'
+import { emptySave, progressIn, readSave, type Save, withProgress, writeSave } from '../../src/app/save'
 
 const save: Save = {
   version: 1,
@@ -54,12 +54,28 @@ describe('saved progress', () => {
 })
 
 describe('where a puzzle starts', () => {
-  const drawn = { flatness: { value: 0.05, attach: 'size' as const, datums: [] } }
+  const flat = { flatness: { value: 0.05, attach: 'size' as const, datums: [] } }
+  const puzzle = (...features: [string, ...string[]]) => ({ id: 'p03', problem: { player: { part: 'head', features } } })
 
   it('is what a colleague drew, until the player changes it', () => {
-    expect(progressIn(emptySave, { id: 'p03', startsFrom: drawn })).toEqual({ draft: drawn, tries: [], solved: false })
-    expect(progressIn(emptySave, { id: 'p03' }).draft).toEqual({})
-    const changed = { draft: {}, tries: [], solved: false }
-    expect(progressIn({ ...emptySave, puzzles: { p03: changed } }, { id: 'p03', startsFrom: drawn })).toEqual(changed)
+    const colleague = { ...puzzle('face'), startsFrom: { face: flat } }
+    expect(progressIn(emptySave, colleague)).toEqual({ draft: { face: flat }, tries: [], solved: false })
+    expect(progressIn(emptySave, puzzle('face')).draft).toEqual({ face: {} })
+    expect(progressIn({ ...emptySave, puzzles: { p03: { draft: {}, tries: [], solved: false } } }, colleague).draft).toEqual({ face: {} })
+  })
+
+  it('leaves the name of the feature out of the save where there is only one, as every save so far does', () => {
+    const progress = { draft: { face: flat }, tries: [{ answer: { face: {} }, outcome: 'jams' as const, margin: -0.1 }], solved: true }
+    const kept = withProgress(emptySave, puzzle('face'), progress)
+    expect(kept.puzzles).toEqual({ p03: { draft: flat, tries: [{ answer: {}, outcome: 'jams', margin: -0.1 }], solved: true } })
+    expect(progressIn(readSave(writeSave(kept)).save, puzzle('face'))).toEqual(progress)
+  })
+
+  it('has the name of each feature where there are several', () => {
+    const progress = { draft: { seal: flat, drum: {} }, tries: [{ answer: { seal: {}, drum: flat }, outcome: 'sent-back' as const }], solved: false }
+    const kept = withProgress(emptySave, puzzle('seal', 'drum'), progress)
+    expect(progressIn(readSave(writeSave(kept)).save, puzzle('seal', 'drum'))).toEqual(progress)
+    // A save from before the puzzle had these features cannot be put on them, so it starts again.
+    expect(progressIn(kept, puzzle('seal', 'sleeve')).draft).toEqual({ seal: {}, sleeve: {} })
   })
 })

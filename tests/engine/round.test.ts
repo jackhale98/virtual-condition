@@ -138,9 +138,9 @@ describe('what a round feature needs on its drawing', () => {
 describe('a pin and its bushing', () => {
   const bushing: Part = { ...rod([], { min: 10, max: 10.1 }), id: 'bushing', features: rod([], { min: 10, max: 10.1 }).features.map((f) => (f.kind === 'cylinders' ? { ...f, material: 'internal' as const } : f)) }
   const judge = createJudge({
-    parts: [bushing, rod([], { min: 9.8, max: 9.9 })], player: { part: 'rod', feature: 'tested' },
+    parts: [bushing, rod([], { min: 9.8, max: 9.9 })], player: { part: 'rod', features: ['tested'] },
     requirements: [{ type: 'passes-through', part: 'rod', feature: 'tested', opening: 'bushing' }, { type: 'max-clearance', parts: ['rod', 'bushing'], limit: 0.15 }],
-    batch: { kind: 'pin', seed: 1, count: 500, size: { min: 9.93, max: 10.02 }, bendSpread: 0.005, leanSpread: 0 },
+    batch: { tested: { kind: 'pin', seed: 1, count: 500, size: { min: 9.93, max: 10.02 }, bendSpread: 0.005, leanSpread: 0 } },
     reference: rod([], { min: 9.95, max: 10 }), solvedAt: 0.95,
   })
   const at = (min: number, max: number) => judge(rod([], { min, max }))

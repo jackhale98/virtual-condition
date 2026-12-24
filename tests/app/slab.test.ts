@@ -23,7 +23,7 @@ const share = fc.double({ min: 0, max: 1, noNaN: true })
 const places = Array.from({ length: 41 }, (_, i) => i / 20 - 1)
 
 const live = (puzzle: Puzzle, answer: Answer) => {
-  const { feature } = puzzle.problem.player
+  const [feature] = puzzle.problem.player.features
   const part = answerToPart(puzzle, answer)
   const plan = slabPlan(puzzle.problem.reference, feature)
   const shape = slabShapeFor(part, feature, plan)

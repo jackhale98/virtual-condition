@@ -1,4 +1,4 @@
-import type { Control, Part, SizeLimits } from '../engine'
+import type { Control, Part, ShaftStep, SizeLimits, TurnedSurface } from '../engine'
 import { totalRunout } from './callouts'
 
 const about = (length: number, by: number): SizeLimits => ({ min: length - by, max: length + by })
@@ -21,3 +21,42 @@ export function shaftInBearings({ id, size, controls }: { id: string; size: Size
     controls: [totalRunout('left-journal', 0.01, 'A-B'), totalRunout('right-journal', 0.01, 'A-B'), ...controls],
   }
 }
+
+/** One length between the two journals. With an `id` it is a surface with its own size limits, and without one it is only there to be drawn. */
+export type StepRecipe = { long: number } & ({ id: string; size: SizeLimits } | { across: number })
+export type SteppedRecipe = {
+  id: string
+  /** For every surface that no other frame is on. It also says how long each length is. */
+  profile: number
+  /** The two ends, which turn in bearings. `runout` is what holds them to the axis they make together. */
+  journals: { size: SizeLimits; long: number; runout: number }
+  /** From left to right. */
+  steps: readonly StepRecipe[]
+  controls: Control[]
+}
+export const [LEFT, RIGHT] = ['left-journal', 'right-journal'] as const
+
+/** A shaft that turns in two bearings, with any number of lengths between them. Both journals together are its datum axis, A-B. */
+export function steppedShaft({ id, profile, journals: { size, long, runout }, steps, controls }: SteppedRecipe): Part {
+  const names = steps.flatMap((s) => ('id' in s ? [s.id] : []))
+  const twice = names.find((name, i) => names.indexOf(name) !== i || name === LEFT || name === RIGHT)
+  if (twice) throw new Error(`Two surfaces of ${id} are called ${twice}`)
+  const end = (feature: string): ShaftStep => ({ across: size.max, long, feature })
+  const surface = (feature: string, limits: SizeLimits): TurnedSurface => ({ kind: 'turned', id: feature, size: limits })
+  return {
+    id,
+    features: [surface(LEFT, size), ...steps.flatMap((s) => ('id' in s ? [surface(s.id, s.size)] : [])), surface(RIGHT, size)],
+    datumFeatures: [
+      { letter: 'A', feature: LEFT, attach: 'size' },
+      { letter: 'B', feature: RIGHT, attach: 'size' },
+    ],
+    seating: ['A-B'],
+    looks: { general: profile, steps: [end(LEFT), ...steps.map((s): ShaftStep => ('id' in s ? { across: s.size.max, long: s.long, feature: s.id } : s)), end(RIGHT)] },
+    controls: [totalRunout(LEFT, runout, 'A-B'), totalRunout(RIGHT, runout, 'A-B'), ...controls],
+  }
+}
+
+export type SteppedBody = { general: number; steps: readonly ShaftStep[] }
+
+/** The lengths of a stepped shaft, or nothing if a part is not one. */
+export const steppedOf = ({ looks }: Part): SteppedBody | undefined => (looks && 'steps' in looks ? looks : undefined)

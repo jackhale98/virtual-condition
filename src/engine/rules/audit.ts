@@ -146,11 +146,14 @@ export function findLoose(part: Part): Loose[] {
       return loose('Nothing holds its members to each other.')
     }
     if (feature.kind === 'cylinders' && feature.material === 'external' && !feature.height) return loose('Nothing says how far it stands out.')
-    if (feature.kind === 'turned' && !feature.length) return loose('Nothing says how long it is.')
+    if (feature.kind === 'turned' && !feature.length && !modelled(part, feature.id)) return loose('Nothing says how long it is.')
     if (feature.kind === 'plane' && feature.normal === 'z' && !part.thickness) return loose('Nothing says how thick the part is.')
     return []
   }), ...looseLooks(part)]
 }
+
+/** Whether the general profile says how long a step of a shaft is, because the model has it. */
+const modelled = ({ looks }: Part, id: string): boolean => looks !== undefined && 'steps' in looks && looks.steps.some((s) => s.feature === id)
 
 /** Nothing is judged by what is only drawn, but its general profile still has to say where it is across the part. */
 function looseLooks({ looks, ...part }: Part): Loose[] {
@@ -158,5 +161,5 @@ function looseLooks({ looks, ...part }: Part): Loose[] {
   const held = stoppedBy(part, part.datumFeatures.map((d) => d.letter))
   // The ends of a round part are round themselves, but what stands on one side of it must not turn about its axis.
   if (held.has('x') && held.has('y') && (!('rail' in looks) || held.has('w'))) return []
-  return [{ feature: 'rail' in looks ? 'outlets' : 'holes' in looks ? 'holes' : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
+  return [{ feature: 'rail' in looks ? 'outlets' : 'holes' in looks ? 'holes' : 'steps' in looks ? 'steps' : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
 }

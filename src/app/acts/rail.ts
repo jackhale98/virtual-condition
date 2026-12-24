@@ -15,7 +15,7 @@ import type { Act, ActView, Chosen, RailPlan, Slider } from './types'
 export function railPlan({ problem: { reference, player, requirements }, machine }: Pick<Puzzle, 'problem' | 'machine'>): RailPlan {
   const body = railOf(reference)
   const need = requirements.find((r) => r.type === 'min-wall')
-  if (!body || !need || player.feature !== body.bore.id) throw new Error(`On ${reference.id} only the bore can be the player's, and it needs a wall to keep`)
+  if (!body || !need || player.features[0] !== body.bore.id) throw new Error(`On ${reference.id} only the bore can be the player's, and it needs a wall to keep`)
   if (!machine || !isKit(machine)) throw new Error('A rail needs a machine that it feeds')
   const on = (feature: string) => reference.datumFeatures.find((d) => d.feature === feature)?.letter ?? ''
   return { body, letters: { axis: on(OUTSIDE), end: on(END), feet: on(FEET) }, limit: need.limit, machine }
@@ -52,7 +52,7 @@ export function railSliders(view: RailView, part: Part, made: RailMade, plan: Ra
 /** The bore along a rail, which has to leave enough of a wall all the way. */
 export function railAct(puzzle: Puzzle): Act {
   const { problem, names, quotes = [], reference } = puzzle
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const plan = railPlan(puzzle)
   const { letters, body, limit, machine } = plan
   const trial = createTrial(problem)

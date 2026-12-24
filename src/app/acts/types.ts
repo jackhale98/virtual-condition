@@ -86,7 +86,8 @@ export type Act = {
   counted: boolean
   /** What to do once a control has been picked, or a place for it. */
   whereTo: string
-  placeName: (attach: 'size' | 'surface') => string
+  /** `on` is the feature it is on, where the player controls several. */
+  placeName: (attach: 'size' | 'surface', on?: string) => string
   desk: (part: Part, view: string, chosen: Chosen, small: boolean) => Desk
   film: (drawing: Part, verdict: Verdict) => Film | undefined
   verdict: (verdict: Verdict, drawing: Part) => ShopNote

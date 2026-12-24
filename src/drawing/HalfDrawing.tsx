@@ -10,7 +10,7 @@ export function HalfDrawing(props: DrawingProps) {
   const at = useMemo(() => layoutHalf(part, width, height), [part, width, height])
   const { text, boxes, leads, side, radius, groove, section, frames } = at
   const title = useId()
-  const yours = own === part.features.find((f) => f.kind === 'cradle')?.id
+  const yours = part.features.some((f) => f.kind === 'cradle' && own?.includes(f.id))
   const lead = (name: string) => { const points = leads[name]; return points && <Leader points={points} /> }
   const thick = at.sizes[0]?.text ?? ''
   return (

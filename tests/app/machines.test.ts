@@ -90,7 +90,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
 describe('the sliders of a part whose size the player sets', () => {
   it.each(played.map((p) => [p.name, p] as const).filter(([, p]) => p.puzzle.player.sets_size))('stay between its limits: %s', (_name, { puzzle, drawing }) => {
     const act = actFor(puzzle)
-    const size = drawing.features.find((f) => f.id === puzzle.problem.player.feature)
+    const size = drawing.features.find((f) => f.id === puzzle.problem.player.features[0])
     if (!size || !('size' in size)) throw new Error('No size')
     for (const wild of [-100, 1000]) {
       const [first] = act.desk(drawing, act.views[0]?.id ?? '', { size: wild }, false).sliders

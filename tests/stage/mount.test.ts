@@ -33,7 +33,7 @@ it('has a row to look at', () => { expect(rows.length).toBeGreaterThan(0) })
 describe.each(cases)('%s', (_name, puzzle, letters) => {
   const plan = mountPlan(puzzle)
   const { shape } = plan
-  const { feature } = puzzle.problem.player
+  const [feature] = puzzle.problem.player.features
 
   it('keeps metal around the hole wherever the rules are', () => {
     const part = drawn(puzzle, letters)
@@ -72,7 +72,7 @@ describe('the film of a row', () => {
     const drawing = drawn(puzzle, order, value)
     const verdict = createJudge(puzzle.problem)(drawing)
     if (verdict.worst?.type !== 'lines-up') throw new Error('Not judged')
-    const steps = releaseSteps(drawing, puzzle.problem.player.feature, verdict)
+    const steps = releaseSteps(drawing, puzzle.problem.player.features[0], verdict)
     return { verdict, steps, film: makeMountFilm({ steps, shape, worst: { ...verdict.worst, margin: verdict.margin ?? 0 }, seats, machine }) }
   }
 

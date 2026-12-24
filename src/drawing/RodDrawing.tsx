@@ -11,7 +11,7 @@ export function RodDrawing(props: DrawingProps) {
   const at = useMemo(() => layoutRod(part, width, height), [part, width, height])
   const { own: { box, id }, view, callout, text, leads, boxes, beside, breaks: [off, on] } = at
   const title = useId()
-  const yours = ownId === id
+  const yours = ownId?.includes(id)
   const target = yours && onAttach
   const foot = box.y + box.height
   const axis = box.y + box.height / 2

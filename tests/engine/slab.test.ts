@@ -231,8 +231,8 @@ describe('what a face needs on its drawing', () => {
 
 describe('a spacer and a cover, judged and released', () => {
   const judge = createJudge({
-    parts: [spacer([])], player: { part: 'spacer', feature: 'tested' }, requirements: [{ type: 'max-variation', part: 'spacer', feature: 'tested', limit: 0.04 }],
-    batch: { kind: 'slab', seed: 1, count: 500, size: { min: 24.92, max: 25.08 }, bendSpread: 0.004, tiltSpread: 0.02 }, reference: spacer([parallel(0.04)]), solvedAt: 0.95,
+    parts: [spacer([])], player: { part: 'spacer', features: ['tested'] }, requirements: [{ type: 'max-variation', part: 'spacer', feature: 'tested', limit: 0.04 }],
+    batch: { tested: { kind: 'slab', seed: 1, count: 500, size: { min: 24.92, max: 25.08 }, bendSpread: 0.004, tiltSpread: 0.02 } }, reference: spacer([parallel(0.04)]), solvedAt: 0.95,
   })
   it('has parallelism as its answer, and flatness as a trap', () => {
     expect(judge(spacer([parallel(0.04)]))).toMatchObject({ outcome: 'solved', margin: expect.closeTo(0, 9) as number })

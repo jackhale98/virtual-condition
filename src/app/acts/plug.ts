@@ -91,7 +91,7 @@ function openingOf(requirements: readonly Requirement[], parts: readonly Part[],
 
 /** The player controls one pin, rod or boss that has to go into something round. */
 export function plugAct({ problem, names, machine: runs }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const { opening, into } = openingOf(problem.requirements, problem.parts, feature)
   const machine = runs && isKit(runs) ? runs : undefined
   const plan = plugPlan(problem.reference, feature, into, machine)

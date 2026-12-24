@@ -1,7 +1,7 @@
 import { formatMm } from '../drawing/format'
 import { ModifierIcon, SymbolIcon } from '../drawing/symbols'
 import { usualForm } from '../puzzle/load'
-import { type Change, type FrameName, type FrameSpec, swapped } from './attempt'
+import { type Edit, type FrameName, type FrameSpec, type Settle, swapped } from './attempt'
 import { Choice, Option } from './Choice'
 import { MmEntry } from './Entry'
 
@@ -15,7 +15,7 @@ export const nameOf = (frame: FrameName): string => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void; onRead: (page: string) => void; /** Whether the frame is on tapped holes, where its zone can stand above the face. */ tapped?: boolean; /** Whether everything but the datums is agreed already. */ agreed?: boolean }
+type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (edit: Edit | Settle) => void; onRead: (page: string) => void; /** Whether the frame is on tapped holes, where its zone can stand above the face. */ tapped?: boolean; /** Whether everything but the datums is agreed already. */ agreed?: boolean }
 
 /** The feature control frame the player is working on, large enough to use with a finger. */
 export function FrameEditor({ name, frame, letters, send, onRead, tapped = false, agreed = false }: Props) {
@@ -23,7 +23,7 @@ export function FrameEditor({ name, frame, letters, send, onRead, tapped = false
   const { value, modifier, datums, diameter = usualForm(name).diameter, unequal, projected } = frame
   const moved = unequal !== undefined
   const raised = projected !== undefined
-  const set = (changes: Extract<Change, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
+  const set = (changes: Extract<Edit, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
   const setDatum = (index: number, datum?: FrameSpec['datums'][number]) => {
     set({ datums: datum ? datums.map((d, i) => (i === index ? datum : d)) : datums.filter((_, i) => i !== index) })
   }

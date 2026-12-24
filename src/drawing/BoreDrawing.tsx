@@ -16,7 +16,7 @@ export function BoreDrawing(props: DrawingProps) {
   const called = bore.thread ? 'thread' : at.others.length ? 'hole' : bore.material === 'internal' ? 'bore' : 'boss'
   const all = [bore.at, ...at.others]
   const words = `${callout.count && `${callout.count} `}${callout.limits}`
-  const yours = own === bore.id
+  const yours = own?.includes(bore.id)
   const target = yours && onAttach
   const paths = (list: readonly Vec2[][]) => list.map(line).join('')
   const lead = (name: string) => { const points = leads[name]; return points && <Leader points={points} /> }

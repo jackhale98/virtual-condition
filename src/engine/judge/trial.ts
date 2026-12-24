@@ -14,8 +14,10 @@ export const shows = ({ passes, works }: Trial, fault: Fault): boolean => (fault
 
 /** Whether a part works depends on what it has to do, never on the drawing it is held against. */
 export function createTrial({ parts, player, reference, requirements }: Problem): (drawing: Part, state: FeatureState) => Trial {
-  requirePlayable(reference, player.feature)
+  const [feature, ...others] = player.features
+  if (others.length) throw new Error('A part can only be tried where the player controls one feature')
+  requirePlayable(reference, feature)
   const all = new Map([...parts.filter((p) => p.id !== player.part), reference].map((p) => [p.id, p]))
   const checks = requirements.map((r) => prepareCheck(r, all))
-  return (drawing, state) => ({ passes: inspector(drawing, player.feature)(state), works: checks.every((c) => c.works(state)) })
+  return (drawing, state) => ({ passes: inspector(drawing, feature)(state), works: checks.every((c) => c.works(state)) })
 }

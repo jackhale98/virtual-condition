@@ -18,7 +18,9 @@ type Props = {
   mate: Part | undefined
   /** What it works in, if that has a sheet of its own. */
   machine: { name: string; runs: Machine } | undefined
-  feature: string
+  /** The features that are the player's, and the one they are working on where there are several. */
+  features: readonly string[]
+  active?: string | undefined
   sheet: SheetName
   onSheet: (sheet: SheetName) => void
   placing: boolean
@@ -29,7 +31,7 @@ type Props = {
   framed: boolean
   rings: readonly string[]
   /** Left out where the player cannot put anything else on it. */
-  onAttach: ((to: AttachPoint) => void) | undefined
+  onAttach: ((to: AttachPoint, on?: string) => void) | undefined
   /** Left out where every frame is locked. */
   onSelect?: (control: string) => void
   onLook: (control: string) => void
@@ -63,7 +65,7 @@ export function sheetSize(width: number, height: number, large: false | 'fits' |
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, quotes = [], mate, machine, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
+export function Sheet({ own, quotes = [], mate, machine, features, active, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const paper = sheetSize(width, height, large)
@@ -89,7 +91,7 @@ export function Sheet({ own, quotes = [], mate, machine, feature, sheet, onSheet
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
         {width > 200 && height > 60 && <Guard watch={`${sheet} ${width} ${height}`} instead={() => <p className="undrawn">This drawing did not fit here. Try it larger, with the button above.</p>}><div className="page-zoom" style={paper.zoom !== 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
-          ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} {...(onSelect && { onSelect })} onLook={onLook} rings={rings} />
+          ? <PartDrawing part={own} width={paper.width} height={paper.height} own={features} active={active} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} {...(onSelect && { onSelect })} onLook={onLook} rings={rings} />
           : shown === 'mate' && mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />
           : machine && <MachineDrawing machine={machine.runs} width={paper.width} height={paper.height} />}</div></Guard>}
       </div>

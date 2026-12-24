@@ -2,7 +2,7 @@ import { formatMm } from '../src/drawing/format'
 import { createJudge, requireFeature, type Verdict } from '../src/engine'
 import { answerToPart, ofThickness, type Puzzle, usualForm } from '../src/puzzle/load'
 import { type Answer, type FrameName as Name, framesOf, type FrameSpec as Frame } from '../src/puzzle/schema'
-import { describeAnswer } from './describe'
+import { about, describeAnswer } from './describe'
 
 type Frames = Partial<Record<Name, Frame>>
 type Range = { min: number; max: number }
@@ -58,12 +58,28 @@ export function followed<T extends { value: number; outcome: string }>(values: r
   return found
 }
 
-/** Tries a wide grid of answers, sensible and not, and sorts them by what happens. */
+/** Best first, and with the shortest words first among equals. */
+const inOrder = (forms: readonly Form[]): Form[] => forms.toSorted((a, b) => Number(Boolean(b.solved)) - Number(Boolean(a.solved)) || b.bestScore - a.bestScore || a.words.length - b.words.length)
+
+/** Tries a wide grid of answers, sensible and not, and sorts them by what happens. With several features, each has its own grid, with the reference on the others. */
 export function sweep(puzzle: Puzzle): Sweep {
-  const { player, reference } = puzzle
   const judge = createJudge(puzzle.problem)
+  const all = puzzle.problem.player.features.map((feature) => sweepOne(puzzle, feature, judge))
+  const rules = new Map<string, Sweep['sentBack'][number]>()
+  for (const { sentBack } of all) for (const found of sentBack) rules.set(found.rule, { ...found, ...rules.get(found.rule), count: found.count + (rules.get(found.rule)?.count ?? 0) })
+  return {
+    tried: all.reduce((sum, s) => sum + s.tried, 0),
+    forms: inOrder(all.flatMap((s) => s.forms)),
+    sentBack: [...rules.values()].sort((a, b) => b.count - a.count),
+    better: all.flatMap((s) => s.better),
+  }
+}
+
+function sweepOne(puzzle: Puzzle, featureId: string, judge: ReturnType<typeof createJudge>): Sweep {
+  const { player } = puzzle
+  const reference = puzzle.reference[featureId] ?? {}
   const part = answerToPart(puzzle, {})
-  const feature = part.features.find((f) => f.id === player.feature)
+  const feature = part.features.find((f) => f.id === featureId)
   const { count, size } = reference
   // A reference of zero says nothing about which values to try, so those are taken from the bonus it can earn.
   const main = Math.max(0, ...framesOf(reference).map(([, f]) => f.value)) || (size ? round((size.max - size.min) / (player.tools.length ? 2 : 1)) : 0.2)
@@ -84,6 +100,7 @@ export function sweep(puzzle: Puzzle): Sweep {
   const shareWords: Partial<Record<number, string>> = { 0.25: 'v/4', 0.5: 'v/2', 1: 'v' }
 
   const thick = ofThickness(puzzle)
+  const say = (answer: Answer, as?: { value: string; unequal?: string | undefined }) => about(puzzle, featureId, describeAnswer(answer, thick, as))
   const sign = thick ? '' : '⌀'
   let tried = 0
   const better: Sweep['better'] = []
@@ -94,13 +111,13 @@ export function sweep(puzzle: Puzzle): Sweep {
     const known = verdicts.get(key)
     if (known) return known
     tried++
-    const verdict = judge(answerToPart(puzzle, answer))
+    const verdict = judge(answerToPart(puzzle, { ...puzzle.reference, [featureId]: answer }))
     const rule = verdict.rules[0]?.rule
     if (rule) {
       const seen = sentBack.get(rule)
-      sentBack.set(rule, seen ? { ...seen, count: seen.count + 1 } : { rule, count: 1, example: describeAnswer(answer, thick) })
+      sentBack.set(rule, seen ? { ...seen, count: seen.count + 1 } : { rule, count: 1, example: say(answer) })
     } else if (verdict.outcome !== 'jams' && (verdict.score ?? 0) > 1 + 1e-9) {
-      better.push({ words: describeAnswer(answer, thick), score: verdict.score ?? 0 })
+      better.push({ words: say(answer), score: verdict.score ?? 0 })
     }
     verdicts.set(key, verdict)
     return verdict
@@ -111,41 +128,38 @@ export function sweep(puzzle: Puzzle): Sweep {
   const follow = (write: (value: number) => Answer, exact: boolean, { unequal, words }: { unequal?: string | undefined; words?: string } = {}) => {
     const at = (value: number) => ({ value, ...attempt(write(value)) })
     if ([main, 0, values.at(-1) ?? main].every((v) => at(v).outcome === 'sent-back')) return
-    const found = exact ? followed(values, at) : values.map(at)
+    const seen = exact ? followed(values, at) : values.map(at)
     const range = (outcome: Verdict['outcome']): Range | undefined => {
-      const having = found.filter((f) => f.outcome === outcome).map((f) => f.value)
+      const having = seen.filter((f) => f.outcome === outcome).map((f) => f.value)
       return having.length ? { min: Math.min(...having), max: Math.max(...having) } : undefined
     }
-    const works = found.filter((f) => f.outcome === 'solved' || f.outcome === 'wasteful')
+    const works = seen.filter((f) => f.outcome === 'solved' || f.outcome === 'wasteful')
     if (!works.length) return
     const example = write(main)
     forms.push({
-      words: words ?? describeAnswer(example, thick, { value: 'v', unequal }), example, exact,
+      words: words === undefined ? say(example, { value: 'v', unequal }) : about(puzzle, featureId, words), example, exact,
       solved: range('solved'), wasteful: range('wasteful'), jamsFrom: range('jams')?.min,
       bestScore: Math.max(...works.map((f) => f.score ?? 0)),
     })
   }
 
-  const sorted = (): Sweep => {
-    forms.sort((a, b) => Number(Boolean(b.solved)) - Number(Boolean(a.solved)) || b.bestScore - a.bestScore || a.words.length - b.words.length)
-    return { tried, forms, sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better }
-  }
+  const found = (): Sweep => ({ tried, forms: inOrder(forms), sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better })
   const { tools, only } = puzzle.player
   /** One answer as it stands, with no value in it to follow. */
   const alone = (answer: Answer, value = main) => {
     const { outcome, score = 0 } = attempt(answer)
-    if (outcome === 'solved' || outcome === 'wasteful') forms.push({ words: describeAnswer(answer, thick), example: answer, exact: true, [outcome]: { min: value, max: value }, bestScore: score })
+    if (outcome === 'solved' || outcome === 'wasteful') forms.push({ words: say(answer), example: answer, exact: true, [outcome]: { min: value, max: value }, bestScore: score })
   }
   const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...(size && { size }), ...frames })
   // Where only the datums can be changed, there is nothing else to try.
   if (only) {
     for (const [name, frame] of framesOf(reference)) for (const datums of plain) alone(withCount(count, { [name]: { ...frame, datums } }), frame.value)
-    return sorted()
+    return found()
   }
   // Where everything is drawn already, there is only the choice.
   if (puzzle.quotes) {
-    for (const { answer } of puzzle.quotes) alone(answer, framesOf(answer)[0]?.[1].value)
-    return sorted()
+    for (const { answer } of puzzle.quotes) { const own = answer[featureId] ?? {}; alone(own, framesOf(own)[0]?.[1].value) }
+    return found()
   }
   attempt({})
   // Where the size is all there is to set, each limit is followed by itself, and then both are moved together.
@@ -183,5 +197,5 @@ export function sweep(puzzle: Puzzle): Sweep {
     }
   }
 
-  return sorted()
+  return found()
 }

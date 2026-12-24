@@ -26,7 +26,7 @@ const shares = Array.from({ length: 41 }, (_, i) => i / 40)
 
 const OPENINGS = new Map<Puzzle, SizeLimits>([[pin, { min: 10, max: 10.1 }], [rod, { min: 10.06, max: 10.06 }], [boss, { min: 12.1, max: 12.1 }]])
 const live = (puzzle: Puzzle, answer: Answer) => {
-  const { feature } = puzzle.problem.player
+  const [feature] = puzzle.problem.player.features
   const part = answerToPart(puzzle, answer)
   const plan = plugPlan(puzzle.problem.reference, feature, puzzle.problem.parts.find((p) => p.id === 'bushing'))
   const shape = plugShapeFor(part, feature, plan, OPENINGS.get(puzzle) ?? { min: 0, max: 0 })
@@ -116,7 +116,7 @@ const releases: [string, Puzzle, Answer, string, RegExp][] = [
 ]
 
 describe.each(releases)('the release of %s', (_name, puzzle, answer, outcome, title) => {
-  const { feature } = puzzle.problem.player
+  const [feature] = puzzle.problem.player.features
   const drawing = answerToPart(puzzle, answer)
   const verdict = createJudge(puzzle.problem)(drawing)
   const film = plugAct(puzzle).film(drawing, verdict)

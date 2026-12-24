@@ -1,6 +1,6 @@
 import { featureBounds } from '../bounds/bounds'
 import { controlsOn, findFeature, firstSegment } from '../model/lookup'
-import type { FeatureState, FimLimit, Part, StepLimit, Vec2 } from '../model/types'
+import type { FeatureState, FimLimit, Made, Part, StepLimit, Vec2 } from '../model/types'
 import type { Verdict } from '../judge/judge'
 import type { WorstStep } from '../judge/edge'
 import { runoutFrames } from '../judge/inspect'
@@ -73,6 +73,8 @@ export type ReleaseStep =
   | ({ kind: 'indicate' } & IndicatorReading)
   /** The worst legal surface turns against what touches it. */
   | ({ kind: 'turn' | 'turn-section' } & TurnResult)
+  /** The same for several surfaces of one part, each against what it runs in. The margin is the smallest of theirs. */
+  | { kind: 'turn-each'; needs: readonly (TurnResult & { feature: string })[]; margin: number }
   /** The worst legal face, on something perfectly flat. */
   | ({ kind: 'gap' | 'gap-section' } & GapResult)
   /** An indicator moves across the worst legal face, while the part stands on its datum. */
@@ -81,8 +83,8 @@ export type ReleaseStep =
   | ({ kind: 'close' | 'close-section' } & ThicknessResult)
   /** What the part belongs to runs, or fails to. */
   | { kind: 'work'; margin: number }
-  /** A part that works, but that this drawing rejects. */
-  | { kind: 'scrap'; state: FeatureState }
+  /** A part that works, but that this drawing rejects. `made` is all of it, where the player controls several features. */
+  | { kind: 'scrap'; state: FeatureState; made?: Made }
   /** Parts that were turned down before are measured again: how many of them this drawing takes back, and how many really work. */
   | { kind: 'sort'; back: number; fine: number; of: number }
 
@@ -107,8 +109,8 @@ export type AimResult = { miss: number; start: number; limit: number; distance: 
 /** `size` is what lies between them, `room` the largest that would fit, `play` how much room this one has across, and `open` how far apart they stay. */
 export type ShutResult = { why: 'tight' | 'loose'; size: number; room: number; play: number; limit: number; open: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
-/** How far the indicator moved, against the value in the frame. */
-export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
+/** How far the indicator moved, against the value in the frame. `feature` is there when the player controls several. */
+export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number; feature?: string }
 /** `movement` is how far the surface moves in and out in one turn. */
 export type TurnResult = FimLimit & { movement: number; margin: number }
 
@@ -164,13 +166,32 @@ function twice<K extends 'aim' | 'shut' | 'enter' | 'play' | 'offset' | 'wall' |
   return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 
-function turnSteps(drawing: Part, featureId: string, { sections, over, limit }: WorstFim, margin: number): ReleaseStep[] {
-  const checks = runoutFrames(drawing, featureId).map(({ kind, value }): ReleaseStep => {
-    const by = kind === 'circular' ? 'any-one-section' : 'whole-surface'
-    return { kind: 'indicate', over: by, reading: indicatorMovement(sections, by), allowed: value }
+function turnSteps(drawing: Part, featureId: string, worst: WorstFim, margin: number): ReleaseStep[] {
+  const result = turnResult(worst, margin)
+  return [...indicated(drawing, featureId, worst), { kind: 'turn', ...result }, { kind: 'turn-section', ...result }]
+}
+
+const turnResult = ({ sections, over, limit }: WorstFim, margin: number): TurnResult => ({ over, limit, movement: indicatorMovement(sections, over), margin })
+
+/** An indicator checks a surface against each of the frames on it. */
+const indicated = (drawing: Part, featureId: string, { sections }: WorstFim) => runoutFrames(drawing, featureId).map(({ kind, value }) => {
+  const by = kind === 'circular' ? 'any-one-section' : 'whole-surface'
+  return { kind: 'indicate', over: by, reading: indicatorMovement(sections, by), allowed: value } as const
+})
+
+/** What the stage plays where the player controls several surfaces of one shaft. Each is checked by itself, on one part that is the worst in every way at once. */
+export function releaseEach(drawing: Part, { outcome, margin, needs = [], rejected, rejectedPart }: Verdict): ReleaseStep[] {
+  if (outcome === 'sent-back' || margin === undefined) return []
+  const surfaces = needs.map(({ feature, margin: own, worst }) => {
+    if (worst.type !== 'max-fim') throw new Error(`Several features at once cannot be shown for "${worst.type}" yet`)
+    return { feature, own, worst }
   })
-  const result: TurnResult = { over, limit, movement: indicatorMovement(sections, over), margin }
-  return [...checks, { kind: 'turn', ...result }, { kind: 'turn-section', ...result }]
+  return [
+    ...seats(drawing),
+    ...surfaces.flatMap(({ feature, worst }) => indicated(drawing, feature, worst).map((step) => ({ ...step, feature }))),
+    { kind: 'turn-each', needs: surfaces.map(({ feature, own, worst }) => ({ feature, ...turnResult(worst, own) })), margin },
+    ...(rejected && rejectedPart ? [{ kind: 'scrap' as const, state: rejected, made: rejectedPart.made }] : []),
+  ]
 }
 
 function edgeSteps({ part, against, allowed }: WorstStep, margin: number): ReleaseStep[] {

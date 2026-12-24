@@ -1,6 +1,6 @@
 import type { Part, SizeLimits } from '../engine'
 import { formatMm } from '../drawing/format'
-import type { Change } from './attempt'
+import type { Edit, Settle } from './attempt'
 import { MmEntry } from './Entry'
 import { Rule } from './Rule'
 
@@ -8,7 +8,7 @@ const round = (value: number) => Math.round(value * 1000) / 1000
 const FINEST = 0.01
 
 /** `thick` is for a thickness, which has no ⌀. */
-type Props = { size: SizeLimits; thick: boolean; send: (change: Change) => void }
+type Props = { size: SizeLimits; thick: boolean; send: (edit: Edit | Settle) => void }
 
 /** The part with its size limits the right way round. While one is being typed it can pass the other for a moment. */
 export const sizesInOrder = (part: Part): Part => ({

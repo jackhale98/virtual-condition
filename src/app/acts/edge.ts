@@ -52,7 +52,7 @@ export const usualEdge: EdgeMade = { place: 0, ripple: 0.5, face: 1, thick: 0.5,
 
 /** The player controls the edge of a plate that must match the part it sits on. */
 export function edgeAct({ problem, names }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const edge = requireFeature(problem.reference, feature, 'edge')
   const letters = lettersOn(problem.reference)
   const plan: EdgePlan = { shape: edgeShape(edge, 1), letters, ends: edge.between ?? ['one end', 'the other end'] }

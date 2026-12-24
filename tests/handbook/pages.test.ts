@@ -39,8 +39,8 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
 
   // The handbook explains the tool. It must not show the answer, except where a page is about the value 0 itself.
   it('uses numbers of its own', () => {
-    for (const { puzzle } of entries.filter((e) => e.puzzle.teaches.includes(page.id))) {
-      const [own, theirs] = [page.example.callout, puzzle.reference]
+    for (const { puzzle } of entries.filter((e) => e.puzzle.teaches.includes(page.id))) for (const theirs of Object.values(puzzle.reference)) {
+      const own = page.example.callout
       if (own.count !== undefined) expect(own.count).not.toBe(theirs.count)
       for (const name of ['position', 'perpendicularity', 'straightness', 'profile-of-a-surface', 'circular-runout', 'total-runout'] as const) if (own[name]?.value && theirs[name]) expect(own[name].value).not.toBe(theirs[name].value)
       const sizes = puzzle.problem.parts.flatMap((p) => p.features.flatMap((f) => ('size' in f ? [f.size.min, f.size.max] : [])))

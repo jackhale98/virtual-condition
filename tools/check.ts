@@ -4,8 +4,8 @@ import { z } from 'zod'
 import { checkDrawing, createJudge, createTrial, type FeatureState, findLoose, rules, shows, type Verdict } from '../src/engine'
 import { formatLimits, formatMm } from '../src/drawing/format'
 import { answerToPart, loadPuzzle, ofThickness, type Puzzle } from '../src/puzzle/load'
-import { type Answer, framesOf, puzzleFile } from '../src/puzzle/schema'
-import { describeAnswer } from './describe'
+import { type Answer, type Drawn, framesOf, type PuzzleFile, readFile } from '../src/puzzle/schema'
+import { describeDrawn } from './describe'
 import { type Sweep, sweep } from './sweep'
 
 export type Checked = {
@@ -92,9 +92,9 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
   const done = (): Checked => ({ problems: [...problems, ...reviewProblems(review, undefined)], notes })
 
   let puzzle: Puzzle
-  let file: z.output<typeof puzzleFile>
+  let file: PuzzleFile
   try {
-    file = puzzleFile.parse(parse(text))
+    file = readFile(parse(text))
     puzzle = loadPuzzle(text)
   } catch (error) {
     problems.push(error instanceof z.ZodError ? z.prettifyError(error) : String(error))
@@ -111,14 +111,15 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
   }
   for (const { rule } of puzzle.expect) if (rule && !rules.some((r) => r.id === rule)) problems.push(`${rule}: no such rule.`)
 
-  // The drawings the player is given must be complete, apart from the player's own feature.
-  const { problem, player, reference } = puzzle
+  // The drawings the player is given must be complete, apart from what is the player's own.
+  const { problem, reference } = puzzle
+  const { player } = problem
   for (const part of problem.parts) {
     if (part.id !== player.part) {
       const broken = checkDrawing(part)
       if (broken.length) problems.push(`The ${part.id} breaks ${broken.map((h) => h.rule).join(', ')}, and the player cannot change it.`)
     } else {
-      const loose = findLoose(part).map((l) => l.feature).filter((f) => f !== player.feature)
+      const loose = findLoose(part).map((l) => l.feature).filter((f) => !player.features.includes(f))
       if (loose.length) problems.push(`On the ${part.id}, ${loose.join(', ')} is not fully controlled, and the player cannot change it.`)
     }
   }
@@ -133,38 +134,41 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
     problems.push(String(error))
     return done()
   }
-  const judged = (answer: Answer) => judge(answerToPart(puzzle, answer))
+  const judged = (drawn: Drawn) => judge(answerToPart(puzzle, drawn))
+  const says = (drawn: Drawn) => describeDrawn(puzzle, drawn)
+  /** The best drawing with something else on one feature, for everything that `change` makes of what is there. */
+  const instead = (change: (answer: Answer) => Answer[]): Drawn[] => Object.entries(reference).flatMap(([feature, answer]) => change(answer).map((other) => ({ ...reference, [feature]: other })))
 
   const best = judged(reference)
   if (best.outcome !== 'solved') problems.push(`The reference answer ${said(best)}.`)
   const bySize = ofThickness(puzzle)
-  const known = new Set(puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => describeAnswer(e.answer, bySize)))
-  for (const answer of weakened(reference, bySize)) {
-    if (known.has(describeAnswer(answer, bySize))) continue
-    const verdict = judged(answer)
-    if (verdict.outcome !== 'sent-back') problems.push(`${describeAnswer(answer, bySize)}: something is missing, yet it ${said(verdict)}.`)
+  const known = new Set(puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => says(e.answer)))
+  for (const drawn of instead((answer) => weakened(answer, bySize))) {
+    if (known.has(says(drawn))) continue
+    const verdict = judged(drawn)
+    if (verdict.outcome !== 'sent-back') problems.push(`${says(drawn)}: something is missing, yet it ${said(verdict)}.`)
   }
-  for (const [name, frame] of framesOf(reference)) {
+  for (const [feature, answer] of Object.entries(reference)) for (const [name, frame] of framesOf(answer)) {
     const value = Math.round((frame.value + 0.01) * 1000) / 1000
-    if (works(judged({ ...reference, [name]: { ...frame, value } }))) {
-      problems.push(`With ${formatMm(value)} in place of ${formatMm(frame.value)} the part still works, so the reference is tighter than it needs to be.`)
+    if (works(judged({ ...reference, [feature]: { ...answer, [name]: { ...frame, value } } }))) {
+      problems.push(`With ${formatMm(value)} in place of ${formatMm(frame.value)}${player.features.length > 1 ? ` on the ${feature.replaceAll('-', ' ')}` : ''} the part still works, so the reference is tighter than it needs to be.`)
     }
   }
   if (puzzle.startsFrom) {
-    const drawn = describeAnswer(puzzle.startsFrom, bySize)
+    const drawn = says(puzzle.startsFrom)
     const verdict = judged(puzzle.startsFrom)
     // With a pallet of rejects to get back, the drawing works and only wastes good parts.
     if (verdict.outcome === 'solved' || (works(verdict) && !puzzle.rejects)) problems.push(`The drawing it starts from, ${drawn}, already ${verdict.outcome === 'solved' ? 'solves the puzzle' : 'works'}, so there is nothing to find.`)
-    else if (!puzzle.expect.some((e) => describeAnswer(e.answer, bySize) === drawn)) problems.push(`The drawing it starts from, ${drawn}, should be under expect, with what happens to it.`)
+    else if (!puzzle.expect.some((e) => says(e.answer) === drawn)) problems.push(`The drawing it starts from, ${drawn}, should be under expect, with what happens to it.`)
   }
   if (puzzle.quotes) {
-    const [trial, all] = [createTrial(problem), puzzle.quotes.map((q) => ({ ...q, drawn: describeAnswer(q.answer, bySize), verdict: judged(q.answer) }))]
-    const some = (outcome: Verdict['outcome'], says: string) => { if (!all.some((q) => q.verdict.outcome === outcome)) problems.push(says) }
+    const [trial, all] = [createTrial(problem), puzzle.quotes.map((q) => ({ ...q, drawn: says(q.answer), verdict: judged(q.answer) }))]
+    const some = (outcome: Verdict['outcome'], problem: string) => { if (!all.some((q) => q.verdict.outcome === outcome)) problems.push(problem) }
     some('jams', 'No quote lets through a part that fails, so there is nothing to prove about it.')
     some('wasteful', 'No quote turns down parts that work, so there is nothing to prove about it.')
     for (const { from, answer, drawn, verdict } of all) {
       if (verdict.outcome === 'sent-back') problems.push(`The quote from ${from}, ${drawn}, ${said(verdict)}.`)
-      if (!puzzle.expect.some((e) => describeAnswer(e.answer, bySize) === drawn)) problems.push(`The quote from ${from}, ${drawn}, should be under expect, with what happens to it.`)
+      if (!puzzle.expect.some((e) => says(e.answer) === drawn)) problems.push(`The quote from ${from}, ${drawn}, should be under expect, with what happens to it.`)
       // The part that the judge gives as its reason has to be one that the player can be shown, and that proves it.
       const proof = verdict.outcome === 'wasteful' ? verdict.rejected : verdict.outcome === 'jams' ? madeAs(verdict) : undefined
       if (verdict.outcome === 'solved' || verdict.outcome === 'sent-back') continue
@@ -172,13 +176,12 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
       if (!proof || !shows(trial(answerToPart(puzzle, answer), proof), fault)) problems.push(`Nothing proves that the quote from ${from} is ${fault}.`)
     }
   }
-  const { size } = reference
-  for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {
-    if (works(judged({ ...reference, size: wider }))) problems.push(`With ${bySize ? '' : '⌀'}${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
+  for (const [feature, { size, ...rest }] of Object.entries(reference)) for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {
+    if (works(judged({ ...reference, [feature]: { ...rest, size: wider } }))) problems.push(`With ${bySize ? '' : '⌀'}${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
   }
   const expected = puzzle.expect.map(({ answer, outcome, margin, rule }) => {
     const verdict = judged(answer)
-    const name = describeAnswer(answer, bySize)
+    const name = says(answer)
     if (verdict.outcome !== outcome) problems.push(`${name}: expected ${outcome}, but it ${said(verdict)}.`)
     else if (rule && !verdict.rules.some((r) => r.rule === rule)) problems.push(`${name}: expected the rule ${rule}, but it ${said(verdict)}.`)
     if (margin !== undefined && !(Math.abs((verdict.margin ?? NaN) - margin) < 1e-6)) {

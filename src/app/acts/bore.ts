@@ -102,7 +102,7 @@ export function boreSliders(view: BoreView, part: Part, feature: string, made: B
 
 /** The player controls one bore that is measured from the rest of the part. */
 export function boreAct({ problem, names }: Puzzle): Act {
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const plan = borePlan(problem.reference, feature)
   const { letters, body } = plan
   const housing = body.form === 'housing'

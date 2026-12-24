@@ -13,7 +13,7 @@ import type { Act, ActView, MountPlan, Slider } from './types'
 
 /** Everything the bench needs to know about a bracket and the machine that three of them go on. */
 export function mountPlan({ problem, machine }: Pick<Puzzle, 'problem' | 'machine'>): MountedPlan {
-  const { reference, player: { feature }, requirements } = problem
+  const { reference, player: { features: [feature] }, requirements } = problem
   const row = requirements.find((r) => r.type === 'lines-up')
   if (!row || !machine || !isKit(machine) || !machine.feet) throw new Error('A row needs a machine with places for its parts')
   return { ...pushedPlan(reference, feature, row.pin), machine }
@@ -40,7 +40,7 @@ function mountSliders(view: MountView, part: Part, feature: string, made: MountM
 /** The player controls the one hole of a bracket, and three of those have to stand in line. */
 export function mountAct(puzzle: Puzzle): Act {
   const { problem, names } = puzzle
-  const { feature } = problem.player
+  const [feature] = problem.player.features
   const plan = mountPlan(puzzle)
   const { shape, machine, letters } = plan
   const views: ActView[] = [

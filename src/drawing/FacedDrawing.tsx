@@ -18,7 +18,7 @@ export function FacedDrawing(props: DrawingProps) {
   const name = part.id.replaceAll('-', ' ')
   const slab = part.features.find((f) => f.kind === 'slab')
   const letter = part.datumFeatures.find((d) => d.feature === slab?.id)?.letter ?? ''
-  const yours = ownId === slab?.id
+  const yours = slab && ownId?.includes(slab.id)
   const target = yours && onAttach
   const [[ax, ay], [bx, by]] = seat
   const words = <text x={callout.x} y={callout.y} fontSize={text + 1} className={yours && sizable ? 'blue' : undefined}>{callout.words}</text>

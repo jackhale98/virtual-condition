@@ -21,7 +21,7 @@ const CLAIMS = Object.keys(CLAIM_WORDS) as Claim[]
 export function QuoteScreen({ entry, quotes }: { entry: Entry; quotes: readonly [Quote, ...Quote[]] }) {
   const { puzzle, approved } = entry
   const { problem, names } = puzzle
-  const feature = problem.player.feature
+  const { features } = problem.player
   const act = useMemo(() => actFor(puzzle), [puzzle])
   const arrangement = useArrangement()
   const calm = useCalm()
@@ -32,7 +32,7 @@ export function QuoteScreen({ entry, quotes }: { entry: Entry; quotes: readonly 
   const [tries, setTries] = useState<readonly Try[]>(saved.tries)
   const [solved, setSolved] = useState(saved.solved)
   const [shop, setShop] = useState<Shop>(DESK)
-  useEffect(() => { storeProgress(puzzle.id, { draft: saved.draft, tries: [...tries], solved, order }) }, [puzzle.id, saved.draft, tries, solved, order])
+  useEffect(() => { storeProgress(puzzle, { draft: saved.draft, tries: [...tries], solved, order }) }, [puzzle, saved.draft, tries, solved, order])
 
   // ---- the drawings ----
   const home = act.views[0]?.id ?? ''
@@ -169,11 +169,11 @@ export function QuoteScreen({ entry, quotes }: { entry: Entry; quotes: readonly 
           {!film && arrangement !== 'phone' && shopSlip}
         </BenchSide>
         <div className="paper" ref={paper}>
-          <Sheet own={own} quotes={quotes.map((q) => q.from)} mate={mate} machine={machine} feature={feature} sheet={sheet} onSheet={open} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge}
+          <Sheet own={own} quotes={quotes.map((q) => q.from)} mate={mate} machine={machine} features={features} sheet={sheet} onSheet={open} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge}
             placing={false} selected={view === home ? undefined : looked} sizable={false} framed rings={[]} onAttach={undefined} help={arrangement === 'wide' && help}
             onLook={(id) => {
               const control = own.controls.find((c) => c.id === id)
-              const mine = control?.target.feature === feature
+              const mine = control !== undefined && features.includes(control.target.feature)
               const to = control && !mine ? act.viewOf(control.characteristic, true, control.target.feature) : home
               setLarge(false)
               setView(looked === id && view !== home ? home : to)

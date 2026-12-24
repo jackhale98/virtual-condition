@@ -10,7 +10,7 @@ import type { Answer } from '../../src/puzzle/schema'
 const puzzle = entries.map((e) => e.puzzle).find((p) => p.problem.requirements.some((r) => r.type === 'closes-on'))
 const need = puzzle?.problem.requirements.find((r) => r.type === 'closes-on')
 if (!puzzle || !need) throw new Error('No puzzle with two halves')
-const { feature } = puzzle.problem.player
+const [feature] = puzzle.problem.player.features
 const act = shellsAct(puzzle)
 const judge = createJudge(puzzle.problem)
 const plan = { ...shellsPlan(puzzle.problem.reference), motor: need.size, play: need.play, rejects: puzzle.rejects }

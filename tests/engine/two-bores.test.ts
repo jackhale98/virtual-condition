@@ -97,11 +97,11 @@ describe('a frame that names a bore as its datum', () => {
 
 describe('the score for the second bore', () => {
   const problem: Problem = {
-    parts: [], player: { part: 'gear housing', feature: 'tested' }, requirements: [need], solvedAt: 0.95,
-    batch: {
+    parts: [], player: { part: 'gear housing', features: ['tested'] }, requirements: [need], solvedAt: 0.95,
+    batch: { tested: {
       kind: 'cylinders', seed: 5, count: 1500, size: { min: 26, max: 26.02 }, locationSpread: 0.015, tiltSpread: 0.002,
       after: { feature: 'first', size: { min: 26, max: 26.02 }, locationSpread: 0.03, tiltSpread: 0.003 },
-    },
+    } },
     reference: gearHousing([to(0.08, 'ADB')]),
   }
   const judge = createJudge(problem)
