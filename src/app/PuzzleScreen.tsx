@@ -52,6 +52,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const [picked, setPicked] = useState<FrameName | 'size'>()
   const [placing, setPlacing] = useState<{ frame?: FrameName; attach?: AttachPoint }>({})
   const [sheet, setSheet] = useState<SheetName>('own')
+  const [large, setLarge] = useState(false)
   /** The locked frame last picked on the drawing, while the rules show what it allows. */
   const [looked, setLooked] = useState<string>()
   // ---- the handbook ----
@@ -204,6 +205,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // One thing at a time: what was picked first, then the large drawing.
+        if (!placing.frame && !placing.attach && !slip) setLarge(false)
         setPlacing({})
         setSlip(undefined)
       }
@@ -215,7 +218,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     }
     addEventListener('keydown', keys)
     return () => { removeEventListener('keydown', keys) }
-  }, [send])
+  }, [send, placing, slip])
 
   // ---- parts of the page ----
   const advice = placing.frame ? act.whereTo
@@ -321,7 +324,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   )
 
   return (
-    <div className={`puzzle ${arrangement}${arrangement === 'phone' ? ` show-${phoneView}` : ''}`}>
+    <div className={`puzzle ${arrangement}${arrangement === 'phone' ? ` show-${phoneView}` : ''}${large ? ' large' : ''}`}>
       <header className="rail top">
         <h1>{puzzle.title}</h1>
         <p className="brief">{puzzle.brief}</p>
@@ -364,13 +367,13 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <main className={`table${film ? ' playing' : ''}`}>
         <div className="bench-side">{benchView}</div>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={attach}
+          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={attach}
             help={arrangement === 'wide' && help}
-            onLook={(id) => { setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
+            onLook={(id) => { setLarge(false); setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
             onSelect={(id) => { const name = tools.find((t) => id === `${t}-${feature}`); setPicked(name); setView(name ? act.viewOf(name, false) : home); setPlacing({}) }}>
             {arrangement !== 'phone' && editor}
           </Sheet>
-          {film && arrangement !== 'phone' && shopSlip}
+          {film && !large && arrangement !== 'phone' && shopSlip}
         </div>
       </main>
       {book && <BookDialog id={book.id} onOpen={(id) => { setBook({ id }) }} onClose={() => { setBook(undefined); setRead(loadRead()) }} />}

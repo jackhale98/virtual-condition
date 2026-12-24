@@ -122,6 +122,10 @@ The player picks a tool (datum feature, size limits, or a geometric characterist
 | Datum symbol on the surface or extension line, clear of the dimension line | A datum from that surface |
 | Datum symbol in line with the size dimension, or on its frame | A datum axis or center plane |
 
+**A larger drawing.** A button on the sheet gives the drawing the whole screen, with the frame editor under it. Everything on it still works, and text and lines grow with it. On a phone the drawing gets larger than the screen and is moved with a finger. The owner asked for this on 24 December 2026.
+
+**Several sheets for one part, once a part needs them.** The tabs on the paper now hold one drawing for each part, and a part could have "Sheet 1" and "Sheet 2" there. Every part has one sheet for as long as that can be read, because the player has to compare callouts, and turning pages hides half of them. The first parts that may need more are those with two hole patterns, in package 3. Each sheet would then say which features it shows, and a frame sent back would open the sheet it is on.
+
 **Frame editor.** Sits at the foot of the drawing sheet, large enough for a finger, and edits the frame that is marked on the drawing. Compartments are filled left to right: characteristic, diameter symbol, value, modifiers, datum references with their own modifiers. Everything works by keyboard and by touch.
 
 **Counts.** A callout covers one feature unless it states a count such as `4X`, or the player attaches a callout to each feature. The count is a typed field on the size callout, and frames attached to that callout cover the same features. Leaving it out is allowed while editing and sent back on release.

@@ -22,17 +22,35 @@ type Props = {
   onAttach: (to: AttachPoint) => void
   onSelect: (control: string) => void
   onLook: (control: string) => void
+  /** Whether the sheet has the whole screen, or more of it than it can show at once. */
+  large: false | 'fits' | 'scrolls'
+  onLarge: (large: boolean) => void
   /** What to do next, beside the tabs. */
   help?: ReactNode
   children?: ReactNode
 }
 
+/** Drawn this much larger when it has the whole screen, as long as everything still fits. */
+const LARGEST = 1.6
+const ROOMY = { width: 700, height: 400 }
+/** On a phone a large sheet is larger than the screen, and is moved with a finger. */
+const LEAST = { width: 560, height: 480 }
+
+/** The size to lay a sheet out for, and how much to enlarge that to fill the space there is. */
+export function sheetSize(width: number, height: number, large: false | 'fits' | 'scrolls'): { width: number; height: number; zoom: number } {
+  if (!large) return { width, height, zoom: 1 }
+  if (large === 'scrolls') return { width: Math.max(LEAST.width, width), height: Math.max(LEAST.height, height), zoom: 1 }
+  const zoom = Math.min(LARGEST, Math.max(1, Math.min(width / ROOMY.width, height / ROOMY.height)))
+  return { width: width / zoom, height: height / zoom, zoom }
+}
+
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, help, children }: Props) {
+export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
+  const paper = sheetSize(width, height, large)
   const tab = (name: SheetName, part: Part, note: string) => (
     <button type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
       {title(part.id.replaceAll('-', ' '))} <small>{note}</small>
@@ -46,11 +64,15 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, s
           {mate && tab('mate', mate, 'locked')}
         </div>
         {help}
+        <button type="button" className="enlarge" aria-pressed={large !== false} aria-label={large ? 'Make the drawing smaller' : 'Make the drawing larger'} title={large ? 'Make the drawing smaller' : 'Make the drawing larger'} onClick={() => { onLarge(!large) }}>
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d={large ? 'M10.5 4v6.5H4M3.5 3.5l7 7M15.5 22v-6.5H22M22.5 22.5l-7-7' : 'M4 10V4h6M4.5 4.5l7 7M22 16v6h-6M21.5 21.5l-7-7'} /></svg>
+          {large && <span>Back to the bench</span>}
+        </button>
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
-        {width > 200 && height > 120 && (sheet === 'own' || !mate
-          ? <PartDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
-          : <PartDrawing part={mate} width={width} height={height} />)}
+        {width > 200 && height > 120 && <div className="page-zoom" style={paper.zoom > 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{sheet === 'own' || !mate
+          ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
+          : <PartDrawing part={mate} width={paper.width} height={paper.height} />}</div>}
       </div>
       {children}
     </div>

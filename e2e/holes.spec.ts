@@ -43,6 +43,22 @@ test.describe('puzzle 7, a bore placed from three sides', () => {
   })
 })
 
+test('the drawing can have the whole screen, and a frame can be drawn there', async ({ page }) => {
+  await open(page, 'p07-gear-center', 'Gear center')
+  const sheet = page.locator('#sheet-view svg')
+  const before = await sheet.boundingBox()
+  await page.getByRole('button', { name: 'Make the drawing larger' }).click()
+  await expect(page.getByRole('button', { name: 'Make the drawing smaller' })).toBeVisible()
+  const after = await sheet.boundingBox()
+  expect((after?.width ?? 0) * (after?.height ?? 0)).toBeGreaterThan(1.4 * (before?.width ?? 0) * (before?.height ?? 0))
+  await draw(page, { value: '0.1', datums: ['A', 'B', 'C'] })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Make the drawing larger' })).toBeVisible()
+  await send(page)
+  await expect(note(page)).toContainText('They all work')
+})
+
 test.describe('puzzle 9, bolts through two plates', () => {
   tries('p09-bolted-plates', 'Bolted plates', [
     ['each plate can have all of the clearance', { count: '4', value: '0.5', modifier: 'M' }, 'They all', /./],
