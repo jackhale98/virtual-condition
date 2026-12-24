@@ -1,0 +1,43 @@
+# A plate with tapped holes, and a cover whose screws must always go in. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  plate:
+    use: plate-with-threads
+    # The pattern across and up, then the thickness. The threads go right through.
+    layout: { rect: [70, 50], thickness: [12, 12.4] }
+    threads: { thread: M6×1-6H }
+  cover:
+    use: plate-against-stops
+    layout: { rect: [70, 50], thickness: [7.6, 8] }
+    holes: { size: [6.4, 6.6], count: 4, controls: { position: { value: 0.2, modifier: M, datums: [A, B, C] } } }
+
+# The feature the player controls, and the symbols they may use.
+player: { part: plate, feature: threads, tools: [position] }
+
+must_hold:
+  - screws_through: [plate, cover]
+
+# Simulated parts for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 1, size: [6, 6], location_spread: 0.03, tilt_spread: 0.02 }
+
+# The loosest answer that always works: 6.4 less 6 is 0.4, and the cover uses 0.2 of it. 8 is the thickest cover.
+reference: { count: 4, position: { value: 0.2, projected: 8, datums: [A, B, C] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is how much smaller every hole in the cover could be. Negative means the screws do not go in.
+expect:
+  - { answer: { count: 4, position: { value: 0.3, projected: 8, datums: [A, B, C] } }, outcome: jams, margin: -0.1 }
+  - { answer: { count: 4, position: { value: 0.1, projected: 8, datums: [A, B, C] } }, outcome: wasteful, margin: 0.1 }
+  - { answer: { count: 4, position: { value: 0.2, projected: 8, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

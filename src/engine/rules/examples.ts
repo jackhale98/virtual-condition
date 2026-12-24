@@ -76,6 +76,16 @@ export function housing(controls: Control[], options: { size?: SizeLimits } = {}
   }
 }
 
+/** A base that sits against two stops, B and C, with four tapped holes right through it. */
+export function tappedPlate(controls: Control[], { count = 4 }: { count?: number } = {}): Part {
+  const stopped = housing(controls)
+  const thread: CylinderPattern = {
+    kind: 'cylinders', id: 'tested', material: 'internal', centers: [[100, 100], [20, 100], [20, 20], [100, 20]], size: { min: 8, max: 8 },
+    thread: 'M8×1.25-6H', statedCount: count, squareTo: 'face',
+  }
+  return { ...stopped, id: 'tapped plate', features: [...stopped.features.filter((f) => f.id !== 'tested'), thread], thickness: { min: 16, max: 16.4 } }
+}
+
 /** A boss with a bore through it. The boss is the datum, so the bore is measured from its axis. */
 export function spigot(controls: Control[], options: { size?: SizeLimits; boss?: SizeLimits } = {}): Part {
   const { size = { min: 12, max: 12.2 }, boss = { min: 20, max: 20.2 } } = options

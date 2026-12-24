@@ -5,8 +5,9 @@ import { type BoreSeat, makeBoreFilm } from '../../stage/bore-film'
 import { type BoreBody, boreFactor, type BoreNeed, boreShape } from '../../stage/bore-shape'
 import { axisFrames, leanRoom } from '../../stage/example'
 import { exampleThickness } from '../../stage/thickness'
-import { type BoreMade, type BoreView, restFactor, restLimits } from './bore-live'
+import { type BoreMade, type BoreView, restLimits } from './bore-live'
 import { boreNotes, boreStepWords, boreVerdict } from './bore-words'
+import { plateScale, plateSliders, type PlateView, plateViewOf, plateViews, restFactor, shareSlider, USUAL_PLATE } from './plate-body'
 import { thicknessSlider } from './thickness'
 import type { Act, ActView, BorePlan, Slider } from './types'
 
@@ -46,12 +47,13 @@ export function usualBore(part: Part, feature: string): BoreMade {
   // An upright bore is the plain case, but where nothing stops it leaning, it starts by leaning.
   return {
     size: middle(requireFeature(part, feature, 'cylinders').size), reach: 1, lean: boreHold(part, feature).square ? 0 : 1, boss: boss ? middle(boss.size) : 0,
-    face: 1, thick: 0.5, long: 1, end: 1, outline: 0, height: 0.5, flange: 0.5, off: 1,
+    ...USUAL_PLATE, height: 0.5, flange: 0.5, off: 1,
   }
 }
 
 /** The as-made rules for one view of a part with a bore. */
 export function boreSliders(view: BoreView, part: Part, feature: string, made: BoreMade, { body, letters }: BorePlan, small: boolean): Slider[] {
+  if (body.form === 'housing' && view !== 'place' && view !== 'lean') return plateSliders(view as PlateView, part, made, letters, small)
   const pattern = requireFeature(part, feature, 'cylinders')
   const limits = restLimits(part)
   const name = (short: string) => (small ? short : `${short}, as made`)
@@ -59,9 +61,6 @@ export function boreSliders(view: BoreView, part: Part, feature: string, made: B
   const none = 'Nothing on the drawing limits this'
   const size = (key: 'size' | 'boss', label: string, range: SizeLimits): Slider =>
     ({ key, label: name(label), value: made[key], ...range, step: (range.max - range.min) / 40, spoken: `${formatMm(made[key])} millimetres`, readout: `⌀${formatMm(made[key])}` })
-  const share = (key: 'face' | 'long' | 'end' | 'off', label: string, limit: number, ends: [string, string], unit: string): Slider => ({
-    key, label: name(label), value: made[key], min: 0, max: 1, step: 0.02, ends, spoken: `${(made[key] * limit).toFixed(3)} millimetres ${unit}`, readout: (made[key] * limit).toFixed(3),
-  })
   /** From one size limit to the other. */
   const between = (key: 'height' | 'flange', label: string, range: SizeLimits, ends: [string, string], sign = ''): Slider => {
     const now = range.min + made[key] * (range.max - range.min)
@@ -69,25 +68,15 @@ export function boreSliders(view: BoreView, part: Part, feature: string, made: B
   }
 
   switch (view) {
-    case 'face': {
-      const housing = body.form === 'housing'
-      const limit = housing ? limits.face : limits.square
-      return [
-        share('face', housing ? `Face ${letters.face ?? ''}` : `Shoulder ${letters.shoulder ?? ''}`, limit, housing ? ['flat', small ? 'bowed' : most] : ['square', most], housing ? 'from flat' : 'from square'),
-        ...thicknessSlider(part, made.thick, made.face * limit, name(housing ? 'Thickness' : 'Flange thickness'), small),
-      ]
-    }
-    case 'sides': return [share('long', `Side ${letters.long ?? ''}`, limits.long, ['square', most], 'from square'), share('end', `Side ${letters.end ?? ''}`, limits.end, ['square', most], 'from square')]
-    case 'outline': {
-      const out = made.outline * (made.outline > 0 ? limits.outside : limits.inside)
-      const words = Math.abs(out) < 5e-3 ? 'as drawn' : `${Math.abs(out).toFixed(2)} ${out > 0 ? 'out' : 'in'}`
-      return [{ key: 'outline', label: name('Outline'), value: made.outline, min: -1, max: 1, step: 0.02, ends: ['smallest', 'largest'], spoken: words, readout: words }]
-    }
+    case 'face': return [
+      shareSlider('face', name(`Shoulder ${letters.shoulder ?? ''}`), made.face, limits.square, ['square', most], 'from square'),
+      ...thicknessSlider(part, made.thick, made.face * limits.square, name('Flange thickness'), small),
+    ]
     case 'boss': return [
       ...(limits.boss ? [size('boss', 'Boss size', limits.boss.size)] : []),
       ...(limits.boss?.height ? [between('height', 'Boss height', limits.boss.height, small ? ['short', 'tall'] : ['shortest', 'tallest'])] : []),
     ]
-    case 'flange': return [...(limits.flange ? [between('flange', 'Flange size', limits.flange.size, ['smallest', 'largest'], '⌀')] : []), share('off', 'Flange position', limits.off / 2, [small ? 'true' : 'true position', small ? 'edge' : 'edge of zone'], 'off')]
+    case 'flange': return [...(limits.flange ? [between('flange', 'Flange size', limits.flange.size, ['smallest', 'largest'], '⌀')] : []), shareSlider('off', name('Flange position'), made.off, limits.off / 2, [small ? 'true' : 'true position', small ? 'edge' : 'edge of zone'], 'off')]
     default: {
       const bore = size('size', 'Bore size', pattern.size)
       const hold = boreHold(part, feature)
@@ -123,17 +112,16 @@ export function boreAct({ problem, names }: Puzzle): Act {
   }
   const own: ActView[] = [{ id: 'place', label: 'Place', own: true }, { id: 'lean', label: 'Lean', own: true }]
   const rest: [BoreView, string][] = housing
-    ? [['face', `Face ${letters.face ?? ''}`], ['sides', `Sides ${letters.long ?? ''}, ${letters.end ?? ''}`], ['outline', 'Outline']]
+    ? plateViews(letters)
     : [['boss', 'Boss'], ['flange', 'Flange'], ['face', `Face ${letters.shoulder ?? ''}`]]
   const seats = Object.fromEntries((Object.entries(letters) as [BoreSeat, string][]).map(([seat, letter]) => [letter, seat]))
 
   const scaleWords = (part: Part, view: BoreView, factor: number) => {
-    const { face, square, long, end, outside, inside, boss, flange, off } = restLimits(part)
+    if (housing && view !== 'place' && view !== 'lean') return plateScale(part, view as PlateView)
+    const { square, boss, flange, off } = restLimits(part)
     const span = (s?: SizeLimits) => (s ? s.max - s.min : 0)
     switch (view) {
-      case 'face': return `Face drawn ${restFactor(housing ? face : square)}× larger, thickness ${restFactor(2 * (exampleThickness(part, 0, 0)?.half ?? 0))}×.`
-      case 'sides': return `Sides drawn ${restFactor(Math.max(long, end))}× larger.`
-      case 'outline': return `Outline drawn ${restFactor(outside + inside)}× larger.`
+      case 'face': return `Face drawn ${restFactor(square)}× larger, thickness ${restFactor(2 * (exampleThickness(part, 0, 0)?.half ?? 0))}×.`
       case 'boss': return `Size drawn ${factor}× larger, height ${restFactor(span(boss?.height))}×.`
       case 'flange': return `Errors drawn ${restFactor(Math.max(span(flange?.size) / 2, off))}× larger.`
       default: return `Errors drawn ${factor}× larger.`
@@ -143,7 +131,7 @@ export function boreAct({ problem, names }: Puzzle): Act {
   return {
     views: [...own, ...rest.map(([id, label]) => ({ id, label, own: false }))],
     viewOf: (frame, locked) => (!locked ? (frame === 'perpendicularity' ? 'lean' : 'place')
-      : housing ? (frame === 'flatness' ? 'face' : frame === 'perpendicularity' ? 'sides' : 'outline')
+      : housing ? plateViewOf(frame)
       : frame === 'perpendicularity' ? 'face' : 'flange'),
     counted: false,
     whereTo: 'Now pick where it goes: the size, or the surface of the bore.',

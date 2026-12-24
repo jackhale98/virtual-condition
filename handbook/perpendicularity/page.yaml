@@ -1,6 +1,6 @@
 id: perpendicularity
 title: Perpendicularity
-order: 14
+order: 16
 symbol: { characteristic: perpendicularity }
 short: How square an axis or a face must be
 says: >-

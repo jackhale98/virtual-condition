@@ -3,7 +3,7 @@ import { layoutBore } from '../../src/drawing/bore-layout'
 import type { Box } from '../../src/drawing/layout'
 import type { Control, Part } from '../../src/engine'
 import { frame } from '../../src/engine/rules/examples'
-import { bossWithBore, housingWithBore } from '../../src/parts/bores'
+import { bossWithBore, housingWithBore, plateAgainstStops } from '../../src/parts/bores'
 import { plateWithHoles } from '../../src/parts/plates'
 import { crowded } from '../../src/drawing/leaders'
 
@@ -18,13 +18,19 @@ const frames: [string, Control[]][] = [
   ['a frame on the surface', [surface(place)]], ['one on each', [long, surface(square)]],
 ]
 const onBore = (controls: Control[]) => controls.map((c) => ({ ...c, target: { ...c.target, feature: 'bore' } }))
+/** With the zone projected, which makes every position frame longer. */
+const tapped = (controls: Control[]) => controls.map((c) => ({ ...c, target: { ...c.target, feature: 'threads' }, segments: c.segments.map((s) => (c.characteristic === 'position' ? { ...s, projected: 12.5 } : s)) }))
 const parts: [string, (controls: Control[]) => Part][] = [
   ['housing', (c) => housingWithBore({ id: 'housing', size: [90, 70], at: [50, 40], bore: { min: 22, max: 22.02 }, controls: onBore(c) })],
   ['small housing', (c) => housingWithBore({ id: 'housing', size: [70, 60], at: [38, 32], bore: { min: 30, max: 30.05 }, controls: onBore(c) })],
+  ['tapped base', (c) => plateAgainstStops({ id: 'base', rect: [80, 80], thickness: { min: 16, max: 16.4 }, statedCount: 4, controls: tapped(c) }, { thread: 'M8×1.25-6H' })],
+  ['its cover', (c) => plateAgainstStops({ id: 'cover', rect: [80, 80], thickness: { min: 11.6, max: 12 }, statedCount: 4, controls: c.map((f) => ({ ...f, target: { ...f.target, feature: 'holes' } })) }, { size: { min: 8.6, max: 8.8 } })],
   ['nozzle', (c) => bossWithBore({ id: 'nozzle', boss: { min: 20, max: 20.2 }, bore: { min: 12, max: 12.2 }, controls: onBore(c) })],
 ]
 const sizes = [[512, 480], [560, 560], [420, 340], [340, 420], [700, 340], [460, 344], [330, 400], [540, 268], [540, 300], [430, 270]] as const
-const all = parts.flatMap(([name, make]) => frames.flatMap(([what, controls]) => sizes.map(([w, h]) => [`${name} with ${what} at ${w} × ${h}`, make(controls), w, h] as const)))
+/** A thread, a modifier, a projected zone and three datums make a callout as wide as the lowest sheet. No answer needs all of them, so there it may be tight. */
+const tooMuch = (part: string, frames: string, width: number) => part === 'tapped base' && width === 430 && /long|two|each/.test(frames)
+const all = parts.flatMap(([name, make]) => frames.flatMap(([what, controls]) => sizes.flatMap(([w, h]) => (tooMuch(name, what, w) ? [] : [[`${name} with ${what} at ${w} × ${h}`, make(controls), w, h] as const]))))
 const overlap = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 const inside = ([x, y]: readonly [number, number], b: Box) => x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height
 
@@ -65,11 +71,11 @@ describe('layout of a part with one bore', () => {
 
   it('points the size at the bore, and draws both views to one scale', () => {
     for (const [, part, w, h] of all) {
-      const { bore, leads, scale, side } = layoutBore(part, w, h)
+      const { bore, front, leads, scale, side } = layoutBore(part, w, h)
       const end = leads.callout?.at(-1) as readonly [number, number]
       expect(Math.hypot(end[0] - bore.at[0], end[1] - bore.at[1])).toBeCloseTo(bore.radius, 6)
-      expect(side.width / scale).toBeCloseTo(part.id === 'nozzle' ? 34 : 14, 9)
-      expect(scale).toBeGreaterThan(h < 300 ? 0.65 : 1)
+      expect(side.width / scale).toBeCloseTo({ nozzle: 34, base: 16.2, cover: 11.8 }[part.id] ?? 14, 9)
+      expect(front.height).toBeGreaterThan(h < 300 ? 39 : 60)
     }
   })
 

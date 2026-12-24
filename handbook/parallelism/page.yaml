@@ -1,6 +1,6 @@
 id: parallelism
 title: Parallelism
-order: 15
+order: 17
 symbol: { characteristic: parallelism }
 short: How level a face must be with another
 says: >-

@@ -36,6 +36,10 @@ export type ReleaseStep =
   | { kind: 'seat'; datum: string; left: number }
   /** Fixed pins at the player's own virtual condition pass through. */
   | { kind: 'gauge'; diameter: number; left: number }
+  /** The worst legal part to go under the screws lies on the player's own. */
+  | { kind: 'lay' }
+  /** Screws go through it into the worst legal threads, the way those point. `off` is how far from true position they are where they come out on top. */
+  | { kind: 'screws'; off: number; margin: number }
   /** The worst legal parts go together. `loose` when they are the loosest pair, not the tightest. */
   | { kind: 'assemble'; loose?: boolean }
   /** The worst legal parts meet. `overlap` is on diameter. */
@@ -88,6 +92,9 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
     case 'bolts-through':
     case 'assembles': return [...fitSteps(drawing, featureId, outcome === 'jams', margin, worst), ...scrap]
     case 'passes-through': return [...twice('enter', { needs: worst.opening - margin, opening: worst.opening, margin }), ...scrap]
+    case 'screws-through': return [
+      { kind: 'lay' }, { kind: 'screws', off: Math.max(...worst.pins.map((p) => Math.hypot(...p.ends[0]))), margin }, { kind: 'section', margin, contacts: worst.contacts }, ...scrap,
+    ]
     // A pin by itself is held by the hole it goes into, so there is nothing for it to come to rest on first.
     case 'max-clearance': return [...(pattern(drawing, featureId) ? seats(drawing).slice(0, 1) : []), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
     case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { SectionLine, Vec2 } from '../engine'
 import { makeCrate } from './bench'
+import { hexHead } from './bolt'
 import { atTop, crescent, type ShownCylinder } from './exaggerate'
 import { wash } from './ink'
 import { axisLine, type Paint, paintLimits, paintPin, paintShell, PartMesh, type Scenery, slideAside, towardViewer } from './scenery'
@@ -31,13 +32,6 @@ export type PlatePlan = { outline: readonly Vec2[]; centers: readonly Vec2[]; bo
 
 /** Bolted plates are drawn thinner, so that the lower one and the bolt heads fit where a base would be. */
 export const coverHeight = ({ bolted }: Pick<PlatePlan, 'bolted'>): number => (bolted ? 10 : HEIGHTS.cover)
-
-/** A hexagon head, as wide as those on M8 bolts. */
-function boltHead([x, y]: Vec2, height: number, cut?: Cut) {
-  const corners = Array.from({ length: 6 }, (_, i): Vec2 => [x + 9.5 * Math.cos((i * Math.PI) / 3), y + 9.5 * Math.sin((i * Math.PI) / 3)])
-  const behind = !cut || corners.some(([cx, cy]) => (cx - cut.through[0]) * cut.toward[0] + (cy - cut.through[1]) * cut.toward[1] < -0.5)
-  return behind ? plate(corners, [], 0, height, cut) : undefined
-}
 
 /** A plate with holes, over a base with pins. */
 export class PlateScenery implements Scenery<PlateLook> {
@@ -93,7 +87,7 @@ export class PlateScenery implements Scenery<PlateLook> {
     this.base.update([outline, under, cut], () => plate(outline, under ?? [], from, HEIGHTS.base - from, cut))
     pins.forEach((p, i) => {
       this.pins[i]?.update([p, cut], () => pin(p.top, p.radius, under ? from : HEIGHTS.base, HEIGHTS.pinTop - (under ? from : HEIGHTS.base), cut))
-      this.heads[i]?.update([p.top, cut], () => boltHead(p.top, from, cut))
+      this.heads[i]?.update([p.top, cut], () => hexHead(p.top, 0, from, cut))
     })
     slideAside(this.base.group, pose.base.aside)
 

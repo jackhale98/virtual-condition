@@ -9,14 +9,47 @@ const alone = (id: string, material: CylinderPattern['material'], center: Vec2, 
 export type Housing = { id: string; size: Vec2; at: Vec2; bore: SizeLimits; thickness?: SizeLimits | undefined; controls: Control[] }
 
 /** A housing that sits against two stops, with one bore measured from them. */
-export function housingWithBore({ id, size: [w, h], at, bore, thickness = about(14, 0.2), controls }: Housing): Part {
+export const housingWithBore = ({ id, size, at, bore, thickness = about(14, 0.2), controls }: Housing): Part =>
+  stopped({ id, size, thickness, controls }, alone('bore', 'internal', at, bore))
+
+export type StoppedPlate = {
+  id: string
+  /** Width and height between hole centers. The plate is 20 wider on every side. Without a width it is 80 wide, with one row of two holes down its middle. */
+  rect: Vec2
+  thickness: SizeLimits
+  statedCount: number
+  controls: Control[]
+}
+
+/** Holes in the corners of a plate that sits against two stops, all measured from those. With a thread, the holes are tapped right through. */
+export function plateAgainstStops({ id, rect: [w, h], thickness, statedCount, controls }: StoppedPlate, holes: { size: SizeLimits } | { thread: string }): Part {
+  const [side, top] = [w > 0 ? 20 : 40, 20 + h]
+  const tapped = 'thread' in holes
+  const corners: Vec2[] = [[side + w, top], [side, top], [side, 20], [side + w, 20]]
+  return stopped({ id, size: [w + 2 * side, h + 40], thickness, controls }, {
+    kind: 'cylinders', id: tapped ? 'threads' : 'holes', material: 'internal', centers: w > 0 ? corners : corners.slice(1, 3),
+    size: tapped ? about(threadSize(holes.thread), 0) : holes.size, statedCount, squareTo: 'face', ...(tapped && { thread: holes.thread }),
+  })
+}
+
+/** Such as M8×1.25-6H: the size, the pitch, and the class of an internal thread. */
+export const THREAD = /^M(\d+(?:\.\d+)?)×\d+(?:\.\d+)?-\d[GH]$/
+/** The diameter of the screw that goes in. */
+function threadSize(thread: string): number {
+  const size = THREAD.exec(thread)?.[1]
+  if (!size) throw new Error(`"${thread}" is not a thread such as M8×1.25-6H`)
+  return Number(size)
+}
+
+/** A flat part whose holes and free sides are measured from its face and two of its sides. */
+function stopped({ id, size: [w, h], thickness, controls }: Pick<Housing, 'id' | 'size' | 'controls'> & { thickness: SizeLimits }, holes: CylinderPattern): Part {
   return {
     id,
     features: [
       { kind: 'plane', id: 'face', normal: 'z' },
       { kind: 'plane', id: 'long-stop', normal: 'y' },
       { kind: 'plane', id: 'end-stop', normal: 'x' },
-      alone('bore', 'internal', at, bore),
+      holes,
       { kind: 'edge', id: 'edge', stations: [[w, 0], [w, h], [0, h]], squareTo: 'face', between: ['D', 'E'] },
     ],
     datumFeatures: [

@@ -1,6 +1,6 @@
 id: envelope-rule
 title: "Rule #1, the envelope"
-order: 11
+order: 13
 symbol: { text: "#1" }
 short: What a size limit says about shape
 says: >-

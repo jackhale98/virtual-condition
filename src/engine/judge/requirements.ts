@@ -6,16 +6,18 @@ import { EPSILON, passesGauge } from './conform'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
 import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
-import { axisControls, runoutFrames, slabFrames } from './inspect'
+import { axisControls, runoutFrames, slabFrames, threadDepth } from './inspect'
 import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './round'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
+import { searchScrews, screwsClosedForm, screwsPass, type Screwed, type WorstScrews } from './screws'
 import { measured, searchSlab, slabClosedForm, type SlabWhat, type WorstSlab } from './slab'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
 
 export type WorstCase =
   | ({ type: 'assembles' } & WorstPair)
   | ({ type: 'bolts-through' } & WorstBolts)
+  | ({ type: 'screws-through' } & WorstScrews)
   | ({ type: 'passes-through' } & WorstEntry)
   | ({ type: 'max-clearance' } & WorstPlay)
   | ({ type: 'max-offset' } & WorstOffset)
@@ -60,6 +62,20 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         works: (state) => state.kind === 'cylinders'
           ? state.cylinders.every((c) => c.size >= requirement.bolt - EPSILON) && passesGauge(first.feature.centers, state.cylinders, gauge)
           : wrongState(state),
+      }
+    }
+    case 'screws-through': {
+      const [base, cover] = requirement.parts.map(part) as [Part, Part]
+      const [threads, hole] = [patternOn(base, 'internal'), patternOn(cover, 'internal')]
+      if (!threads.thread || !cover.thickness) throw new Error('Screws need tapped holes to stand in, and a part of known thickness to go through')
+      const pair: Screwed = {
+        threads, frame: onlySegment(base, threads.id, 'position'), depth: threadDepth(base),
+        hole, holeFrame: onlySegment(cover, hole.id, 'position'), through: cover.thickness.max,
+      }
+      return {
+        closedForm: () => screwsClosedForm(pair),
+        search: () => ({ type: 'screws-through', ...searchScrews(pair) }),
+        works: (state) => (state.kind === 'cylinders' ? screwsPass(pair, state.cylinders) : wrongState(state)),
       }
     }
     case 'passes-through': {

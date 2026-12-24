@@ -1,6 +1,6 @@
 id: size-limits
 title: Size limits
-order: 10
+order: 12
 symbol: { text: ± }
 short: The largest and the smallest a feature may be
 says: >-

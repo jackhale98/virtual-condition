@@ -1,0 +1,8 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - "The base and the cover are measured from A and two sides, B and C, not from their holes as in puzzle 8. A thread makes a poor datum. Is this closer to what you are used to?"
+  - "The threads go right through, so the drawing shows a heavy chain line on the side the zone stands on. Is that how you would show it? The height is only in the frame, not repeated beside the line."
+  - "The callout is 4X M8×1.25-6H, with nothing to say that the holes go through. The side view shows it. Would you write THRU as well?"
+  - "MMC on a thread is about its pitch diameter. The game sends that back as something it cannot judge yet. Is that fair to a player?"
+  - "The screws are perfect: straight, 8 in diameter, and exactly on the axis of the thread. Real ones have play in the thread. Should the page say so?"

@@ -14,6 +14,7 @@ import { orientationNeedsDatum } from './orientation-needs-datum'
 import { positionNeedsAPlace } from './position-needs-a-place'
 import { positionNeedsRoundZone } from './position-needs-round-zone'
 import { positionOnSize } from './position-on-size'
+import { projectedNeedsHeight } from './projected-needs-height'
 import { removedIn2018 } from './removed-in-2018'
 import { runoutDatumAsMade } from './runout-datum-as-made'
 import { runoutNeedsAxis } from './runout-needs-axis'
@@ -28,6 +29,7 @@ import { zeroNeedsModifier } from './zero-needs-modifier'
 export const rules: readonly Rule[] = [
   usableValues,
   sizeLimitsInOrder,
+  projectedNeedsHeight,
   unequalWithinTotal,
   removedIn2018,
   formNoDatums,

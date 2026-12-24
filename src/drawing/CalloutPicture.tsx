@@ -6,7 +6,7 @@ import { FrameShapes } from './shapes'
 /** A size callout with the frames under it, as it would look on a drawing. */
 export function CalloutPicture({ part, feature, size = 22 }: { part: Part; feature: string; size?: number }) {
   const found = part.features.find((f) => f.id === feature)
-  const limits = found && 'size' in found ? `${found.kind === 'slab' ? '' : '⌀'}${formatLimits(found.size)}` : ''
+  const limits = found?.kind === 'cylinders' && found.thread ? found.thread : found && 'size' in found ? `${found.kind === 'slab' ? '' : '⌀'}${formatLimits(found.size)}` : ''
   const stated = found?.kind === 'cylinders' ? found.statedCount : 1
   const frames = controlsOn(part, feature).map((control) => ({ control, shape: frameShape(control, size) }))
   const line = frames[0]?.shape.height ?? 0

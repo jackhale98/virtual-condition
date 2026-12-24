@@ -7,12 +7,12 @@ import { markRead } from './save'
 
 const BookExample = lazy(() => import('./BookExample'))
 
-const CIRCLED = { 'Ⓜ': 'M', 'Ⓛ': 'L', 'Ⓤ': 'U' } as const
+const CIRCLED = { 'Ⓜ': 'M', 'Ⓛ': 'L', 'Ⓤ': 'U', 'Ⓟ': 'P' } as const
 
 /** Writes circled letters with our own drawings of them, since most fonts do not have them. */
 export function Words({ children }: { children: string }) {
-  return children.split(/([ⓂⓁⓊ])/).map((bit, i) => {
-    const letter = CIRCLED[bit as keyof typeof CIRCLED] as 'M' | 'L' | 'U' | undefined
+  return children.split(/([ⓂⓁⓊⓅ])/).map((bit, i) => {
+    const letter = CIRCLED[bit as keyof typeof CIRCLED] as (typeof CIRCLED)[keyof typeof CIRCLED] | undefined
     return <Fragment key={i}>{letter ? <span className="inline-symbol" role="img" aria-label={`${letter} in a circle`}><ModifierIcon letter={letter} size={21} /></span> : bit}</Fragment>
   })
 }

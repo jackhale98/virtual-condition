@@ -14,6 +14,7 @@ export function describeAnswer(answer: Answer, as?: { value: string; unequal?: s
       name.replaceAll('-', ' '),
       `${diameter ? '⌀' : ''}${i === 0 && as ? as.value : formatMm(f.value)}`,
       f.modifier && CIRCLED[f.modifier],
+      f.projected !== undefined && `Ⓟ ${formatMm(f.projected)}`,
       f.unequal !== undefined && `U ${(i === 0 && as?.unequal) || formatMm(f.unequal)}`,
       f.datums.map((d) => d.letter + (d.boundary ? ` ${CIRCLED[d.boundary]}` : '')).join(' | ') || 'with no datum',
       attach !== usual.attach && `on the ${attach === 'size' ? 'size dimension' : 'surface'}`,

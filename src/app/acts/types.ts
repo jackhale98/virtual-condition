@@ -1,4 +1,4 @@
-import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstSlab, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstScrews, WorstSlab, WorstStep, WorstWall } from '../../engine'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
 import type { EdgeLines, EdgePose } from '../../stage/edge-film'
@@ -7,12 +7,15 @@ import type { Exaggeration } from '../../stage/exaggerate'
 import type { PlugPose } from '../../stage/plug-film'
 import type { PlugShape } from '../../stage/plug-shape'
 import type { ShaftPose } from '../../stage/shaft-film'
+import type { ScrewPose } from '../../stage/screw-film'
+import type { ScrewBody, ScrewShape } from '../../stage/screw-shape'
 import type { SlabPose } from '../../stage/slab-film'
 import type { SlabShape } from '../../stage/slab-shape'
 import type { ShaftPlan, ShaftShape } from '../../stage/shaft-shape'
 import type { Pose, Stop, Timeline } from '../../stage/timeline'
 import type { FrameName } from '../attempt'
 import type { Note, ShopNote } from '../words'
+import type { PlateLetters } from './plate-body'
 import type { PlugPlan } from './plug-words'
 import type { SlabPlan } from './slab-words'
 
@@ -100,7 +103,11 @@ export type PlugScene = { kind: 'plug'; plan: PlugPlan; shape: PlugShape } & ((L
 
 export type SlabScene = { kind: 'slab'; plan: SlabPlan; shape: SlabShape } & (Live | (Release<SlabPose> & { worst: WorstSlab }))
 
-export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene
+/** What the screws go through: what it is called, the size of its holes, and the least that any of them leaves open. */
+export type ScrewPlan = { feature: string; body: ScrewBody; letters: PlateLetters; cover: string; hole?: SizeLimits; opening?: number }
+export type ScrewScene = { kind: 'screws'; plan: ScrewPlan; shape: ScrewShape } & (Live | (Release<ScrewPose> & { worst: WorstScrews; drawing: Part; line: { through: Vec2; direction: Vec2 } }))
+
+export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

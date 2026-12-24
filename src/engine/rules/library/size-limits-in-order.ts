@@ -5,7 +5,8 @@ import { type Rule, unconfirmed } from '../types'
 const inOrder = (limits: SizeLimits | undefined) => !limits || (limits.min > 0 && limits.min < limits.max)
 
 const limitsOn = (f: Feature): (SizeLimits | undefined)[] =>
-  f.kind === 'cylinders' ? [f.size, f.height] : f.kind === 'turned' ? [f.size, f.length] : []
+  // A thread is named by one size. Its class says how far that may vary.
+  f.kind === 'cylinders' ? [...(f.thread ? [] : [f.size]), f.height] : f.kind === 'turned' ? [f.size, f.length] : []
 
 export const sizeLimitsInOrder: Rule = {
   id: 'size-limits-in-order',

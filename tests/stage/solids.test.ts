@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../src/engine'
-import { curvedPlate, pin, plate, type Solid } from '../../src/stage/solids'
+import { bow, curvedPlate, pin, plate, type Solid } from '../../src/stage/solids'
 import { volume } from './volume'
 
 const square: Vec2[] = [[-60, -60], [60, -60], [60, 60], [-60, 60]]
@@ -34,6 +34,28 @@ describe('solid shapes', () => {
     const solid = plate(square, four, 0, 10, cut)
     expect(volume(solid)).toBeCloseTo(10 * (7200 - 2 * disc(8)), -1)
     expect(solid.section).toBeDefined()
+  })
+
+  it('follows a hole that leans along the cut', () => {
+    const cut = { through: [40, 0] as Vec2, toward: [0, -1] as Vec2 }
+    const leaning = [{ top: [43, 0] as Vec2, bottom: [38, 0] as Vec2, radius: 8 }, { top: [-41, 0] as Vec2, bottom: [-40, 0] as Vec2, radius: 8 }]
+    const solid = plate(square, leaning, 0, 10, cut)
+    // Leaning over does not change how much of the plate a hole takes.
+    expect(volume(solid)).toBeCloseTo(10 * (7200 - disc(8)), -1)
+    const at = solid.section?.getAttribute('position')
+    const edges = (z: number) => Array.from({ length: at?.count ?? 0 }, (_, i) => i).filter((i) => at?.getZ(i) === z).map((i) => at?.getX(i) ?? 0)
+    expect(edges(10).some((x) => Math.abs(x - 35) < 1e-4) && edges(0).some((x) => Math.abs(x - 30) < 1e-4)).toBe(true)
+  })
+
+  it('bows the underside up, or the top down', () => {
+    const heights = (top: boolean) => {
+      const at = bow(square, [], 2, 10, 3, top).body.getAttribute('position')
+      const found = Array.from({ length: at.count }, (_, i): Vec2 => [at.getX(i), at.getZ(i)])
+      return (x: number) => [...new Set(found.filter((p) => Math.abs(p[0] - x) < 1e-4).map((p) => Number(p[1].toFixed(3))))].sort((p, q) => p - q)
+    }
+    const [under, over] = [heights(false), heights(true)]
+    expect([under(60), under(0)]).toEqual([[2, 12], [5, 12]])
+    expect([over(60), over(0)]).toEqual([[2, 12], [2, 9]])
   })
 
   it('cuts off centre', () => {

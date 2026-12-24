@@ -23,4 +23,4 @@ mixed_up:
     but: A screw in a tapped hole, or a pressed-in pin, cannot move over. There the two parts do have to share the clearance.
   - with: The nominal hole size
     but: Use the smallest hole and the largest bolt. The usual sizes would promise room that the worst parts do not have.
-see: [position, mmc]
+see: [fixed-fastener, position, mmc]

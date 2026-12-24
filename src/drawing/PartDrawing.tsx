@@ -20,6 +20,8 @@ export function shapeOf(part: Part): Shape | undefined {
   if (slabOf(part)) return 'slab'
   if (loneRod(part)) return 'rod'
   if (round.some((f) => f.material === 'internal' && f.centers.length === 1)) return 'bore'
+  // Holes that are measured from two sides are on the same kind of sheet. Others are datum B themselves.
+  if (round.some((f) => f.material === 'internal') && features.some((f) => f.kind === 'plane' && f.normal === 'x')) return 'bore'
   if (round.some((f) => f.id === 'boss')) return 'boss'
   if (round.length) return 'holes'
   if (features.filter((f) => f.kind === 'turned').length === 3) return 'shaft'

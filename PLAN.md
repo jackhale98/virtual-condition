@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 3, 5 to 7, 9 and 11 to 16 can be played as drafts, with 24 draft handbook pages, and wait for the owner's review. Puzzles 4 and 10 are still to be drafted.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 3, 5 to 7 and 9 to 16 can be played as drafts, with 26 draft handbook pages, and wait for the owner's review. Puzzle 4 is still to be drafted.
 
 ## 1. Decisions already made
 
@@ -250,6 +250,7 @@ These are safe for the current puzzles, but the reviewer should know them:
 - A cover or a spacer is judged from its heights at five even places across, as in puzzles 3 and 6. What it rests on is perfectly flat, and so is a datum face, whatever flatness that face is allowed. A cover is taken as free, before any screw pulls it flat.
 - A pin shorter than its bushing is judged over its own length. Rule #1 keeps each pin inside its largest size, so none can be too bent.
 - A single bore is judged when the datums hold it, as in puzzles 7 and 12. It is then measured from them, not from wherever it fits best.
+- A screw goes where its thread points, exactly, as in puzzle 10. A real one has a little play in its thread. It is judged against the thickest cover, in the thinnest base, since a short thread lets it lean the most.
 - Loose bolts stand square, each in the best place for both plates. A bolt that leans could pass a little more, so the game is on the safe side.
 - The wall around a bore is measured from a boss that is round and straight at its smallest size, which is the thinnest case that Rule #1 allows.
 
@@ -353,6 +354,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | A curved edge between two points | Works | Works since puzzles 13 and 14 |
 | Shafts in two bearings | Works, with one surface between two journals | Works since puzzles 15 and 16 |
 | One bore, held by datums | Works | Works since puzzles 7 and 12, in a rectangular housing or through a boss |
+| Tapped holes, and screws through another part into them | Works, when the datums hold the pattern | Works since puzzle 10, with a projected zone |
 | A single pin, rod or boss, in or under something round | Works | Works since puzzles 1, 2 and 5 |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
 | Slots, tabs and thicknesses (width features) | The thickness of a cover or a spacer can be held. A plate with holes has limits on its thickness, but no frame can be attached to it | Flatness and parallelism work on a round cover or spacer since puzzles 3 and 6. **Slots and tabs are in no package yet** |
@@ -415,11 +417,11 @@ Each page fits one screen on a desktop: the symbol, what it says, a live plate w
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, two plates with bolts, a part with a bore, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
+Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
 ### Package 1: first 16 puzzles
 
-All but puzzles 4 and 10 can be played. Puzzle 8 is approved, and the others are drafts that need the owner's review. `spike/package1-arithmetic.mjs` checks the limits for puzzle 10. Where a puzzle has a pattern, the reference answer includes its count.
+All but puzzle 4 can be played. Puzzle 8 is approved, and the others are drafts that need the owner's review. Where a puzzle has a pattern, the reference answer includes its count.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -591,7 +593,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `src/app/acts/bore.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of the draft puzzles: ___. Fix that first, then go on with M4: puzzles 10 and 4.
+> Read PLAN.md, then `src/app/acts/bore.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of the draft puzzles: ___. Fix that first, then go on with M4: puzzle 4.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

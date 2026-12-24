@@ -29,6 +29,7 @@ export const RULE_PAGES: Readonly<Record<string, string>> = {
   'unequal-within-total': 'unequally-disposed',
   'axis-needs-round-zone': 'straightness',
   'position-needs-a-place': 'position',
+  'projected-needs-height': 'projected-zone',
   uncontrolled: 'datum-reference-frame',
   'runout-needs-axis': 'common-datum-axis',
   'runout-datum-as-made': 'common-datum-axis',

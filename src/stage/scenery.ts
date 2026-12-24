@@ -40,12 +40,19 @@ export function axisLine({ top, bottom }: ShownCylinder, lift: number, depth: nu
   return mergeGeometries(dashes)
 }
 
-/** Paints where an axis must stay: a pin, or a wide slot where the zone is only two planes. `short` keeps it inside the part, which is as far as it applies. */
-export function paintPin({ at: [x, y], radius, shape, short }: { at: Vec2; radius: number; shape: 'round' | 'one-way'; short: boolean }, lift: number, depth: number, paint: Paint): void {
+export type PinZone = { at: Vec2; radius: number; shape: 'round' | 'one-way' }
+
+/** Paints where an axis must stay between two heights: a pin, or a wide slot where the zone is only two planes. */
+export function paintZone({ at: [x, y], radius, shape }: PinZone, from: number, height: number, paint: Paint): void {
   const least = Math.max(0.25, radius)
-  const [from, height] = short ? [lift, depth + 2.5] : [lift - 9, depth + 9 + 28]
   if (shape === 'round') paint(new THREE.CylinderGeometry(least, least, height, 48).rotateX(Math.PI / 2).translate(x, y, from + height / 2))
   else paint(new THREE.BoxGeometry(2 * least, 34, height).translate(x, y, from + height / 2))
+}
+
+/** The same through a part, and well past it. `short` keeps it inside the part, which is as far as it applies. */
+export function paintPin({ short, ...zone }: PinZone & { short: boolean }, lift: number, depth: number, paint: Paint): void {
+  const [from, height] = short ? [lift, depth + 2.5] : [lift - 9, depth + 9 + 28]
+  paintZone(zone, from, height, paint)
 }
 
 /** One kind of part on the bench, with whatever it meets. `T` says how everything stands at one moment. */

@@ -21,6 +21,7 @@ export type Segment = {
   value: number
   diameter: boolean
   modifier?: MaterialModifier
+  /** How far the zone stands above the face, as written after the P symbol. It then starts at the face, outside the part. */
   projected?: number
   /** Profile only. The part of the zone outside the true profile, as written after the U symbol. */
   unequal?: number
@@ -54,6 +55,11 @@ export type CylinderPattern = {
    * Frames attached to the callout cover the same number.
    */
   statedCount: number
+  /**
+   * Tapped holes only: the thread as its callout names it, such as M8×1.25-6H. It goes all the way through
+   * the part, and `size` is then the diameter of the screw that goes in.
+   */
+  thread?: string
   /** External only. How far they stand out of the face. */
   height?: SizeLimits
   /** The face the axes are square to. */
@@ -131,6 +137,8 @@ export type Requirement =
   | { type: 'assembles'; parts: readonly [string, string] }
   /** Loose bolts of this diameter go through both plates. Naming one part twice means both plates are made to its drawing. */
   | { type: 'bolts-through'; parts: readonly [string, string]; bolt: number }
+  /** Screws in the tapped holes of the first part go through the holes of the second, which lies on it. */
+  | { type: 'screws-through'; parts: readonly [string, string] }
   /** A pin, rod or boss goes into a round opening: one that is always at least this wide, or the hole in another part. */
   | { type: 'passes-through'; part: string; feature: string; opening: number | string }
   /** The most play, on diameter, between a pin on one part and its hole in the other. */

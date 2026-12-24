@@ -1,0 +1,24 @@
+id: projected-zone
+title: Projected tolerance zone
+order: 11
+symbol: { modifier: P }
+short: A zone that stands above the face, where the screw will be
+says: >-
+  A position zone is normally inside the part and as long as the hole. A screw goes on past that, and leans on the way its
+  thread points. Ⓟ moves the zone out of the hole: it starts at the face and stands as high as the number after the Ⓟ,
+  so it holds the screw where the other part will be.
+example:
+  screws: { thread: M6×1-6H, through: 10, opening: 6.25 }
+  callout: { count: 2, position: { value: 0.25, projected: 10, datums: [A, B, C] } }
+  slide: projected
+  try: Slide the height down from 10, which is the thickest that the other part can be. Above a lower zone the screws lean out past the rings.
+use:
+  - Use it for tapped holes and for holes that pins are pressed into.
+  - Make it as high as the thickest part that the screw goes through. For a stud or a pin, use how far that stands out.
+  - Where the hole goes right through, a heavy chain line shows which side the zone stands on.
+mixed_up:
+  - with: A longer hole
+    but: The zone is outside the part. The thread itself may be a little further off than the tolerance, deep inside.
+  - with: A tighter tolerance
+    but: That can hold the lean as well, but it throws away threads that would have worked.
+see: [fixed-fastener, position, perpendicularity]

@@ -1,7 +1,9 @@
 import { controlsOn, findFeature, isRunout } from '../../model/lookup'
 import type { Control, Part } from '../../model/types'
-import { bossPlate, curvedPlate, frame, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot } from '../examples'
+import { bossPlate, curvedPlate, frame, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
 import { type Rule, unconfirmed } from '../types'
+
+const threaded = (options: Parameters<typeof frame>[1] = {}) => frame('position', { datums: ['A', 'B', 'C'].map((letter) => ({ letter })), ...options })
 
 const isFlat = (part: Part, letter: string | undefined) => {
   const datum = part.datumFeatures.find((d) => d.letter === letter)
@@ -13,7 +15,9 @@ function canJudge(part: Part, control: Control): boolean {
   const { characteristic, segments, composite, target } = control
   const [segment] = segments
   const feature = findFeature(part, target.feature)
-  if (!segment || !feature || segments.length > 1 || composite || segment.projected !== undefined) return false
+  if (!segment || !feature || segments.length > 1 || composite) return false
+  const tapped = feature.kind === 'cylinders' && feature.thread !== undefined
+  if (segment.projected !== undefined && !tapped) return false
   if (controlsOn(part, feature.id).filter((c) => c.characteristic === characteristic).length > 1) return false
 
   const letters = segment.datums.map((d) => d.letter)
@@ -24,6 +28,8 @@ function canJudge(part: Part, control: Control): boolean {
     case 'plane':
       return target.attach === 'surface' && (characteristic === 'flatness' || characteristic === 'perpendicularity')
     case 'cylinders':
+      // On a thread, a modifier would be about its pitch diameter.
+      if (tapped) return characteristic === 'position' && target.attach === 'size' && !segment.modifier && plain && seated
       if (characteristic === 'straightness') {
         // On its own a rod or a pin. With a frame that also holds it square, the two would have to be taken together.
         return feature.centers.length === 1 && feature.material === 'external' && letters.length === 0
@@ -49,13 +55,15 @@ export const judgedYet: Rule = {
   clause: unconfirmed,
   find: (part) => part.controls.filter((c) => !canJudge(part, c)).map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), spigot([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')])],
+    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), spigot([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })])],
     invalid: [
       seal([frame('flatness', { attach: 'size', modifier: 'L', datums: [] })]),
       bossPlate([frame('perpendicularity'), frame('straightness', { attach: 'size', diameter: true, datums: [] })]),
       curvedPlate([frame('profile-of-a-surface', { datums: ['A', 'C', 'B'].map((letter) => ({ letter })) })]),
       shaft([frame('total-runout', { datums: [{ letter: 'A' }] })]),
       housing([locatedFrom('A', 'C', 'B')]),
+      tappedPlate([threaded({ modifier: 'M' })]),
+      tappedPlate([threaded(), frame('perpendicularity')]),
       spigot([frame('position', { datums: [{ letter: 'A', boundary: 'L' }] })]),
       plate([located, frame('cylindricity', { attach: 'surface', diameter: false, datums: [] })]), plate([frame('position', { modifier: 'M', projected: 12 })]), plate([located, located])],
   },

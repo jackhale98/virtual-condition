@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, roundPart, turnedShaft } from '../../handbook/load'
-import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, roundPart, tappedPart, turnedShaft } from '../../handbook/load'
+import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -16,10 +16,13 @@ import { edgeNotes } from './edge-words'
 import { boltedWords, exampleWords } from './holes-words'
 import { plugPlan, plugShapeFor, plugSliders, usualPlug } from './plug'
 import { plugExampleWords } from './plug-words'
+import { screwPlan, screwShapeFor, usualScrews } from './screws'
+import { mostOff } from './screws-live'
+import { screwExampleWords } from './screws-words'
 import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
 import { slabPlan, slabShapeFor, slabSliders, usualSlab } from './slab'
 import { slabExampleWords } from './slab-words'
-import type { EdgePlan, HolesPlan, PinScene, Scene, Slider } from './types'
+import type { EdgePlan, HolesPlan, PinScene, Scene, ScrewPlan, Slider } from './types'
 
 type Modifier = 'M' | 'L' | undefined
 
@@ -34,7 +37,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -148,6 +151,33 @@ function slabOn(example: SlabExample): Example {
       return {
         part, slider: { kind: 'part', ...(slider as Slider) }, words: slabExampleWords(part, feature, made, plan),
         scene: { kind: 'slab', plan, shape, mode: 'live', part, feature, made, view: 'face', alone: true },
+      }
+    },
+  }
+}
+
+function screwsOn(example: ScrewExample): Example {
+  const { slide, screws: { through, opening }, callout } = example
+  const whole = tappedPart(example)
+  const usual = screwPlan(whole, 'threads', undefined)
+  const plan: ScrewPlan = { ...usual, opening, body: { ...usual.body, cover: through } }
+  const { value = 0, projected = through } = callout.position ?? {}
+  const [low, high] = slide === 'value' ? [0, 2 * value] : [4, through + 4]
+  // The factor is chosen for the furthest that the rule can take a screw, so that sliding it does not change the scale.
+  const widest = 2 * mostOff({ value: slide === 'value' ? high : value, diameter: true, datums: [], projected: slide === 'value' ? projected : low }, plan.body.depth, through)
+  const shape = screwShapeFor(whole, 'threads', plan, widest)
+  return {
+    feature: 'threads', modifiers: false, start: { value: slide === 'value' ? value : projected, modifier: undefined },
+    show(now) {
+      const part = tappedPart(example, { [slide]: now })
+      const readout = formatMm(now)
+      return {
+        part, words: screwExampleWords(part, 'threads', plan),
+        slider: {
+          kind: 'drawing', key: slide, label: slide === 'value' ? 'Position tolerance' : 'Height of the zone, after P', value: now, min: low, max: high, step: slide === 'value' ? 0.01 : 0.5,
+          spoken: `${readout} millimetres`, readout: slide === 'value' ? `⌀${readout}` : readout,
+        },
+        scene: { kind: 'screws', plan, shape, mode: 'live', part, feature: 'threads', made: { ...usualScrews(part, 'threads'), lean: 1 }, view: 'screws', alone: true },
       }
     },
   }

@@ -48,7 +48,7 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, s
         {help}
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
-        {width > 200 && height > 200 && (sheet === 'own' || !mate
+        {width > 200 && height > 120 && (sheet === 'own' || !mate
           ? <PartDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
           : <PartDrawing part={mate} width={width} height={height} />)}
       </div>

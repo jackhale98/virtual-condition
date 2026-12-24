@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { THREAD } from '../parts/bores'
 import { answer, curved, range } from '../puzzle/schema'
 
 /** Ends with a mark, so that words lost after a # are noticed. YAML takes the rest of such a line for a comment. */
@@ -72,6 +73,15 @@ const slabExample = z.strictObject({
   slide: z.enum(['size', 'tilt', 'bow']),
   try: sentence,
 })
+/** A live plate with two tapped holes and their screws, and one rule for the tolerance or for how high its zone stands. */
+const screwExample = z.strictObject({
+  /** `through` is the thickest part that can lie on top, and `opening` the least that any of its holes leaves open. */
+  screws: z.strictObject({ thread: z.string().regex(THREAD), through: z.number().positive(), opening: z.number().positive() }),
+  callout: answer,
+  slide: z.enum(['value', 'projected']),
+  try: sentence,
+})
+export type ScrewExample = z.output<typeof screwExample>
 export type SlabExample = z.output<typeof slabExample>
 export type PlugExample = z.output<typeof plugExample>
 export type BoreExample = z.output<typeof boreExample>
@@ -80,20 +90,20 @@ export type HolesExample = z.output<typeof holesExample>
 export type EdgeExample = z.output<typeof edgeExample>
 export type ShaftExample = z.output<typeof shaftExample>
 
-/** One page of the handbook. Ⓜ, Ⓛ, Ⓤ and ⌀ can be typed in any sentence. */
+/** One page of the handbook. Ⓜ, Ⓛ, Ⓤ, Ⓟ and ⌀ can be typed in any sentence. */
 export const page = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1).max(40),
   order: z.number().int().positive(),
   symbol: z.union([
     z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'parallelism', 'straightness', 'flatness', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
-    z.strictObject({ modifier: z.enum(['M', 'L', 'U']) }),
+    z.strictObject({ modifier: z.enum(['M', 'L', 'U', 'P']) }),
     z.strictObject({ text: z.string().max(4) }),
   ]),
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

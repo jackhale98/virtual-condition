@@ -87,6 +87,8 @@ a { color: inherit; }
 .entry input::placeholder { color: var(--pencil); opacity: 1; }
 .entry-problem { position: absolute; left: 0; bottom: calc(100% + 8px); width: max-content; max-width: 230px; background: var(--red); color: #fff; padding: 6px 10px; font: 0.95rem/1.3 'Cabin', sans-serif; border-radius: 3px; z-index: 6; }
 .entry [aria-invalid='true'] { color: var(--red); }
+.count-group { display: flex; align-items: center; gap: 10px; }
+.tools .count-group { margin-left: 8px; }
 .count-label { font-size: 1rem; color: var(--pencil); }
 .count { width: 62px; height: 52px; font-size: 1.5rem; border: 2px solid var(--blue); border-radius: 5px; overflow: visible; }
 .count input, .readout input { border-radius: 3px; }
@@ -123,6 +125,8 @@ a { color: inherit; }
 .made { flex: 2; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px clamp(14px, 2.2vw, 34px); }
 .made-views { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px; }
 .made-views button { min-height: 44px; min-width: 72px; padding: 0 12px; text-align: left; border-bottom: 4px solid rgb(246 236 216 / 0.25); white-space: nowrap; }
+/* On a narrow bench they get closer, so that four of them still make one row. */
+@media (max-width: 1100px) { .made-views { gap: 2px; } .made-views button { min-width: 0; padding: 0 7px; } }
 .made-views button:hover { background: rgb(246 236 216 / 0.1); }
 .made-views [aria-pressed='true'] { border-color: var(--brass); background: rgb(246 236 216 / 0.14); }
 .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }

@@ -5,9 +5,10 @@ import { textWidth } from './glyphs'
 import { chooseLeads } from './leaders'
 import { type Box, DATUM_SIZE, datumBox, type PlacedDatum, type PlacedFrame, type PlacedSize, SIZE_ROW, sizeBox, sizeRow } from './layout'
 
-export type PlacedBasic = { name: string; from: Vec2; to: Vec2; at: number; text: string; upright: boolean }
+/** `aside` is where the words go when there is no room for them between the lines. It is past `outer`, the end that no other dimension shares. */
+export type PlacedBasic = { name: string; from: Vec2; to: Vec2; at: number; text: string; upright: boolean; aside?: { words: Vec2; outer: 'from' | 'to' } }
 
-/** Everything on the sheet of a part with one bore or one boss, ready to be drawn. All in pixels. */
+/** Everything on the sheet of a part with one bore, one boss, or holes measured from two sides, ready to be drawn. All in pixels. */
 export type BoreLayout = {
   text: number
   /** Pixels per mm, the same in both views. */
@@ -15,14 +16,18 @@ export type BoreLayout = {
   front: Box
   side: Box
   /** The feature the sheet is about. */
-  bore: { id: string; at: Vec2; radius: number; material: CylinderPattern['material'] }
+  bore: { id: string; at: Vec2; radius: number; material: CylinderPattern['material']; /** Whether it is tapped. */ thread: boolean }
+  /** The other members of its pattern, the same size. */
+  others: Vec2[]
+  /** Heavy chain lines on the side of the part that a projected zone stands on. */
+  chains: Vec2[][]
   /** The lines of both views: edges that can be seen, edges that cannot, and center lines. */
   seen: Vec2[][]
   hidden: Vec2[][]
   centers: Vec2[][]
   /** Circles in the front view, other than the bore. */
   circles: { at: Vec2; radius: number }[]
-  callout: { x: number; y: number; limits: string }
+  callout: { x: number; y: number; /** Such as 4X. Empty without one. */ count: string; limits: string }
   /** Frames under the size callout, then frames that point at the wall of the bore. */
   onSize: PlacedFrame[]
   onSurface: PlacedFrame[]
@@ -51,20 +56,22 @@ const hasBoss = (part: Part) => cylinder(part, 'boss') !== undefined
 /** Finds the pieces that both kinds of sheet share, and sizes their frames. */
 function start(part: Part, width: number, height: number) {
   const bore = part.features.find((f): f is CylinderPattern => f.kind === 'cylinders' && f.material === 'internal') ?? cylinder(part, 'boss')
-  if (!bore || bore.centers.length !== 1) throw new Error(`${part.id} needs one bore or one boss to be drawn`)
+  const stopped = part.features.some((f) => f.kind === 'plane' && f.normal === 'x')
+  if (!bore || (bore.centers.length !== 1 && !stopped)) throw new Error(`${part.id} needs one bore or one boss to be drawn`)
   const text = width < 400 ? 15 : 16
   const shape = (control: Control) => frameShape(control, text)
   const line = Math.round(text * 1.65)
   const own = controlsOn(part, bore.id).map((control) => ({ control, shape: shape(control) }))
-  const limits = `⌀${formatLimits(bore.size)}`
-  const words = textWidth(limits, text + 1)
+  const limits = bore.thread ?? `⌀${formatLimits(bore.size)}`
+  const count = bore.statedCount > 1 ? `${bore.statedCount}X` : ''
+  const words = textWidth(`${count}${count && ' '}${limits}`, text + 1)
   const widest = Math.max(words, ...own.map((f) => f.shape.width))
   const locked = (feature: string | undefined, name: string) => {
     const control = part.controls.find((c) => c.target.feature === feature && c.characteristic === name)
     return control && { control, shape: shape(control) }
   }
   const letter = (feature: string | undefined) => part.datumFeatures.find((d) => d.feature === feature)?.letter
-  return { bore, text, line, own, limits, words, widest, locked, letter, /** Room for the size and two frames, so that the views stay put while frames are added. A low sheet has no height to spare for that. */ block: text + 8 + Math.max(height < 400 ? 1 : 2, own.length) * line + 6 }
+  return { bore, text, line, own, count, limits, words, widest, locked, letter, /** Room for the size and two frames, so that the views stay put while frames are added. A low sheet has no height to spare for that. */ block: text + 8 + Math.max(height < 400 ? 1 : 2, own.length) * line + 6 }
 }
 type Start = ReturnType<typeof start>
 
@@ -77,8 +84,8 @@ type Ways = Record<string, Vec2[][]>
 type Narrow = { /** The first place to the right of them. */ clear: number; front: Box; /** How wide the sheet is. */ width: number }
 
 /** The player's size callout with its frames, and the ways their leaders can go down to the bore. `gap` is kept free under the size, for a datum. */
-function ownBlock({ own, text, line, limits, words }: Start, x: number, y: number, bore: { at: Vec2; radius: number }, narrow: Narrow | undefined, gap = 0) {
-  const callout = { x, y: y + text, limits }
+function ownBlock({ own, text, line, count, limits, words }: Start, x: number, y: number, bore: { at: Vec2; radius: number }, narrow: Narrow | undefined, gap = 0) {
+  const callout = { x, y: y + text, count, limits }
   const under = callout.y + 8
   const onSize = own.filter((f) => f.control.target.attach === 'size').map((f, i) => ({ ...f, x, y: under + i * line }))
   const foot = onSize.length ? under + onSize.length * line : callout.y + 6
@@ -101,7 +108,12 @@ function ownBlock({ own, text, line, limits, words }: Start, x: number, y: numbe
       const from: Vec2 = [x + (first?.shape.width ?? 0) * share, under + 5]
       return [[from[0], under - 1], from, toward(from, turn)]
     }))
-    const ways: Ways = { callout: [17, 10].flatMap((out) => [0, 25, 50, 75].map((turn) => beside(callout.y - text * 0.35, out, turn))), ...(first && { [first.control.id]: [beside(foot + 6 + gap + line / 2, 11), ...below] }) }
+    // Where the frames reach out over the bore, the leader of the size first goes down past them.
+    const past = [14, 24].flatMap((out) => [0, 25, -25].map((turn): Vec2[] => {
+      const from: Vec2 = [x - out, under + 6]
+      return [[x - 5, callout.y - text * 0.35], [x - out, callout.y - text * 0.35], from, toward(from, turn)]
+    }))
+    const ways: Ways = { callout: [...[17, 10].flatMap((out) => [0, 25, 50, 75].map((turn) => beside(callout.y - text * 0.35, out, turn))), ...past], ...(first && { [first.control.id]: [beside(foot + 6 + gap + line / 2, 11), ...below] }) }
     return { block: { callout, onSize, onSurface }, ways, box }
   }
   // There is no room beside the size, so frames that point at the wall of the bore sit over the view, as they do on a plate.
@@ -138,9 +150,11 @@ const clearOf = (boxes: Record<string, Box>, onSurface: readonly PlacedFrame[], 
   const over = onSurface.filter((f) => f.y > front.y).map((f) => f.control.id)
   return Object.entries(boxes).flatMap(([name, b]) => (name === 'plate' || over.includes(name) ? [] : [b]))
 }
-const basicBox = ({ from, to, at: where, text: words, upright }: PlacedBasic, text: number): Box => {
-  const width = words.length * text * 0.66 + 12
-  const [x, y] = upright ? [where, (from[1] + to[1]) / 2] : [(from[0] + to[0]) / 2, where]
+/** Of the box around a basic dimension. */
+const basicWidth = (words: string, text: number) => words.length * text * 0.66 + 12
+const basicBox = ({ from, to, at: where, text: words, upright, aside }: PlacedBasic, text: number): Box => {
+  const width = basicWidth(words, text)
+  const [x, y] = aside ? aside.words : upright ? [where, (from[1] + to[1]) / 2] : [(from[0] + to[0]) / 2, where]
   return { x: x - width / 2, y: y - 13, width, height: 26 }
 }
 const box = ({ x, y, width, height }: Box): Vec2[] => [[x, y], [x + width, y], [x + width, y + height], [x, y + height], [x, y]]
@@ -166,11 +180,15 @@ function layoutHousing(part: Part, width: number, height: number): BoreLayout {
 
   // The locked frames stand at the left. The player's stand beside them, or over them where the sheet is narrow.
   const profileEnd = EDGE + (profile?.shape.width ?? 0)
-  const stacked = profileEnd + 36 + s.widest > width - EDGE
+  // A low sheet has no height for that, so there they may stand closer together.
+  const apart = height < 300 ? 16 : 36
+  const stacked = profileEnd + apart + s.widest > width - EDGE
   const lockedTop = stacked ? EDGE + s.block + 2 : EDGE
   const least = Math.max(lockedTop + line + text + 14 + line + 14, EDGE + s.block + SIZE_ROW)
-  const [LEFT, RIGHT, BOTTOM, BETWEEN] = [58, 50, 17 + line + DATUM_SIZE + 2, 56]
-  const scale = Math.max(60 / Math.max(across, up), Math.min((height - least - BOTTOM) / up, (width - LEFT - BETWEEN - RIGHT) / (across + thick)))
+  // A pattern has two dimensions each way, from the side to the nearest hole and on to the next.
+  const pattern = bore.centers.length > 1
+  const [LEFT, RIGHT, BOTTOM, BETWEEN] = [pattern ? 89 : 58, 50, 17 + line + DATUM_SIZE + 2, 56]
+  const scale = Math.max((pattern ? 40 : 60) / Math.max(across, up), Math.min((height - least - BOTTOM) / up, (width - LEFT - BETWEEN - RIGHT) / (across + thick)))
   const [w, h] = [across * scale, up * scale]
   const spare: Vec2 = [Math.max(0, width - LEFT - BETWEEN - RIGHT - w - thick * scale), Math.max(0, height - least - BOTTOM - h)]
   const top = least + spare[1] * 0.5
@@ -179,23 +197,25 @@ function layoutHousing(part: Part, width: number, height: number): BoreLayout {
   const side: Box = { x: front.x + w + between, y: top, width: thick * scale, height: h }
   const floor = top + h
   const center: Vec2 = [front.x + first[0] * scale, floor - first[1] * scale]
-  const hole = { id: bore.id, at: center, radius: middle(bore.size) / 2 * scale, material: bore.material }
+  const hole = { id: bore.id, at: center, radius: Math.max(pattern ? 5 : 0, middle(bore.size) / 2 * scale), material: bore.material, thread: bore.thread !== undefined }
+  const holes = bore.centers.map(([hx, hy]): Vec2 => [front.x + hx * scale, floor - hy * scale])
+  const [columns, rows] = [0, 1].map((k) => [...new Set(bore.centers.map((c) => c[k as 0 | 1]))].sort((a, b) => a - b)) as [number[], number[]]
 
   const arrive = Math.max(front.x + 24, Math.min(front.x + w - 12, profileEnd + 14))
   // Well to the right of where the leader of the profile comes down, if there is room.
-  const x = stacked ? Math.max(24, width - s.widest - EDGE) : Math.max(profileEnd + 36, Math.min(width - s.widest - EDGE, Math.max(center[0] + 24, arrive + 70)))
+  const x = stacked ? Math.max(24, width - s.widest - EDGE) : Math.max(profileEnd + apart, Math.min(width - s.widest - EDGE, Math.max(center[0] + 24, arrive + 70)))
   const { block, ways, box: sizeWords } = ownBlock(s, x, EDGE, hole, stacked ? { clear: arrive + 10, front, width } : undefined)
   // Datum B hangs from the frame that squares its side, just past the end of the dimension under the view.
   const edgeX = front.x + w
   const hang = edgeX + 17
-  const under = Math.max(center[0] + 8, hang + 16 - (longFrame?.shape.width ?? 0))
+  const under = Math.max(center[0] + (pattern ? 5 : 8), hang + 16 - (longFrame?.shape.width ?? 0))
   const placed = {
     profile: at(profile, EDGE, lockedTop), end: at(endFrame, EDGE, top - 14 - line), long: at(longFrame, under, floor + 17),
     flatness: at(flatness, Math.max(hang + 18, Math.min(width - (flatness?.shape.width ?? 0) - EDGE, side.x + side.width / 2 - (flatness?.shape.width ?? 0) / 2)), floor + 46),
   }
   const [profiled, ended, longed, flat] = [placed.profile[0], placed.end[0], placed.long[0], placed.flatness[0]]
   const enter = top + Math.max(9, h * 0.12)
-  const lead = Math.max(under + 8, Math.min(center[0] + 19, edgeX - 4))
+  const lead = pattern ? Math.min(edgeX - 2, Math.max(under + 4, (center[0] + edgeX) / 2)) : Math.max(under + 8, Math.min(center[0] + 19, edgeX - 4))
   const flatLead = flat ? Math.max(flat.x + 12, flat.x + flat.shape.width - 10) : 0
   // Under the profile frame, past the words that go with it and past the frame on the end.
   const inner = Math.max(EDGE + 68, EDGE + (endFrame?.shape.width ?? 0) + 12, front.x + 10)
@@ -208,16 +228,29 @@ function layoutHousing(part: Part, width: number, height: number): BoreLayout {
 
   const datums = [
     { letter: letter(long), at: [hang, floor + 17 + (longFrame?.shape.height ?? line) - 1] as Vec2, toward: 'down' as const },
-    { letter: letter(end), at: [front.x, top + Math.max(enter - top + 15, h * 0.3)] as Vec2, toward: 'left' as const },
+    { letter: letter(end), at: [front.x, top + (pattern ? h / 2 : Math.max(enter - top + 15, h * 0.3))] as Vec2, toward: 'left' as const },
     { letter: letter(face), at: [side.x + side.width, top + h / 2] as Vec2, toward: 'right' as const },
   ].flatMap((d): PlacedDatum[] => (d.letter ? [{ ...d, letter: d.letter }] : []))
 
-  const basics: PlacedBasic[] = [
-    { name: 'across bore', from: [front.x, floor], to: [center[0], center[1] + hole.radius + 6], at: floor + 24, text: formatMm(first[0]), upright: false },
-    { name: 'up bore', from: [center[0] - hole.radius - 6, center[1]], to: [front.x, floor], at: front.x - (h < 76 ? 62 : 28), text: formatMm(first[1]), upright: true },
+  const outer: PlacedBasic[] = [
     { name: 'width', from: [front.x, floor], to: [front.x + w, floor], at: floor + 57, text: formatMm(across), upright: false },
     { name: 'height', from: [front.x + w, top], to: [front.x + w, floor], at: front.x + w + between * 0.5, text: formatMm(up), upright: true },
   ]
+  const [x1, x2, y1, y2] = [columns[0] ?? 0, columns.at(-1) ?? 0, rows[0] ?? 0, rows.at(-1) ?? 0]
+  const [near, low, off] = [front.x + x1 * scale, floor - y1 * scale, hole.radius + 6]
+  const first1 = { x: formatMm(x1), y: formatMm(y1) }
+  const located: PlacedBasic[] = pattern ? [
+    { name: 'across holes', from: [near, low + off], to: [center[0], low + off], at: floor + 24, text: formatMm(x2 - x1), upright: false },
+    { name: 'up holes', from: [near - off, center[1]], to: [near - off, low], at: front.x - 67, text: formatMm(y2 - y1), upright: true },
+    { name: 'across first', from: [front.x, floor], to: [near, low + off], at: floor + 24, text: first1.x, upright: false,
+      ...(x1 * scale < basicWidth(first1.x, text) + 22 && { aside: { words: [front.x - 14 - basicWidth(first1.x, text) / 2, floor + 24] as Vec2, outer: 'from' as const } }) },
+    { name: 'up first', from: [near - off, low], to: [front.x, floor], at: front.x - 67, text: first1.y, upright: true,
+      ...(y1 * scale < 48 && { aside: { words: [front.x - 67, floor + 33] as Vec2, outer: 'to' as const } }) },
+  ] : [
+    { name: 'across bore', from: [front.x, floor], to: [center[0], center[1] + hole.radius + 6], at: floor + 24, text: formatMm(first[0]), upright: false },
+    { name: 'up bore', from: [center[0] - hole.radius - 6, center[1]], to: [front.x, floor], at: front.x - (h < 76 ? 62 : 28), text: formatMm(first[1]), upright: true },
+  ]
+  const basics = [...located, ...outer]
   const sizes = sizeRow(top, text, part.thickness ? [{ name: 'thickness', from: side.x, to: side.x + side.width, limits: part.thickness }] : [], Math.max(front.x + w + 8, 0), width - 4)
   const [d, e] = edge.between ?? []
   const lockedFrames = Object.values(placed).flat()
@@ -229,11 +262,15 @@ function layoutHousing(part: Part, width: number, height: number): BoreLayout {
     ...(profiled && d && e && { note: { x: EDGE + 2, y: lockedTop + line + 4, width: 56, height: text + 3 } }),
   }
   const half = hole.radius
+  const face1 = side.x + side.width
+  const heights = [...new Set(holes.map(([, y]) => y))]
+  const projected = Math.max(0, ...s.own.map(({ control }) => control.segments[0]?.projected ?? 0))
   return {
+    others: holes.slice(1), chains: projected ? heights.map((y): Vec2[] => [[face1, y - half], [Math.min(width - 4, face1 + projected * scale), y - half]]) : [],
     text, scale, front, side, bore: hole, ...block, locked: lockedFrames, notes: [], leads: chooseLeads(ways, clearOf(boxes, block.onSurface, front)), datums, basics, sizes, boxes, circles: [],
     seen: [box(front), box(side)],
-    hidden: [-half, half].map((by): Vec2[] => [[side.x, center[1] + by], [side.x + side.width, center[1] + by]]),
-    centers: [...cross(center, half + 9), [[side.x - 9, center[1]], [side.x + side.width + 9, center[1]]]],
+    hidden: heights.flatMap((y) => [-half, half].map((by): Vec2[] => [[side.x, y + by], [face1, y + by]])),
+    centers: [...holes.flatMap((p) => cross(p, half + 9)), ...heights.map((y): Vec2[] => [[side.x - 9, y], [face1 + 9, y]])],
     ends: d && e ? [{ letter: d, at: [front.x + w, floor], words: [front.x + w + 7, floor + text - 2], end: false }, { letter: e, at: [front.x, top], words: [front.x - 8, top + 5], end: true }] : [],
     between: profiled && d && e ? { from: d, to: e, at: [EDGE + 2, lockedTop + line + text + 4] } : undefined,
   }
@@ -264,7 +301,7 @@ function layoutNozzle(part: Part, width: number, height: number): BoreLayout {
   const side: Box = { x: front.x + size + between, y: top, width: (tall + thick) * scale, height: size }
   const [floor, axis, shoulder] = [top + size, top + size / 2, side.x + tall * scale]
   const center: Vec2 = [front.x + size / 2, axis]
-  const hole = { id: bore.id, at: center, radius: middle(bore.size) / 2 * scale, material: bore.material }
+  const hole = { id: bore.id, at: center, radius: middle(bore.size) / 2 * scale, material: bore.material, thread: false }
   const bossRadius = middle(boss.size) / 2 * scale
 
   const x = stacked ? Math.max(24, width - s.widest - EDGE) : Math.max(flangeEnd + 40, Math.min(width - s.widest - EDGE, center[0] + 40))
@@ -291,7 +328,7 @@ function layoutNozzle(part: Part, width: number, height: number): BoreLayout {
     plate: front, callout: sizeWords, ...frameBoxes([...block.onSize, ...block.onSurface, ...lockedFrames]), ...lineBoxes(notes, sizes, datums, text),
   }
   return {
-    text, scale, front, side, bore: hole, ...block, locked: lockedFrames, notes, leads: chooseLeads(ways, clearOf(boxes, block.onSurface, front)), datums, basics: [], sizes, ends: [], between: undefined, boxes,
+    others: [], chains: [], text, scale, front, side, bore: hole, ...block, locked: lockedFrames, notes, leads: chooseLeads(ways, clearOf(boxes, block.onSurface, front)), datums, basics: [], sizes, ends: [], between: undefined, boxes,
     circles: [{ at: center, radius: size / 2 }, { at: center, radius: bossRadius }],
     seen: [box({ x: shoulder, y: top, width: thick * scale, height: size }), [[shoulder, axis - bossRadius], [side.x, axis - bossRadius], [side.x, axis + bossRadius], [shoulder, axis + bossRadius]]],
     hidden: across(hole.radius, side.x, side.x + side.width),
@@ -328,7 +365,7 @@ function layoutBossPlate(part: Part, width: number, height: number): BoreLayout 
   const [floor, axis, shoulder, end] = [top + size, top + size / 2, side.x + tall * scale, side.x + side.width]
   const center: Vec2 = [front.x + size / 2, axis]
   const radius = middle(boss.size) / 2 * scale
-  const shown = { id: boss.id, at: center, radius, material: boss.material }
+  const shown = { id: boss.id, at: center, radius, material: boss.material, thread: false }
 
   const x = stacked ? Math.max(24, width - s.widest - EDGE) : Math.max(plateEnd + 40, Math.min(width - s.widest - EDGE, center[0] + 40))
   // Datum B sits under the size, so frames that point at the boss itself start further down.
@@ -353,7 +390,7 @@ function layoutBossPlate(part: Part, width: number, height: number): BoreLayout 
   const notes = [{ name: 'plate size', x: EDGE, y: lockedTop + text, words }]
   const boxes: Record<string, Box> = { plate: front, callout: sizeWords, ...frameBoxes([...own.onSize, ...own.onSurface, ...lockedFrames]), ...lineBoxes(notes, sizes, datums, text) }
   return {
-    text, scale, front, side, bore: shown, ...own, locked: lockedFrames, notes, leads: chooseLeads(ways, clearOf(boxes, own.onSurface, front)), datums, basics: [], sizes, ends: [], between: undefined, hidden: [], boxes,
+    others: [], chains: [], text, scale, front, side, bore: shown, ...own, locked: lockedFrames, notes, leads: chooseLeads(ways, clearOf(boxes, own.onSurface, front)), datums, basics: [], sizes, ends: [], between: undefined, hidden: [], boxes,
     circles: [{ at: center, radius: size / 2 }],
     seen: [box({ x: shoulder, y: top, width: thick * scale, height: size }), [[shoulder, axis - radius], [side.x, axis - radius], [side.x, axis + radius], [shoulder, axis + radius]]],
     centers: [...cross(center, size / 2 + 8), [[side.x - 8, axis], [end + 8, axis]]],

@@ -1,0 +1,58 @@
+id: p10-tapped-base
+title: Tapped base
+standard: ASME-Y14.5-2018
+teaches: [position, projected-zone, fixed-fastener, pattern-count, datum-reference-frame]
+brief: Four M8 screws go through a cover and into this base, the way their threads point. Every cover must take all four screws, every time.
+
+parts:
+  base:
+    use: plate-with-threads
+    # Tapped right through, so the shortest thread is 16.
+    layout: { rect: [80, 80], thickness: [16, 16.4] }
+    threads:
+      thread: M8×1.25-6H
+      # The count is left for the player to add.
+  cover:
+    use: plate-against-stops
+    # 12 at its thickest, which is how far up the screws still have to be in the right place.
+    layout: { rect: [80, 80], thickness: [11.6, 12] }
+    holes:
+      size: [8.6, 8.8]
+      count: 4
+      controls: { position: { value: 0.3, modifier: M, datums: [A, B, C] } }
+
+player:
+  part: base
+  feature: threads
+  tools: [position]
+
+must_hold:
+  - screws_through: [base, cover]
+
+# Simulated bases used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm, for each axis: where the middle of the thread is, and how far each end is off from that.
+batch: { kind: cylinders, seed: 10, size: [8, 8], location_spread: 0.045, tilt_spread: 0.025 }
+
+reference: { count: 4, position: { value: 0.3, projected: 12, datums: [A, B, C] } }
+
+# margin is on diameter: how much smaller every hole in the cover could be. Negative means the cover does not go on.
+expect:
+  # H = F + T1 + T2 (1 + 2P/D). Past a thread 16 deep, the screw goes on leaning for another 12.
+  - { answer: { count: 4, position: { value: 0.3, datums: [A, B, C] } }, outcome: jams, margin: -0.45 }
+  - { answer: { count: 4, position: { value: 0.31, projected: 12, datums: [A, B, C] } }, outcome: jams, margin: -0.01 }
+  # The middle of the thickness limits is not enough. Some covers are thicker.
+  - { answer: { count: 4, position: { value: 0.3, projected: 11.8, datums: [A, B, C] } }, outcome: jams }
+  - { answer: { count: 4, position: { value: 0.3, projected: 10, datums: [A, B, C] } }, outcome: jams, margin: -0.12 }
+  # The whole clearance, as if the screws were loose bolts.
+  - { answer: { count: 4, position: { value: 0.6, projected: 12, datums: [A, B, C] } }, outcome: jams, margin: -0.3 }
+  # Tight enough to make up for the lean, but it throws good bases away.
+  - { answer: { count: 4, position: { value: 0.12, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 4, position: { value: 0.2, projected: 12, datums: [A, B, C] } }, outcome: wasteful, margin: 0.1 }
+  - { answer: { position: { value: 0.3, projected: 12, datums: [A, B, C] } }, outcome: sent-back, rule: count-matches }
+  - { answer: { count: 4, position: { value: 0.3, projected: 12, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { count: 4, position: { value: 0.3, projected: 12, modifier: M, datums: [A, B, C] } }, outcome: sent-back, rule: judged-yet }
+
+hints:
+  - A screw in a thread cannot move over the way a loose bolt can. The two parts have to share the clearance around it.
+  - Inside the base each screw stays in its zone. Where can a leaning one be by the time it reaches the top of the cover?
+  - The zone does not have to be inside the base. It can stand on the face, where the cover will be.

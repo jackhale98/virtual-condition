@@ -24,6 +24,12 @@ export function slabFrames(part: Part, featureId: string): SlabFrame[] {
   })
 }
 
+/** How deep the threads of a part go at least. They go all the way through it. */
+export function threadDepth(part: Part): number {
+  if (!part.thickness) throw new Error(`${part.id} has threads but no thickness`)
+  return part.thickness.min
+}
+
 /** The frames on a hole or a pattern, ready to inspect against. */
 export function axisControls(part: Part, featureId: string): CheckedControl[] {
   return controlsOn(part, featureId).map((control) => {
@@ -31,7 +37,12 @@ export function axisControls(part: Part, featureId: string): CheckedControl[] {
     const segment = firstSegment(control)
     if (characteristic === 'straightness') return { characteristic, segment, surface: control.target.attach === 'surface' }
     if (characteristic !== 'position' && characteristic !== 'perpendicularity') throw new Error(`${characteristic} is not judged on a pattern yet`)
-    return { characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment) }
+    const { projected } = segment
+    return {
+      characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment),
+      // The thread goes all the way through the part, and the shortest one lets a screw lean the most.
+      ...(projected !== undefined && { project: { height: projected, depth: threadDepth(part) } }),
+    }
   })
 }
 

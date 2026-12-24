@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { THREAD } from '../parts/bores'
 
 export const range = z.tuple([z.number(), z.number()]).transform(([min, max]) => ({ min, max }))
 const modifier = z.enum(['M', 'L'])
@@ -14,6 +15,8 @@ const frame = z.strictObject({
   modifier: modifier.optional(),
   /** Profile only: the part of the zone outside the true profile. */
   unequal: z.number().optional(),
+  /** Tapped holes only: how far the zone stands above the face, as written after Ⓟ. */
+  projected: z.number().optional(),
   datums: z.array(datum),
   /** Defaults to the usual form for the characteristic: see `usualForm` in load.ts. */
   diameter: z.boolean().optional(),
@@ -35,7 +38,10 @@ export const answer = z.strictObject({ count: count.optional(), size: range.opti
 
 const pattern = z.strictObject({ size: range, count: count.optional(), controls: controls.optional() })
 /** Thickness has a usual value in `src/parts/plates.ts`, so most puzzles leave it out. */
-const layout = z.strictObject({ rect: z.tuple([z.number().positive(), z.number().positive()]), thickness: range.optional() })
+const rect = z.tuple([z.number().positive(), z.number().positive()])
+const layout = z.strictObject({ rect, thickness: range.optional() })
+/** Measured from two sides instead of from the holes, so its thickness is given and its datums are A, B and C. */
+const stopped = z.strictObject({ rect, thickness: range })
 /** Width, height, and the radius of the rounded corner, which must leave some straight edge on both sides. */
 export const curved = z.strictObject({ size: z.tuple([z.number().positive(), z.number().positive()]), radius: z.number().positive(), thickness: range.optional() })
   .refine(({ size, radius }) => radius < Math.min(...size), 'The radius must be smaller than both sides of the plate')
@@ -44,6 +50,10 @@ const housing = z.strictObject({ size: z.tuple([z.number().positive(), z.number(
 const part = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern.extend({ called: z.string().regex(/^[a-z]+$/, 'One word, for one of them, such as stud').default('pin') }) }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
+  /** The same holes, in a plate that is measured from two of its sides. */
+  z.strictObject({ use: z.literal('plate-against-stops'), layout: stopped, holes: pattern }),
+  /** Four holes tapped right through such a plate, called `threads`. Screws go into them. */
+  z.strictObject({ use: z.literal('plate-with-threads'), layout: stopped, threads: z.strictObject({ thread: z.string().regex(THREAD, 'A thread and its class, such as M8×1.25-6H'), count: count.optional(), controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('housing-with-bore'), layout: housing.default({ size: [90, 70], at: [50, 40] }), bore: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('boss-with-bore'), boss: z.strictObject({ size: range }), bore: pattern.omit({ count: true }) }),
   /** A pin or a rod. The length has a usual value in `src/parts/rods.ts`. Its round outside is called `outside`. */
@@ -63,6 +73,8 @@ const requirement = z.union([
   z.strictObject({ assembles: pair }),
   /** The same part twice means that both plates are made to its drawing. */
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
+  /** The part with the tapped holes comes first, then the one that the screws go through. */
+  z.strictObject({ screws_through: pair }),
   /** `opening` is the hole in another part, or a size it always has. That one has no drawing, so `called` says what it is. */
   z.strictObject({ passes_through: z.strictObject({ part: z.string(), feature: z.string(), opening: z.union([limit, z.string()]), called: z.string().regex(/^[a-z]+$/, 'One word, such as guide').optional() }) }),
   z.strictObject({ max_clearance: z.strictObject({ parts: pair, limit }) }),

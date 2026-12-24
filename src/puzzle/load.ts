@@ -1,6 +1,6 @@
 import { parse } from 'yaml'
 import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
-import { bossWithBore, housingWithBore } from '../parts/bores'
+import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -27,11 +27,12 @@ export function toControls(answer: Answer, feature: string): Control[] {
   const inOrder = framesOf(answer).sort(([a], [b]) => Number(b === 'position') - Number(a === 'position'))
   return inOrder.map(([characteristic, frame]) => {
     const usual = usualForm(characteristic)
-    const { attach = usual.attach, diameter = usual.diameter, modifier, unequal, value, datums } = frame
+    const { attach = usual.attach, diameter = usual.diameter, modifier, unequal, projected, value, datums } = frame
     const segment: Segment = {
       value, diameter, datums,
       ...(modifier !== undefined && { modifier }),
       ...(unequal !== undefined && { unequal }),
+      ...(projected !== undefined && { projected }),
     }
     return { id: `${characteristic}-${feature}`, characteristic, target: { feature, attach }, segments: [segment], composite: false }
   })
@@ -47,6 +48,14 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
       // A callout with no count covers only the feature it points to.
       const { size, count = 1, controls = {} } = callout
       return build({ id, ...spec.layout, size, statedCount: count, controls: toControls(controls, feature) })
+    }
+    case 'plate-against-stops': {
+      const { size, count = 1, controls = {} } = spec.holes
+      return plateAgainstStops({ id, ...spec.layout, statedCount: count, controls: toControls(controls, 'holes') }, { size })
+    }
+    case 'plate-with-threads': {
+      const { thread, count = 1, controls = {} } = spec.threads
+      return plateAgainstStops({ id, ...spec.layout, statedCount: count, controls: toControls(controls, 'threads') }, { thread })
     }
     case 'plate-with-curved-edge':
       return plateWithCurvedEdge({ id, ...spec.layout, controls: toControls(spec.edge.controls ?? {}, 'edge') })
@@ -70,6 +79,7 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
 function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
   if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
+  if ('screws_through' in spec) return { type: 'screws-through', parts: spec.screws_through }
   if ('passes_through' in spec) return { type: 'passes-through', part: spec.passes_through.part, feature: spec.passes_through.feature, opening: spec.passes_through.opening }
   if ('max_clearance' in spec) return { type: 'max-clearance', ...spec.max_clearance }
   if ('max_offset' in spec) return { type: 'max-offset', ...spec.max_offset }
@@ -152,4 +162,4 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true }

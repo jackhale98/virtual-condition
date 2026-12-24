@@ -6,6 +6,7 @@ import { boreDirector } from './acts/bore-bench'
 import { edgeDirector } from './acts/edge-bench'
 import { holesDirector } from './acts/holes-bench'
 import { plugDirector } from './acts/plug-bench'
+import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import { slabDirector } from './acts/slab-bench'
 import type { Scene } from './acts/types'
@@ -34,6 +35,7 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
     case 'bore': return <BenchView key="bore" scene={scene} director={boreDirector} {...rest} />
     case 'plug': return <BenchView key="plug" scene={scene} director={plugDirector} {...rest} />
     case 'slab': return <BenchView key="slab" scene={scene} director={slabDirector} {...rest} />
+    case 'screws': return <BenchView key="screws" scene={scene} director={screwDirector} {...rest} />
     case 'shaft': return <BenchView key="shaft" scene={scene} director={shaftDirector} {...rest} />
   }
 }

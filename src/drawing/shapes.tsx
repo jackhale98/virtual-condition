@@ -57,17 +57,19 @@ export function DatumSymbol({ letter, at, toward, size }: PlacedDatum & { size: 
   )
 }
 
-/** A basic dimension between two points, in a box, with extension lines back to the view. */
-export function BasicDimension({ from, to, at, text, size, upright = from[0] === to[0] }: { from: Vec2; to: Vec2; at: number; text: string; size: number; upright?: boolean }) {
+/**
+ * A basic dimension between two points, in a box, with extension lines back to the view. With `aside`, the box is
+ * past its outer end, and the arrow there points in. The other end is shared with a dimension whose arrow points at it.
+ */
+export function BasicDimension({ from, to, at, text, size, upright = from[0] === to[0], aside }: { from: Vec2; to: Vec2; at: number; text: string; size: number; upright?: boolean; aside?: { words: Vec2; outer: 'from' | 'to' } | undefined }) {
   const [a, b]: [Vec2, Vec2] = upright ? [[at, from[1]], [at, to[1]]] : [[from[0], at], [to[0], at]]
-  const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  const middle: Vec2 = aside?.words ?? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   const past = (p: Vec2, end: Vec2): Vec2 => (upright ? [end[0] + 7 * Math.sign(end[0] - p[0]), p[1]] : [p[0], end[1] + 7])
   const w = text.length * size * 0.66 + 12
   return (
     <g>
-      <path d={`${line([from, past(from, a)])}${line([to, past(to, b)])}${line([a, b])}`} className="thin" />
-      <Arrow from={b} to={a} />
-      <Arrow from={a} to={b} />
+      <path d={`${line([from, past(from, a)])}${line([to, past(to, b)])}${line(aside ? [aside.outer === 'from' ? b : a, middle] : [a, b])}`} className="thin" />
+      {aside ? <Arrow from={middle} to={aside.outer === 'from' ? a : b} /> : <><Arrow from={b} to={a} /><Arrow from={a} to={b} /></>}
       <rect x={middle[0] - w / 2} y={middle[1] - 13} width={w} height={26} className="basic" />
       <text x={middle[0]} y={middle[1] + size * 0.35} fontSize={size} textAnchor="middle">{text}</text>
     </g>

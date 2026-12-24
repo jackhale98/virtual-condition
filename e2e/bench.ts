@@ -40,6 +40,8 @@ export type Frame = {
 }
 
 export type PositionFrame = Frame & {
+  /** How far the zone stands above the face, for a threaded hole. */
+  projected?: string
   /** The hole count, for a feature that is a pattern. */
   count?: string
   /** Smallest and largest, for a puzzle where the player sets the size. */
@@ -71,9 +73,13 @@ export async function typeSize(page: Page, [min, max]: [string, string], opened 
   await page.getByLabel('Largest size allowed').first().fill(max)
 }
 
-export async function drawPosition(page: Page, { count, size, datums = ['A'], ...frame }: PositionFrame) {
+export async function drawPosition(page: Page, { count, size, projected, datums = ['A'], ...frame }: PositionFrame) {
   await toDrawing(page)
   if (count) await page.getByLabel(/^How many holes/).fill(count)
   if (size) await typeSize(page, size)
   await drawFrame(page, 'Position', { datums, ...frame })
+  if (projected) {
+    await page.getByRole('button', { name: 'Projected tolerance zone' }).click()
+    await page.getByLabel(/^How far the zone stands/).fill(projected)
+  }
 }

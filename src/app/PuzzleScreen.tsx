@@ -103,6 +103,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, 'cylinders').size
   const size = player.sets_size ? sizeOf(own) : undefined
   const placed = tools.filter((t) => answer[t])
+  const tapped = own.features.some((f) => f.id === feature && f.kind === 'cylinders' && f.thread !== undefined)
   /** Whether the size limits are being changed, where the player may set them. Without any controls to pick, they always are. */
   const sizing = size !== undefined && (picked === 'size' || !tools.length)
   const current = sizing ? undefined : picked && picked !== 'size' && answer[picked] ? picked : placed[0]
@@ -230,6 +231,14 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     : <button type="button" className="brass" disabled={shop.at === 'judging'} onClick={release}>{shop.at === 'judging' ? 'Making it…' : 'Send to the shop'}</button>
 
   const help = <p className="help" aria-live="polite">{film ? '' : advice}</p>
+  const count = act.counted && (
+    <span className="count-group">
+      <button type="button" className="count-label" aria-label="What is a count?" onClick={() => { readPage('pattern-count') }}>Count</button>
+      <CountEntry className="count" label="How many holes this callout covers, such as 4X" value={answer.count} onChange={(value) => { send({ type: 'count', value }) }} />
+    </span>
+  )
+  // Beside a single tool there is room for the count, which leaves the drawing more height.
+  const besideTool = tools.length === 1
   const editor = (
     <div className="panel">
       {arrangement !== 'wide' && help}
@@ -244,17 +253,15 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
             <SymbolIcon of={name} />{nameOf(name)}
           </button>
         ))}
+        {besideTool && count}
         {current && <button type="button" className="tool plain" onClick={() => { send({ type: 'remove', frame: current }) }}>Remove</button>}
       </div>
       <div className="editor-row">
-        {act.counted && <>
-          <button type="button" className="count-label" aria-label="What is a count?" onClick={() => { readPage('pattern-count') }}>Count</button>
-          <CountEntry className="count" label="How many holes this callout covers, such as 4X" value={answer.count} onChange={(value) => { send({ type: 'count', value }) }} />
-        </>}
+        {!besideTool && count}
         {sizing && size
           ? <SizeEditor size={size} send={send} />
           : current && frame
-          ? <FrameEditor name={current} frame={frame} letters={letters} send={send} onRead={readPage} />
+          ? <FrameEditor name={current} frame={frame} letters={letters} send={send} onRead={readPage} tapped={tapped} />
           : <span className="frame-empty">No frame yet</span>}
       </div>
     </div>
@@ -274,6 +281,12 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         <Rule kind="drawing" label={small ? 'Outside' : 'Share outside, after U'} value={Math.min(frame.unequal, frame.value)} min={0} max={Math.max(frame.value, 0.001)} step={Number((Math.max(frame.value, 0.001) / 60).toPrecision(2))}
           spoken={`${formatMm(frame.unequal)} millimetres outside the true profile`} readout={<span className="reading" aria-hidden="true">{formatMm(frame.unequal)}</span>}
           onChange={(unequal) => { send({ type: 'edit', frame: current, set: { unequal }, gesture: 'slide-unequal' }) }}
+          onHold={settle} />
+      )}
+      {current && frame?.projected !== undefined && (
+        <Rule kind="drawing" label={small ? 'Height' : 'Height of the zone, after P'} value={Math.min(frame.projected, 24)} min={0} max={24} step={0.5}
+          spoken={`${formatMm(frame.projected)} millimetres above the face`} readout={<span className="reading" aria-hidden="true">{formatMm(frame.projected)}</span>}
+          onChange={(projected) => { send({ type: 'edit', frame: current, set: { projected }, gesture: 'slide-projected' }) }}
           onHold={settle} />
       )}
       <div className="made" role="group" aria-label={`The example ${names.part}, as made`}>

@@ -161,9 +161,13 @@ function extrude(sides: Side[], holes: readonly ShownCylinder[], z0: number, z1:
   const outline = cut ? cutSides(sides, holes, cut) : sides
   const inside = cut ? holes.filter((h) => dot(minus(h.top, cut.through), cut.toward) <= -h.radius) : holes
   const [body, section] = [new Mesher(), new Mesher()]
-  for (const side of outline) (side.cut ? section : body).wall(side, side, z0, z1)
-  const edge = outline.map((s) => s.a)
-  body.bored(edge, edge, inside, z0, z1)
+  // Where a hole on the cut leans, the cut runs around the other end of it at the bottom.
+  const leans = cut && holes.some((h) => h.top[0] !== h.bottom[0] || h.top[1] !== h.bottom[1])
+  const under = leans ? cutSides(sides, holes.map((h) => ({ ...h, top: h.bottom })), cut) : outline
+  const foot = under.length === outline.length ? under : outline
+  outline.forEach((side, i) => { (side.cut ? section : body).wall(side, foot[i] as Side, z0, z1) })
+  const start = (list: readonly Side[]) => list.map((s) => s.a)
+  body.bored(start(outline), start(foot), inside, z0, z1)
   return { body: body.geometry(), ...(!section.empty && { section: section.geometry() }) }
 }
 
@@ -195,8 +199,8 @@ export function offsetOutline(outline: readonly Vec2[], by: number): Vec2[] {
   })
 }
 
-/** Bows the underside of a plate, so that it rests on two edges and arches by `rise` between them. */
-export function bow(outline: readonly Vec2[], holes: readonly ShownCylinder[], z0: number, height: number, rise: number): Solid {
+/** Bows the underside of a plate, so that it rests on two edges and arches by `rise` between them. Or the top, which then dips as far. */
+export function bow(outline: readonly Vec2[], holes: readonly ShownCylinder[], z0: number, height: number, rise: number, top = false): Solid {
   const steps = 24
   const fine = outline.flatMap((a, i) => {
     const b = outline[(i + 1) % outline.length] as Vec2
@@ -205,7 +209,8 @@ export function bow(outline: readonly Vec2[], holes: readonly ShownCylinder[], z
   const half = Math.max(...outline.map(([x]) => Math.abs(x)))
   const solid = extrude(flatSides(fine, true), holes, z0, z0 + height)
   const at = solid.body.getAttribute('position')
-  for (let i = 0; i < at.count; i++) if (at.getZ(i) === z0) at.setZ(i, z0 + rise * (1 - (at.getX(i) / half) ** 2))
+  const [face, by] = top ? [z0 + height, -rise] : [z0, rise]
+  for (let i = 0; i < at.count; i++) if (Math.abs(at.getZ(i) - face) < 1e-4) at.setZ(i, face + by * (1 - (at.getX(i) / half) ** 2))
   return solid
 }
 

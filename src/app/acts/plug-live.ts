@@ -7,7 +7,7 @@ import type { PlugLook, PlugRest } from '../../stage/plug-scenery'
 import { PLUG_FLOAT, type PlugShape } from '../../stage/plug-shape'
 import { exampleThickness } from '../../stage/thickness'
 import { RIGHT } from '../../stage/view'
-import { restFactor } from './bore-live'
+import { restFactor } from './plate-body'
 
 /** What the as-made rules are varying. A pin has a shape and two ends. A boss leans, and stands on a plate. */
 export type PlugView = 'shape' | 'ends' | 'lean' | 'height' | 'plate' | 'face'

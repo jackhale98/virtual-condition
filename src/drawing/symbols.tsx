@@ -36,10 +36,10 @@ export function SymbolIcon({ of, size = 26 }: { of: Characteristic; size?: numbe
   )
 }
 
-export type Circled = 'M' | 'L' | 'U'
-const LETTERS: Record<Circled, string> = { M: 'M-3.9,4.4V-4.4L0,.9L3.9,-4.4V4.4', L: 'M-2.6,-4.4V4.4H3', U: 'M-3.2,-4.4V1.2A3.2,3.2 0 0 0 3.2,1.2V-4.4' }
+export type Circled = 'M' | 'L' | 'U' | 'P'
+const LETTERS: Record<Circled, string> = { M: 'M-3.9,4.4V-4.4L0,.9L3.9,-4.4V4.4', L: 'M-2.6,-4.4V4.4H3', U: 'M-3.2,-4.4V1.2A3.2,3.2 0 0 0 3.2,1.2V-4.4', P: 'M-2.6,4.4V-4.4H.6A2.6,2.6 0 0 1 .6,.8H-2.6' }
 
-/** A circled M, L or U. The letter is drawn, so it is right in any font. */
+/** A circled M, L, U or P. The letter is drawn, so it is right in any font. */
 export function ModifierShape({ letter, radius }: { letter: Circled; radius: number }) {
   const s = radius / 9
   return (

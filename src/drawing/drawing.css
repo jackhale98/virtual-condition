@@ -12,6 +12,7 @@
 .drawing .pick:hover .reach-line { stroke: rgb(31 63 168 / 0.09); }
 .drawing .pick:focus-visible .reach-line { stroke: rgb(31 63 168 / 0.3); }
 .drawing.placing .reach-line.target { stroke: rgb(31 63 168 / 0.17); stroke-width: 44; stroke-dasharray: none; fill: none; }
+.drawing .chain { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 9 3 3 3; }
 .drawing .center { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 14 3 4 3; }
 .drawing .yours { color: var(--blue); }
 .drawing .yours .ink { color: var(--ink); }

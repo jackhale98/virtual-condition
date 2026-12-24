@@ -4,6 +4,12 @@ import { bestFit, EPSILON, type Fit, fits } from './fit'
 
 export { EPSILON }
 
+/** Where the axis of a thread is, `z` above the face that the screws stand on. The thread ends `depth` below it. */
+export function threadAxis({ ends: [face, end] }: CylinderState, depth: number, z: number): Vec2 {
+  const at = (k: 0 | 1) => face[k] + ((face[k] - end[k]) * z) / depth
+  return [at(0), at(1)]
+}
+
 /** Both ends of every axis, listed as separate points, so tilt is checked as well as location. */
 function axisEnds(centers: readonly Vec2[], states: readonly CylinderState[]) {
   const points: Vec2[] = []
@@ -27,6 +33,8 @@ export type CheckedControl = {
   segment: Segment
   /** Position only: whether the datums hold the zones in place. If not, the zones settle on the pattern as well as they can. */
   fixed?: boolean
+  /** Position on a thread only: how high its projected zone stands, and how deep the thread goes. The axis is then checked above the face. */
+  project?: { height: number; depth: number }
 }
 
 /**
@@ -52,7 +60,7 @@ export function conforms(
 
   if (states.some((s) => (s.bow ?? 0) > bendAllowed(feature, controls, s.size) + EPSILON)) return false
 
-  return controls.every(({ characteristic, segment, fixed }) => {
+  return controls.every(({ characteristic, segment, fixed, project }) => {
     if (characteristic === 'straightness') return true
     if (characteristic === 'perpendicularity') {
       // The axis lies in a cylinder square to the face, free to sit anywhere.
@@ -62,10 +70,11 @@ export function conforms(
         return lean + (segment.modifier === 'M' ? bow : 0) <= zone + EPSILON
       })
     }
-    if (fixed) return states.every(({ size, ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
+    const inZone = project ? states.map((s): CylinderState => ({ ...s, ends: [threadAxis(s, project.depth, project.height), s.ends[0]] })) : states
+    if (fixed) return inZone.every(({ size, ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
-    const { points, offsets } = axisEnds(feature.centers, states)
-    return fits(points, offsets, perEnd(states, (s) => zoneDiameter(feature, segment, s.size) / 2))
+    const { points, offsets } = axisEnds(feature.centers, inZone)
+    return fits(points, offsets, perEnd(inZone, (s) => zoneDiameter(feature, segment, s.size) / 2))
   })
 }
 

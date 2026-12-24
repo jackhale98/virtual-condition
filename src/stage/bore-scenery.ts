@@ -5,22 +5,13 @@ import type { BorePose } from './bore-film'
 import { BORE_HEIGHTS, type BoreBody, type BoreShape, ring } from './bore-shape'
 import { atTop, crescent } from './exaggerate'
 import { wash } from './ink'
-import { axisLine, type Paint, paintLimits, paintPin, paintShell, PartMesh, type Scenery, type Shell, slideAside, towardViewer } from './scenery'
-import { band, bow, curvedPlate, type Cut, offsetOutline, sheets, slab } from './solids'
+import { paintRest, type PlateRest, restSolid } from './plate-rest'
+import { axisLine, type Paint, paintLimits, paintPin, paintShell, PartMesh, type Scenery, slideAside, towardViewer } from './scenery'
+import { band, curvedPlate, type Cut, offsetOutline, sheets, slab } from './solids'
 import { RIGHT } from './view'
 
 /** The rest of the example part, where the drawing lets it differ from a perfect one. All as drawn, in mm on the stage. */
-export type BoreRest = {
-  /** The top of the part above the middle of its limits, and how far from there it may be. */
-  top: number
-  room: number
-  /** How far a housing's face arches or a nozzle's shoulder tilts, and how far apart the two planes are that it stays between. */
-  form: number
-  limit: number
-  /** A housing's outline at its top and its underside, which differ where a side leans. */
-  outline?: { top: Vec2[]; under?: Vec2[] | undefined }
-  /** Where the sides of a housing must stay. */
-  zones: readonly Shell[]
+export type BoreRest = PlateRest & {
   /** A nozzle's boss above the middle of its height limits, and how far from there it may be. */
   boss: number
   bossRoom: number
@@ -95,11 +86,8 @@ class HousingScenery implements Scenery<BoreLook> {
     const { pose, shape, rest } = look
     const { hole, lift, slide, aside, tip } = pose.part
     const cut = this.cut(look)
-    const outline = rest?.outline?.top ?? this.plain
-    const height = this.thickness + (rest?.top ?? 0)
 
-    this.part.update([outline, rest?.outline?.under, hole, height, rest?.form, cut], () =>
-      (rest?.form ? bow(outline, [hole], 0, height, rest.form) : curvedPlate(outline, 0, height, { under: rest?.outline?.under, holes: [hole], cut })))
+    this.part.update([rest, hole, cut], () => restSolid(this.plain, [hole], this.thickness, rest, cut))
     slideAside(this.part.group, aside, lift + 4 * tip, shape.turn([slide[0], slide[1]]))
     this.part.group.rotation.set(0.05 * tip, 0.03 * tip, 0.22 * tip)
     this.base.update([cut], () => curvedPlate(this.plain, 0, BASE, { cut }))
@@ -110,10 +98,7 @@ class HousingScenery implements Scenery<BoreLook> {
     this.bore.paint(look, paint)
     this.paintLimits(look, paint)
     this.paintMarks(pose, paint)
-    for (const zone of rest?.zones ?? []) paintShell(zone, lift, this.thickness, paint)
-    const edge = offsetOutline(this.plain, 1.6)
-    if (rest?.limit) for (const z of [lift - 0.7, lift + rest.limit]) paint(band(edge, offsetOutline(edge, -1.7), z, 0.7))
-    if (rest?.room) paintLimits(edge, lift + this.thickness, rest.room, paint)
+    if (rest) paintRest(rest, this.plain, lift, this.thickness, paint)
   }
 
   /** The room that the axis has: a thin pin at true position. An axis outside it is drawn over in red. */

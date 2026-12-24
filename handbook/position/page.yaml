@@ -9,7 +9,7 @@ says: >-
 example:
   plate: [124, 84]
   holes: { at: [[-32, 0], [32, 0]], size: [12.2, 12.6] }
-  callout: { count: 2, position: { value: 0.3, datums: [A] } }
+  callout: { count: 2, position: { value: 0.4, datums: [A] } }
   slide: place
   try: Slide a hole from true position to the edge of its zone. The blue pin is the zone, and the axis never leaves it.
 use:
@@ -18,7 +18,7 @@ use:
   - Add ⌀ for a round hole. The zone is then a cylinder, the same in every direction.
 mixed_up:
   - with: The number
-    but: ⌀0.3 is the full width of the zone. The axis may be 0.15 from true position, not 0.3.
+    but: ⌀0.4 is the full width of the zone. The axis may be 0.2 from true position, not 0.4.
   - with: Plus-or-minus dimensions
     but: They make a square zone, so a hole may sit further off toward a corner than toward a side.
 see: [pattern-count, mmc, perpendicularity]

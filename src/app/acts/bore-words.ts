@@ -6,13 +6,13 @@ import type { Names } from '../../puzzle/load'
 import { axisFrames } from '../../stage/example'
 import { capital, mm, type Note, scrapShare, seatWords, sentBack, type ShopNote } from '../words'
 import { type BoreView, restLimits } from './bore-live'
-import { sidesNote } from './edge-words'
-import { bodyNotes } from './holes-words'
+import { plateNotes, type PlateView } from './plate-body'
 import { thicknessWords } from './thickness'
 import type { BorePlan } from './types'
 
 /** What the locked frames and sizes allow on the rest of the part. */
 function restNotes(part: Part, { body, letters }: BorePlan, view: Exclude<BoreView, 'place' | 'lean'>): Note[] {
+  if (body.form === 'housing') return plateNotes(part, view as PlateView, letters)
   const limits = restLimits(part)
   if (view === 'boss' && limits.boss) {
     const { size, height } = limits.boss
@@ -25,8 +25,6 @@ function restNotes(part: Part, { body, letters }: BorePlan, view: Exclude<BoreVi
     const { size } = limits.flange
     return [{ head: `⌀${formatMm(size.min)} to ⌀${formatMm(size.max)}`, body: `The middle of the flange stays within ${formatMm(limits.off / 2)} of axis ${letters.axis ?? ''}, any way.`, about: 'outline' }]
   }
-  if (view === 'sides') return [sidesNote(limits, { x: letters.end ?? '', y: letters.long ?? '', z: letters.face ?? '' })]
-  if (body.form === 'housing') return bodyNotes(part, view === 'face' ? 'face' : 'outline')
   return [{ head: `Square within ${formatMm(limits.square)}`, body: `The shoulder stays between two flat planes this far apart, square to axis ${letters.axis ?? ''}.${thicknessWords(part)}`, about: 'face' }]
 }
 

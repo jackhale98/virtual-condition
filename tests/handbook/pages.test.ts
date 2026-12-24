@@ -5,7 +5,7 @@ import { checkDrawing } from '../../src/engine'
 import { pages, RULE_PAGES } from '../../src/app/handbook'
 import { entries } from '../../src/app/puzzles'
 import { rules } from '../../src/engine'
-import { boredPart, edgePlate, exampleOn, holesPlate, loadPage, roundPart, turnedShaft } from '../../src/handbook/load'
+import { boredPart, edgePlate, exampleOn, holesPlate, loadPage, roundPart, tappedPart, turnedShaft } from '../../src/handbook/load'
 import { topicsOf } from '../../src/puzzle/load'
 
 const root = join(import.meta.dirname, '../../handbook')
@@ -28,6 +28,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
     } else if ('shaft' in example) for (const runout of ['circular-runout', 'total-runout'] as const) expect(checkDrawing(turnedShaft(example, runout))).toEqual([])
     else if ('bore' in example) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(boredPart(example, { modifier }))).toEqual([])
     else if ('round' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(roundPart(example, { modifier }).part)).toEqual([])
+    else if ('screws' in example) for (const projected of [4, example.screws.through + 4]) expect(checkDrawing(tappedPart(example, { projected }))).toEqual([])
     else if ('holes' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(holesPlate(example, { modifier }))).toEqual([])
   })
 
@@ -45,6 +46,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
       const sizes = puzzle.problem.parts.flatMap((p) => p.features.flatMap((f) => ('size' in f ? [f.size.min, f.size.max] : [])))
       if ('shaft' in page.example) expect(sizes).not.toContain(page.example.shaft.size.max)
       if ('round' in page.example) expect(sizes).not.toContain(page.example.round.size.max)
+      if ('screws' in page.example) expect(puzzle.problem.parts.flatMap((p) => p.features.map((f) => ('thread' in f ? f.thread : undefined)))).not.toContain(page.example.screws.thread)
       if ('holes' in page.example) expect(sizes).not.toContain(page.example.holes.size.min)
     }
   })

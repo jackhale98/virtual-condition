@@ -61,6 +61,9 @@ export function sweep(puzzle: Puzzle): Sweep {
   // to the exact value, to 0.001, at which the outcome changes.
   const values = [0, 0.001, ...Array.from({ length: 10 }, (_, i) => round((main * (i + 1)) / 4))]
   const unequals = (name: Name) => (name === 'profile-of-a-surface' ? [undefined, 0, 0.25, 0.5, 1] : [undefined])
+  // A projected zone only means something on a thread: too low, as the reference, and too high.
+  const { projected } = reference.position ?? {}
+  const heights = (name: Name) => (name === 'position' && projected !== undefined ? [undefined, round(projected / 2), projected, round(projected * 1.5)] : [undefined])
   const shareWords: Partial<Record<number, string>> = { 0.25: 'v/4', 0.5: 'v/2', 1: 'v' }
 
   let tried = 0
@@ -137,9 +140,9 @@ export function sweep(puzzle: Puzzle): Sweep {
   for (const name of tools) {
     const usual = usualForm(name)
     for (const n of counts) for (const datums of lists) for (const modifier of MODIFIERS) {
-      for (const diameter of [usual.diameter, !usual.diameter]) for (const attach of ['size', 'surface'] as const) for (const share of unequals(name)) {
+      for (const diameter of [usual.diameter, !usual.diameter]) for (const attach of ['size', 'surface'] as const) for (const share of unequals(name)) for (const height of heights(name)) {
         follow((value) => withCount(n, { [name]: {
-          value, datums, diameter, attach, ...(modifier && { modifier }), ...(share !== undefined && { unequal: round(value * share) }),
+          value, datums, diameter, attach, ...(modifier && { modifier }), ...(share !== undefined && { unequal: round(value * share) }), ...(height !== undefined && { projected: height }),
         } }), true, { unequal: share === undefined ? undefined : shareWords[share] })
       }
     }

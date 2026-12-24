@@ -4,7 +4,7 @@ import {
 import type { SlabLook, SlabRest } from '../../stage/slab-scenery'
 import { flatAt, SLAB, type SlabShape } from '../../stage/slab-shape'
 import { RIGHT } from '../../stage/view'
-import { restFactor } from './bore-live'
+import { restFactor } from './plate-body'
 
 /** What the as-made rules are varying: the player's face, the round outside, or the face that a spacer stands on. */
 export type SlabView = 'face' | 'outside' | 'bottom'

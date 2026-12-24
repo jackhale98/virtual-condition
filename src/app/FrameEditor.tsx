@@ -13,12 +13,13 @@ export const nameOf = (frame: FrameName): string => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void; onRead: (page: string) => void }
+type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void; onRead: (page: string) => void; /** Whether the frame is on tapped holes, where its zone can stand above the face. */ tapped?: boolean }
 
 /** The feature control frame the player is working on, large enough to use with a finger. */
-export function FrameEditor({ name, frame, letters, send, onRead }: Props) {
-  const { value, modifier, datums, diameter = false, unequal } = frame
+export function FrameEditor({ name, frame, letters, send, onRead, tapped = false }: Props) {
+  const { value, modifier, datums, diameter = false, unequal, projected } = frame
   const moved = unequal !== undefined
+  const raised = projected !== undefined
   const set = (changes: Extract<Change, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
   const setDatum = (index: number, datum?: FrameSpec['datums'][number]) => {
     set({ datums: datum ? datums.map((d, i) => (i === index ? datum : d)) : datums.filter((_, i) => i !== index) })
@@ -40,6 +41,8 @@ export function FrameEditor({ name, frame, letters, send, onRead }: Props) {
       </Choice>
       {name.startsWith('profile') && <button type="button" className={`cell${moved ? '' : ' off'}`} aria-pressed={moved} aria-label="Unequally disposed" title="Unequally disposed" onClick={() => { set({ unequal: moved ? undefined : value / 2 }) }}><ModifierIcon letter="U" /></button>}
       {moved && <MmEntry className="cell value" label="How much of the tolerance is outside the true profile, in mm" value={unequal} onChange={(v) => { set({ unequal: v }, 'type-unequal') }} />}
+      {name === 'position' && (tapped || raised) && <button type="button" className={`cell${raised ? '' : ' off'}`} aria-pressed={raised} aria-label="Projected tolerance zone" title="Projected tolerance zone" onClick={() => { set({ projected: raised ? undefined : 5 }) }}><ModifierIcon letter="P" /></button>}
+      {raised && <MmEntry className="cell value" label="How far the zone stands above the face, in mm" value={projected} onChange={(v) => { set({ projected: v }, 'type-projected') }} />}
       {/* They go on to a second row together. */}
       <span className="datums">
         {datums.map((datum, i) => (

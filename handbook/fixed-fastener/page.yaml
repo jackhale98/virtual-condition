@@ -1,0 +1,24 @@
+id: fixed-fastener
+title: Fixed fastener
+order: 10
+symbol: { text: T+T }
+short: Screws that one of the two parts holds
+says: >-
+  A screw in a tapped hole, or a pin that is pressed in, stands where that hole puts it. It cannot move over to help.
+  The two parts then have to share the clearance: the smallest hole less the largest screw is all there is for both
+  position tolerances together, often written H = F + T1 + T2.
+example:
+  screws: { thread: M6×1-6H, through: 10, opening: 6.25 }
+  callout: { count: 2, position: { value: 0.25, projected: 10, datums: [A, B, C] } }
+  slide: value
+  try: Slide the tolerance up. The rings are the least that the holes in the other part leave open. At 0.25 the screws just touch them, and past that they no longer go through.
+use:
+  - Split the clearance any way you like. A tapped hole is often harder to place, so it may need the larger share.
+  - Project the zone of the tapped hole, or the screw can lean out of its share above the face.
+  - Ⓜ helps the part with the clearance holes. A larger hole there gives the screw more room.
+mixed_up:
+  - with: A floating fastener
+    but: A loose bolt goes through clearance holes in both parts, so each part may use the whole clearance.
+  - with: Half each
+    but: Equal shares are only a habit. Any two tolerances that add up to the clearance will do.
+see: [floating-fastener, projected-zone, position]

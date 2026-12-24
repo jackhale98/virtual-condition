@@ -1,6 +1,6 @@
 id: straightness
 title: Straightness
-order: 12
+order: 14
 symbol: { characteristic: straightness }
 short: How straight a line or an axis must be
 says: >-

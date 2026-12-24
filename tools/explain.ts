@@ -80,6 +80,32 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'on diameter: how much thicker every bolt could be and still go through',
         }
       }
+      case 'screws-through': {
+        const [base, cover] = need.parts.map(part) as [Part, Part]
+        const threads = base.features.find((f): f is CylinderPattern => f.kind === 'cylinders')
+        if (!threads || !base.thickness || !cover.thickness) throw new Error('Screws need tapped holes, and both parts need a thickness')
+        const frame = frameOn(base, threads.id, 'position')
+        const hole = extreme(cover, -1)
+        const [screw, length, tall] = [threads.size.max, base.thickness.min, cover.thickness.max]
+        const inner = hole.size - hole.zone
+        const { projected } = frame
+        const [zone, past] = projected === undefined ? [length, tall] : [projected, Math.max(0, tall - projected)]
+        const room = frame.value * (1 + (2 * past) / zone)
+        const where = projected === undefined ? `The zone is inside the ${base.id}, over a thread that can be as short as ${mm(length)}.` : `The zone stands ${mm(projected)} up from the face.`
+        return {
+          asks: `Every screw must go through the ${cover.id} and into the ${base.id}, every time.`,
+          steps: [
+            past > 0
+              ? { says: `${where} A screw can cross it from one side to the other, and goes on leaning for another ${mm(past)}, to the top of the thickest ${cover.id}. There it can be anywhere in a circle this wide.`, sum: `${mm(frame.value)} × (1 + 2 × ${mm(past)} ÷ ${mm(zone)}) = ${mm(room)}` }
+              : { says: `${where} That is past the top of the thickest ${cover.id}, ${mm(tall)}, so the screw stays in the zone all the way.`, sum: mm(room) },
+            { says: `The most room a screw can take: ⌀${mm(screw)}, plus that.`, sum: sum(screw, '+', room) },
+            { says: `The least room a hole in the ${cover.id} can leave: a ⌀${mm(hole.size)} hole, less ${zoneWords(hole.frame, hole.zone)}. This is its ${hole.bounds.inner.name}.`, sum: sum(hole.size, '−', hole.zone) },
+            { says: 'What is left between them.', sum: sum(inner, '−', screw + room) },
+          ],
+          margin: inner - screw - room,
+          means: 'on diameter: how much smaller every hole could be and still take its screw',
+        }
+      }
       case 'passes-through': {
         const own = part(need.part)
         const feature = requireFeature(own, need.feature, 'cylinders')
