@@ -38,7 +38,7 @@ describe('a shaft as it is drawn', () => {
 
   it('reaches highest and lowest under the blade half a turn apart', () => {
     const center: Vec2 = [2, 0]
-    const tops = Array.from({ length: 361 }, (_, i) => topOf(14, center, (i / 360) * 2 * Math.PI))
+    const tops = Array.from({ length: 361 }, (_, i) => topOf({ radius: 14, center: turned(center, (i / 360) * 2 * Math.PI) }))
     expect(tops[0]).toBeCloseTo(16, 9)
     expect(tops[180]).toBeCloseTo(12, 9)
     expect(Math.max(...tops)).toBeCloseTo(16, 9)

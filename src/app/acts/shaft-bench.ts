@@ -33,7 +33,7 @@ function liveMoment({ part, feature, made, view, shape, plan }: Extract<ShaftSce
   const place = (i: number): number => (view === 'journals' && i !== 1 ? (i ? plan.ends[3] - 7 : plan.ends[0] + 7) : shape.along(SPOTS[i] ?? 0.5))
   const onTop = (share: number) => {
     const ring = rings[share < 0.34 ? 0 : share > 0.66 ? 2 : 1]
-    return onShaft(shape.along(share), [0, ring ? topOf(ring.body.radius, ring.body.center, 0) : 0], look.lift)
+    return onShaft(shape.along(share), [0, ring ? topOf(ring.body) : 0], look.lift)
   }
   return {
     look, view: 0, flags: flags(plan, look.lift),
@@ -85,23 +85,28 @@ function releaseMoment({ timeline, time, worst, shape, plan, scrapping }: Extrac
   const zone = (u: number): Ring => ({ u, inner, outer: edge, center: [0, 0] })
   const rings = ringed ? [zone(middle - LIP), zone(middle + LIP)] : [0, 0.25, 0.5, 0.75, 1].map((s) => zone(shape.along(s)))
   const short: ShaftLook['short'][number][] = pose.clash < 0.05 ? [] : spans.flatMap((u) => (pose.cut ? [1, -1] : [1]).flatMap((way) => {
-    const reach = u.map((x) => { const { radius, center: [s, z] } = ring(share(x)); return topOf(radius, [way * z, s], 0) }) as [number, number]
+    const reach = u.map((x) => { const { radius, center: [s, z] } = ring(share(x)); return topOf({ radius, center: [s, way * z] }) }) as [number, number]
     if (reach.every((r) => r >= inner - 1e-6 * shape.factor)) return []
     const floor = reach.map((r) => way * Math.min(r, inner)) as [number, number]
     return [{ u, from: floor, to: [way * inner, way * inner] as const }]
   }))
 
   const { check } = probe
-  const under = ring(probe.at)
-  const tipAt = topOf(under.radius, under.center, 0)
-  const zero = check && extremes(check.over === 'whole-surface' ? sections : [sectionAt(sections, probe.at)]).low
+  // The point runs from one end of the surface to the other, with only its own width to spare.
+  const stand = 0.015 + 0.97 * probe.at
+  const zero = check && extremes(check.over === 'whole-surface' ? sections : [sectionAt(sections, stand)]).low
+  // Off the surface the point hangs a little below the lowest place it will meet. On it, the surface pushes it up.
+  const all = extremes(sections)
+  const rest = shape.reach(all.low) - 1
+  const up = probe.raised * (shape.reach(all.high) - rest + 5)
+  const tipAt = Math.max(topOf(ring(stand)), rest + up)
   const seated = lift < 0.01 && aside === 0
 
   return {
     look: {
       pieces: [...shape.surface(sections), ...shape.journals()], turn, lift, aside, tip, base: pose.base, crate: pose.crate, mark: pose.mark, cut: pose.cut, ends: [], short,
       probe: Math.abs(probe.aside) < 1 && check && zero !== undefined
-        ? { u: shape.along(0.04 + 0.92 * probe.at), tip: tipAt, raised: probe.raised, aside: probe.aside, needle: probe.raised > 0.5 ? needleAt(0, 1) : needleAt((tipAt - shape.reach(zero)) / shape.factor, check.allowed), allowed: true } : undefined,
+        ? { u: shape.along(stand), tip: tipAt, lift: up, aside: probe.aside, needle: needleAt((tipAt - up - shape.reach(zero)) / shape.factor, check.allowed), allowed: true } : undefined,
       touch: Math.abs(touch.aside) < 1 ? { edge, raised: touch.raised, aside: touch.aside } : undefined,
       zones: pose.band > 0.5 ? [{ rings, joined: true }] : [],
     },

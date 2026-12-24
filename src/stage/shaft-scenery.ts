@@ -19,8 +19,8 @@ export type ShaftLook = {
   base: { aside: number }
   crate: { aside: number }
   mark: number
-  /** `tip` is how high the surface holds the point of the indicator. The needle is an angle, 0 where it points straight up. */
-  probe?: { u: number; tip: number; raised: number; aside: number; needle: number; allowed: boolean } | undefined
+  /** `tip` is how high the point of the indicator is, and `lift` how far the dial is above where it stands to measure. The needle is an angle, 0 where it points straight up. */
+  probe?: { u: number; tip: number; lift: number; aside: number; needle: number; allowed: boolean } | undefined
   touch?: { edge: number; raised: number; aside: number } | undefined
   /** Where the surface must stay: rings of their own, or one sleeve when they are joined. */
   zones: readonly { rings: readonly Ring[]; joined: boolean }[]
@@ -91,7 +91,8 @@ class Indicator {
     this.arc = mesh(flat(new THREE.RingGeometry(7.6, 10.2, 32, 1, Math.PI / 6, (2 * Math.PI) / 3), 3.85), '#9fb2ea', true)
     this.needle = mesh(flat(new THREE.ShapeGeometry(new THREE.Shape([[-0.8, -3], [0.8, -3], [0.25, 9.6], [-0.25, 9.6]].map(([x, y]) => new THREE.Vector2(x, y)))), 4.1), '#2b1e16', true)
     this.head.add(this.arc, this.needle)
-    this.stem = mesh(mergeGeometries([new THREE.CylinderGeometry(1.1, 1.1, 14, 16).rotateX(Math.PI / 2).translate(0, 0, 9), new THREE.SphereGeometry(1.7, 20, 12).translate(0, 0, 1.7)]), '#dbe3e4')
+    this.stem = mesh(mergeGeometries([new THREE.CylinderGeometry(1.1, 1.1, 24, 16).rotateX(Math.PI / 2).translate(0, 0, 14), new THREE.SphereGeometry(1.7, 20, 12).translate(0, 0, 1.7)]), '#dbe3e4')
+    this.stem.name = 'point'
     // The dial faces the usual view. Its stand is behind the shaft.
     this.head.rotation.z = HOME.azimuth + Math.PI / 2
     this.head.position.z = height
@@ -103,12 +104,12 @@ class Indicator {
   }
 
   /** `body` is how high the dial stands, which does not change while its point moves. */
-  show({ u, tip, raised, aside, needle, allowed }: NonNullable<ShaftLook['probe']>, body: number): void {
+  show({ u, tip, lift, aside, needle, allowed }: NonNullable<ShaftLook['probe']>, body: number): void {
     slideAside(this.group, aside, 0, [ALONG[0] * u, ALONG[1] * u])
-    const height = AXIS + body + 27 + 7 * raised
+    const height = AXIS + body + 27 + lift
     this.head.position.z = height
     this.arm.position.z = height
-    this.stem.position.z = AXIS + (raised > 0 ? body + 7 * raised : tip)
+    this.stem.position.z = AXIS + tip
     this.needle.rotation.y = needle
     this.arc.visible = allowed
   }
@@ -139,6 +140,7 @@ export class ShaftScenery implements Scenery<ShaftLook> {
     this.holder.geometry = mergeGeometries(arms)
     this.holder.castShadow = this.holder.receiveShadow = true
     this.tool.add(this.touch.group, this.holder)
+    this.chalk.name = 'chalk'
     this.shaft.group.add(this.chalk)
     this.objects = [this.shaft.group, this.fixture, this.tool, this.crate, this.indicator.group]
   }

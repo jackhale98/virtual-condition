@@ -75,7 +75,7 @@ export function readShaftLive(part: Part, feature: string, made: ShaftMade, view
 
   const at = shape.along(PROBE)
   const under = ringOf(shape, sections, PROBE, off, turn)
-  const tip = topOf(under.radius, under.center, 0)
+  const tip = topOf(under)
   const zeroed = hold.whole !== undefined ? (high + low) / 2 - hold.whole / 2 : sectionAt(sections, PROBE).size / 2 - (hold.ring ?? LOOSE) / 2
   return {
     example,
@@ -87,7 +87,7 @@ export function readShaftLive(part: Part, feature: string, made: ShaftMade, view
     }),
     look: {
       pieces, turn, lift: own ? 0 : SHAFT_HEIGHTS.float, aside: 0, tip: 0, base: { aside: 0 }, crate: { aside: -1 }, mark: 0, short: [], cut: false,
-      probe: own ? { u: at, tip, raised: 0, aside: 0, needle: needleAt((tip - shape.reach(zeroed)) / shape.factor, allowed ?? LOOSE), allowed: allowed !== undefined } : undefined,
+      probe: own ? { u: at, tip, lift: 0, aside: 0, needle: needleAt((tip - shape.reach(zeroed)) / shape.factor, allowed ?? LOOSE), allowed: allowed !== undefined } : undefined,
       touch: undefined,
       zones: view === 'journals' ? [sleeve(a, b), sleeve(c, d)] : spaces.some((s) => s) ? [{ rings: spaces.filter((s) => s !== undefined), joined: hold.whole !== undefined }] : [],
       ends: view === 'lengths'

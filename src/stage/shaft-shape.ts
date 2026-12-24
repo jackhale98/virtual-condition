@@ -78,9 +78,8 @@ export function extremes(sections: readonly Section[]): { high: number; low: num
   return { high: Math.max(...all.map((s) => s.size / 2 + s.off)), low: Math.min(...all.map((s) => s.size / 2 - s.off)) }
 }
 
-/** How far straight up the surface reaches at one ring, once the shaft has turned this far. The circle and its center are as drawn. */
-export function topOf(radius: number, center: Vec2, turn: number): number {
-  const [side, up] = turned(center, turn)
+/** How high a ring reaches straight above the axis. That is where an indicator or a blade touches it. Its center is as drawn, sideways and up. */
+export function topOf({ radius, center: [side, up] }: { radius: number; center: Vec2 }): number {
   return up + Math.sqrt(Math.max(0, radius * radius - side * side))
 }
 
