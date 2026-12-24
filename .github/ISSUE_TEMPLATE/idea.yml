@@ -1,0 +1,35 @@
+name: Suggest a puzzle
+description: A part and a job it has to do. The tolerances can be worked out later.
+title: 'Puzzle idea: '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        If the part comes from your work, please change its names and numbers first, because everyone can read this.
+        Please do not paste text, figures or tables from the standard.
+  - type: textarea
+    id: job
+    attributes:
+      label: What is the part, and what must it do?
+      description: One or two plain sentences are enough. A sketch or a photo helps, and you can drop it in here.
+      placeholder: A cover goes over four studs. It has to go on by hand every time, whichever cover comes out of the box.
+    validations:
+      required: true
+  - type: textarea
+    id: trap
+    attributes:
+      label: What do people often get wrong here?
+  - type: input
+    id: teaches
+    attributes:
+      label: Which control or idea should it teach?
+      placeholder: Position at MMC
+  - type: dropdown
+    id: level
+    attributes:
+      label: Who is it for?
+      options:
+        - Someone new to GD&T
+        - An engineer who uses it now and then
+        - An engineer who uses it every day

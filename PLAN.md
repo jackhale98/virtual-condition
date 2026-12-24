@@ -387,6 +387,8 @@ The packet is one page per puzzle: questions from the author, the drawing, the b
 
 The home page lists approved puzzles only. Until there is one, it links to the first draft and says so.
 
+Anyone can report a mistake from inside a puzzle, approved or draft, with "Report a problem" or from the shop's note, and can suggest a puzzle from the home page. Both open a form on GitHub (`.github/ISSUE_TEMPLATE`) in a new tab. A report arrives with the puzzle, the drawing, what the shop said and the version filled in by `src/app/report.ts`. The second line of the drawing box can be pasted under `expect` in the puzzle file to try the same thing again. The game sends nothing itself, so there is no server and nothing to store.
+
 The agent must never set a puzzle or a handbook page to `approved`.
 
 ### Handbook

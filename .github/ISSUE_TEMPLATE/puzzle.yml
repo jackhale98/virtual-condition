@@ -1,0 +1,53 @@
+# The game opens this form with the last four boxes filled in. Their ids are used in src/app/report.ts.
+name: Something is wrong in a puzzle
+description: A wrong answer, a drawing that breaks the standard, unclear words, or something that does not work.
+title: 'Puzzle problem: '
+labels: [bug]
+body:
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What looks wrong?
+      description: Say what you expected and what you saw. You can drop a screenshot in here.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about?
+      options:
+        - The answer, or how the shop judged my drawing
+        - The drawing or its symbols
+        - The picture of the part, or how it moves
+        - Words that are wrong or hard to follow
+        - A button or something else that does not work
+  - type: input
+    id: standard
+    attributes:
+      label: Where the standard says so, if you know
+      description: A paragraph number is enough, such as 7.2 in Y14.5-2018. Please do not paste text, figures or tables from the standard.
+  - type: input
+    id: device
+    attributes:
+      label: Your device and browser
+      description: Only needed if something looks or works wrong.
+      placeholder: iPad, Safari
+  - type: markdown
+    attributes:
+      value: The game fills in the rest. Please leave it as it is, so that the same thing can be tried again.
+  - type: input
+    id: puzzle
+    attributes:
+      label: Puzzle
+  - type: textarea
+    id: drawing
+    attributes:
+      label: The drawing at that moment
+  - type: input
+    id: shop
+    attributes:
+      label: What the shop said
+  - type: input
+    id: build
+    attributes:
+      label: Version of the game

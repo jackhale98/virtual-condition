@@ -1,0 +1,12 @@
+import { controlsOn } from '../engine'
+import { frameWords } from '../drawing/cells'
+import { formatLimits } from '../drawing/format'
+import { answerToPart, type Puzzle } from '../puzzle/load'
+import type { Answer } from '../puzzle/schema'
+
+/** What the player has put on the drawing, on one line. `counted` says so when the callout should have a count and has none. */
+export function answerWords(puzzle: Puzzle, answer: Answer, counted = false): string {
+  const frames = controlsOn(answerToPart(puzzle, answer), puzzle.problem.player.feature).map(frameWords)
+  const words = [...(answer.count ? [`${answer.count}X`] : counted ? ['no count'] : []), ...(answer.size ? [`⌀${formatLimits(answer.size)}`] : []), ...(frames.length ? frames : ['no frame'])].join(', ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}

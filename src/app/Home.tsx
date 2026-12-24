@@ -4,6 +4,7 @@ import { answerToPart } from '../puzzle/load'
 import { Words } from './Book'
 import { pages } from './handbook'
 import { entries, type Entry } from './puzzles'
+import { ideaLink, PROJECT } from './report'
 import { loadProgress } from './save'
 
 function useProgress({ puzzle, approved }: Entry) {
@@ -43,7 +44,7 @@ function Shelf({ title, words, children }: { title: string; words: string; child
       <main>{children}</main>
       <footer>
         <p>Based on ASME Y14.5-2018. This game is not certified, approved or endorsed by ASME.</p>
-        <p><a href="https://github.com/jackhale98/virtual-condition">Source code and plan</a></p>
+        <p><a href={PROJECT}>Source code and plan</a></p>
       </footer>
     </div>
   )
@@ -60,6 +61,7 @@ export function Home() {
         {!ready.length && first && <FirstDraft entry={first} />}
         <a className="book-link" href="#/handbook"><b>Handbook</b><span>Look up a symbol, or anything a puzzle uses.</span></a>
         {[...entries, ...pages].some((e) => !e.approved) && <a className="draft-link" href="#/drafts"><b>Drafts and review packets</b><span>What is waiting for an engineer to check it.</span></a>}
+        <a className="idea-link" href={ideaLink} target="_blank" rel="noreferrer"><b>Suggest a puzzle</b><span>Know a part that is easy to get wrong? Tell us on GitHub.</span></a>
       </div>
     </Shelf>
   )

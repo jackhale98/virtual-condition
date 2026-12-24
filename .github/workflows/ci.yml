@@ -19,6 +19,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+        env:
+          # Reports from the game say which version they are about.
+          VITE_BUILD: ${{ github.sha }}
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - uses: actions/upload-pages-artifact@v5

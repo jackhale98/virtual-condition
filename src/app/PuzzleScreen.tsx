@@ -1,12 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { controlsOn, type Part, requireFeature, type Verdict } from '../engine'
-import { frameWords } from '../drawing/cells'
-import { formatLimits, formatMm } from '../drawing/format'
+import { type Part, requireFeature, type Verdict } from '../engine'
+import { formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PartDrawing'
 import { SymbolIcon } from '../drawing/symbols'
 import { answerToPart, topicsOf } from '../puzzle/load'
-import type { Answer } from '../puzzle/schema'
 import { actFor } from './acts'
+import { answerWords } from './answer-words'
 import type { Chosen } from './acts/types'
 import { type Change, change, type FrameName, same, start } from './attempt'
 import { CountEntry, MmEntry } from './Entry'
@@ -16,6 +15,7 @@ import { BookDialog, PageSymbol } from './Book'
 import { pageFor, RULE_PAGES } from './handbook'
 import type { Entry } from './puzzles'
 import { ReleaseBar, ShopSlip, usePlayer } from './Release'
+import { reportLink } from './report'
 import { Rule } from './Rule'
 import { drawingMax } from './rule-scale'
 import { loadProgress, loadRead, storeProgress, type Try } from './save'
@@ -184,6 +184,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   useEffect(() => { if (reached) setTold(shop) }, [reached, shop])
   const noteShown = note && (reached || told === shop)
 
+  const report = useMemo(() => reportLink(entry, answer, { verdict: result?.verdict, broken: shop.at === 'broken' ? shop.message : undefined }), [entry, answer, result, shop])
+
   const step = film?.stops.find((s) => play.time <= s.at + 1e-6) ?? film?.stops.at(-1)
   const scrapping = step?.step.kind === 'scrap'
   const scene = useMemo(() => film?.sceneAt(play.time, play.playing, scrapping) ?? desk.scene, [film, desk, play.time, play.playing, scrapping])
@@ -293,6 +295,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     <ShopSlip note={note} left={covered + (small ? 12 : 24)}
       small={score === undefined || outcome === 'jams' ? undefined : `Good parts accepted: ${Math.min(100, Math.round(score * 100))} of 100, from 2,000 random ones. How much they vary is our assumption, not factory data.`}>
       {reasons.map(({ page }) => <button key={page.id} type="button" className="read-more" onClick={() => { readPage(page.id) }}>Read about {/^[A-Z]{2}/.test(page.title) ? page.title : page.title.toLowerCase()}</button>)}
+      <a className="slip-report" href={report} target="_blank" rel="noreferrer">Is this wrong? Tell us</a>
     </ShopSlip>
   )
 
@@ -335,7 +338,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         )}
         {slip === 'tries' && (
           <div className="header-slip" role="region" aria-label="Earlier tries">
-            <ul className="tries">{[...tries].reverse().map((t, i) => <TryLine key={i} item={t} puzzle={entry} feature={feature} counted={act.counted} onRestore={() => { send({ type: 'replace', answer: t.answer }); setSlip(undefined) }} />)}</ul>
+            <ul className="tries">{[...tries].reverse().map((t, i) => <TryLine key={i} item={t} puzzle={entry} counted={act.counted} onRestore={() => { send({ type: 'replace', answer: t.answer }); setSlip(undefined) }} />)}</ul>
           </div>
         )}
       </header>
@@ -364,6 +367,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         <div className="send">
           {sendButton}
           <p>{(film ?? desk).scale}{approved ? '' : ' Draft puzzle, not yet reviewed.'}</p>
+          <a className="report" href={report} target="_blank" rel="noreferrer" title="Opens a form on GitHub in a new tab, with your drawing filled in">Report a problem</a>
         </div>
       </footer>
     </div>
@@ -377,16 +381,11 @@ const RESULT: Record<Try['outcome'], (t: Try) => string> = {
   solved: () => 'Solved',
 }
 
-function TryLine({ item, puzzle, feature, counted, onRestore }: { item: Try; puzzle: Entry; feature: string; counted: boolean; onRestore: () => void }) {
-  const describe = (answer: Answer) => {
-    const frames = controlsOn(answerToPart(puzzle.puzzle, answer), feature).map(frameWords)
-    const words = [...(answer.count ? [`${answer.count}X`] : counted ? ['no count'] : []), ...(answer.size ? [`⌀${formatLimits(answer.size)}`] : []), ...(frames.length ? frames : ['no frame'])].join(', ')
-    return words.charAt(0).toUpperCase() + words.slice(1)
-  }
+function TryLine({ item, puzzle, counted, onRestore }: { item: Try; puzzle: Entry; counted: boolean; onRestore: () => void }) {
   return (
     <li>
       <b>{RESULT[item.outcome](item)}</b>
-      <span>{describe(item.answer)}</span>
+      <span>{answerWords(puzzle.puzzle, item.answer, counted)}</span>
       <button type="button" className="paper-button" onClick={onRestore}>Put it back</button>
     </li>
   )

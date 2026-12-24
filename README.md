@@ -8,6 +8,8 @@ You add controls to a drawing, see what they allow the part to become, then rele
 
 Based on ASME Y14.5-2018. This project is not affiliated with or endorsed by ASME.
 
+Found a mistake? Press "Report a problem" in the puzzle, and your drawing goes along with the report. You can also [suggest a puzzle](https://github.com/jackhale98/virtual-condition/issues/new?template=idea.yml).
+
 ## Development
 
 Needs Node 22.12 or later.
