@@ -178,26 +178,24 @@ test('the first load stays under 1 MB', async ({ page }) => {
   expect(total).toBeLessThan(1_000_000)
 })
 
-test('what each puzzle asks for can be read on a small desk', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 })
-  for (const id of readdirSync('puzzles')) {
+// Each puzzle and each page is a test of its own, so that more of them do not run into the time limit of one.
+for (const id of readdirSync('puzzles')) {
+  test(`what ${id} asks for can be read on a small desk`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
     await page.goto(`./#/${id}`)
     const brief = page.locator('.brief')
     await expect(brief).toBeVisible()
     const [words, rail] = [await brief.boundingBox(), await page.locator('.rail.top').boundingBox()]
-    expect(words && rail && words.y >= rail.y && words.y + words.height <= rail.y + rail.height, `${id}: ${await brief.textContent()}`).toBe(true)
-  }
-})
+    expect(words && rail && words.y >= rail.y && words.y + words.height <= rail.y + rail.height, await brief.textContent() ?? '').toBe(true)
+  })
+}
 
-test('every page of the handbook can be read without scrolling', async ({ page }) => {
-  const spills: string[] = []
-  for (const id of readdirSync('handbook')) {
+for (const id of readdirSync('handbook')) {
+  test(`the handbook page ${id} can be read without scrolling`, async ({ page }) => {
     await page.goto(`./#/handbook/${id}`)
     const { title } = parse(readFileSync(`handbook/${id}/page.yaml`, 'utf8')) as { title: string }
     await expect(page.locator('.leaf h2')).toHaveText(title)
     await expect(page.locator('.example-words')).toBeVisible()
-    const spill = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.leaf')].map((e) => e.scrollHeight - e.clientHeight)))
-    if (spill > 1) spills.push(`${id} by ${spill}`)
-  }
-  expect(spills).toEqual([])
-})
+    expect(await page.evaluate(() => Math.max(...[...document.querySelectorAll('.leaf')].map((e) => e.scrollHeight - e.clientHeight)))).toBeLessThanOrEqual(1)
+  })
+}
