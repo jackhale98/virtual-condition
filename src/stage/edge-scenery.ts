@@ -27,6 +27,8 @@ export type EdgeLook = {
 }
 
 const STOP = 13
+/** How far the stops run on past the true profile, so that a cover never hangs over the end of one, however far out its edge is drawn. */
+export const PAST = 25
 const { base: BASE, cover: COVER, stops: STOPS } = EDGE_HEIGHTS
 
 const box = ([x0, y0]: Vec2, [x1, y1]: Vec2): Vec2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
@@ -47,7 +49,7 @@ export class EdgeScenery implements Scenery<EdgeLook> {
   constructor(private readonly shape: EdgeShape) {
     const [x, y] = [shape.size[1] / 2, shape.size[0] / 2]
     this.nominal = shape.outline(shape.line(() => 0))
-    this.rails = [box([-x - STOP, -y + 8], [-x, y + STOP]), box([-x, y], [x - 8, y + STOP])]
+    this.rails = [box([-x - STOP, -y - PAST], [-x, y + STOP]), box([-x, y], [x + PAST, y + STOP])]
     this.fixture.add(...this.stops.map((s) => s.group))
     this.objects = [this.cover.group, this.base.group, this.fixture, this.crate, this.profile]
   }

@@ -45,6 +45,34 @@ export function offsetAt(state: EdgeState, station: number): number {
   return a + (b - a) * u * u * (3 - 2 * u)
 }
 
+/** Where the line through two points reaches a value in one direction: 0 for x, 1 for y. */
+function reach(a: Vec2, b: Vec2, way: 0 | 1, to: number): Vec2 {
+  const u = (to - a[way]) / (b[way] - a[way] || 1)
+  return way ? [a[0] + (b[0] - a[0]) * u, to] : [to, a[1] + (b[1] - a[1]) * u]
+}
+
+/** The same path with this many points, evenly spaced. */
+function respaced(path: readonly Vec2[], count: number): Vec2[] {
+  const at = [0]
+  path.slice(1).forEach(([x, y], i) => { const [px, py] = path[i] as Vec2; at.push((at[i] as number) + Math.hypot(x - px, y - py)) })
+  const whole = at.at(-1) as number
+  let i = 0
+  return Array.from({ length: count }, (_, n): Vec2 => {
+    if (n === count - 1) return path.at(-1) as Vec2
+    const s = (whole * n) / (count - 1)
+    while (i < path.length - 2 && (at[i + 1] as number) <= s) i++
+    const [a, b] = [path[i], path[i + 1]] as [Vec2, Vec2]
+    const u = (s - (at[i] as number)) / ((at[i + 1] as number) - (at[i] as number) || 1)
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
+  })
+}
+
+/** Leaves out whatever would be inside a stop, at the same places on every line. */
+export function clearOfStops(lines: readonly (readonly Vec2[])[]): Vec2[][] {
+  const clear = (i: number) => lines.every((line) => (line[i] as Vec2).every((d) => d > -0.01))
+  return lines.map((line) => line.filter((_, i) => clear(i)))
+}
+
 export type EdgeShape = ReturnType<typeof edgeShape>
 
 /**
@@ -69,14 +97,20 @@ export function edgeShape({ stations }: Edge, factor: number) {
       return [p[0] + x - turn * (p[1] - cy), p[1] + y + turn * (p[0] - cx)]
     })
 
-  /** The whole plate: the edge, carried on until it meets both stops, and the corner between them. */
+  /**
+   * The whole plate: the edge, and the corner between the two sides on the stops. An edge that falls short of
+   * a stop is carried on until it meets it, and one that wandered into a stop is cut off there. The number of
+   * points stays the same, so that the top and the underside of a leaning edge can be joined.
+   */
   const outline = (edge: readonly Vec2[], { long, end }: Sides = { long: 0, end: 0 }): Vec2[] => {
-    const [a, b] = edge
-    const [y, z] = edge.slice(-2)
+    const half = Math.floor(edge.length / 2)
+    const from = Math.max(0, edge.slice(0, half).map(([, y]) => y < long).lastIndexOf(true))
+    const past = edge.slice(half).findIndex(([x]) => x < end)
+    const to = past < 0 ? edge.length - 1 : half + past
+    const [a, b, y, z] = [edge[from], edge[from + 1], edge[to - 1], edge[to]]
     if (!a || !b || !y || !z) throw new Error('An edge needs at least two points')
-    const start: Vec2 = [a[0] + ((b[0] - a[0]) * (long - a[1])) / (b[1] - a[1] || 1), long]
-    const finish: Vec2 = [end, z[1] + ((y[1] - z[1]) * (end - z[0])) / (y[0] - z[0] || 1)]
-    return [[end, long], start, ...edge.slice(1, -1), finish].map((p) => toStage(p as Vec2))
+    const whole = [reach(a, b, 1, long), ...edge.slice(from + 1, to), reach(y, z, 0, end)]
+    return [[end, long] as Vec2, ...(whole.length === edge.length ? whole : respaced(whole, edge.length))].map(toStage)
   }
 
   /** The strip between two edges, for a band or for an overlap. */

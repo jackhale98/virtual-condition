@@ -3,7 +3,7 @@ import { edgeDrift, edgeMiddle, edgeZone, exampleEdge, plateLimits, type Zone } 
 import { EDGE_HEIGHTS } from '../../stage/edge-film'
 import type { EdgeLook } from '../../stage/edge-scenery'
 import { exampleThickness } from '../../stage/thickness'
-import { type Drift, type EdgeShape, offsetAt } from '../../stage/edge-shape'
+import { clearOfStops, type Drift, type EdgeShape, offsetAt } from '../../stage/edge-shape'
 
 /** What the as-made rules are varying: the edge itself, the seating face, or the sides that meet the stops. */
 export type EdgeView = 'edge' | 'face' | 'sides'
@@ -40,7 +40,7 @@ export type EdgeLive = {
 
 /** The true profile as short dashes, since it is not something that can be touched. */
 export function dashes(shape: EdgeShape, drift?: Drift): Vec2[][] {
-  const [outer, inner] = [1, -1].map((side) => shape.line(() => (side * 0.32) / shape.factor, drift)) as [Vec2[], Vec2[]]
+  const [outer, inner] = clearOfStops([1, -1].map((side) => shape.line(() => (side * 0.32) / shape.factor, drift))) as [Vec2[], Vec2[]]
   const list: Vec2[][] = []
   for (let i = 0; i + 1 < outer.length; i += 7) list.push(shape.strip(outer.slice(i, i + 6), inner.slice(i, i + 6)))
   return list.filter((d) => d.length > 2)
@@ -58,7 +58,7 @@ export function readEdgeLive(part: Part, feature: string, made: EdgeMade, view: 
   const top: Drift = { ...drift, x: drift.x + lean[0], y: drift.y + lean[1] }
   const offset = (station: number) => offsetAt(state, station)
   const edge = shape.line(offset, top)
-  const band = own && zone.limited ? [shape.line(() => zone.outside, top), shape.line(() => -zone.inside, top)] as const : undefined
+  const band = own && zone.limited ? clearOfStops([shape.line(() => zone.outside, top), shape.line(() => -zone.inside, top)]) as [Vec2[], Vec2[]] : undefined
   const shell = (outer: readonly Vec2[], inner: readonly Vec2[]) => ({ outer: outer.map(shape.toStage), inner: inner.map(shape.toStage), closed: false })
 
   const limits = plateLimits(part, feature)

@@ -1,7 +1,7 @@
 import type { Vec2 } from '../../engine'
 import { EDGE_HEIGHTS } from '../../stage/edge-film'
 import { type EdgeLook, EdgeScenery } from '../../stage/edge-scenery'
-import { type EdgeShape, offsetAt } from '../../stage/edge-shape'
+import { clearOfStops, type EdgeShape, offsetAt } from '../../stage/edge-shape'
 import { towardViewer } from '../../stage/scenery'
 import type { Point3 } from '../../stage/stage'
 import type { LensView } from '../Lens'
@@ -51,7 +51,7 @@ function liveMoment({ part, feature, made, view, shape, plan, alone }: Extract<E
       const off = offsetAt(state, at.station)
       const free = !zone.limited || hold.free.length > 0
       return {
-        kind: 'edge', center: shape.toStage(at.at), cover: outline, profile: lines.profile.map(shape.toStage), zone: lines.zone,
+        kind: 'edge', center: shape.toStage(at.at), cover: outline, profile: clearOfStops([lines.profile]).flat().map(shape.toStage), zone: lines.zone,
         caption: view !== 'edge' ? 'as drawn' : free ? 'free to wander' : Math.abs(off) < 5e-3 ? 'on true profile' : `${Math.abs(off).toFixed(2)} ${off > 0 ? 'out' : 'in'}`,
       }
     },
