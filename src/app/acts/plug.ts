@@ -1,5 +1,6 @@
 import { type CylinderPattern, type Part, releaseSteps, requireFeature, type SizeLimits, type Requirement } from '../../engine'
 import { formatMm } from '../../drawing/format'
+import { isKit, type Kit } from '../../parts/machines'
 import type { Puzzle } from '../../puzzle/load'
 import { makePlugFilm } from '../../stage/plug-film'
 import { type PlugBody, plugFactor, type PlugMate, plugShape, sizeReach } from '../../stage/plug-shape'
@@ -12,21 +13,22 @@ const middle = ({ min, max }: SizeLimits) => (min + max) / 2
 const round = (part: Part, id: string) => part.features.find((f): f is CylinderPattern => f.id === id && f.kind === 'cylinders')
 
 /** The round part, and what it goes into. Without another part to look at, the opening is in a plain block or a cap. */
-export function plugPlan(part: Part, feature: string, into?: Part): PlugPlan {
+export function plugPlan(part: Part, feature: string, into?: Part, machine?: Kit): PlugPlan {
   const own = requireFeature(part, feature, 'cylinders')
   const [plate, boss, flange] = [round(part, 'plate'), into && round(into, 'boss'), into && round(into, 'flange')]
-  const length = own.height ? middle(own.height) : 50
+  const holds = machine?.holds
+  const length = holds?.long ?? (own.height ? middle(own.height) : 50)
   const letter = (id: string | undefined) => part.datumFeatures.find((d) => d.feature === id)?.letter
   const [axis, face] = [letter(feature), letter(part.features.find((f) => f.kind === 'plane')?.id)]
   const letters = { ...(axis && { axis }), ...(face && { face }) }
   const thick = into?.thickness ? middle(into.thickness) : 8
   const mate: PlugMate = boss?.height && flange
     ? { outer: middle(boss.size) / 2, depth: middle(boss.height) + thick, flange: { radius: middle(flange.size) / 2, thickness: thick } }
-    : { outer: middle(own.size) / 2 + (plate ? 11 : 8), depth: length }
+    : { outer: middle(own.size) / 2 + (plate ? 11 : holds?.wall ?? 8), depth: length }
   const body: PlugBody = plate
     ? { form: 'boss', length, plate: middle(plate.size) / 2, thickness: part.thickness ? middle(part.thickness) : 12, into: mate }
-    : { form: 'pin', length, into: mate }
-  return { body, letters, called: plate ? feature : part.id.replaceAll('-', ' ') }
+    : { form: 'pin', length, into: { ...mate, ...(holds && { low: holds.low }) }, ...(holds && { foot: holds.foot, waits: holds.waits }), ...(part.looks && 'ends' in part.looks && { ends: part.looks.ends }) }
+  return { body, letters, machine, called: plate ? feature : part.id.replaceAll('-', ' ') }
 }
 
 /** One factor for the part, its zone, and the opening it goes into. */
@@ -35,7 +37,7 @@ export function plugShapeFor(part: Part, feature: string, { body }: PlugPlan, op
   const boss = body.form === 'boss'
   // The most it can bend or lean is at one of the two size limits, whichever way the bonus runs.
   const off = Math.max(...[size.min, size.max].map((s) => { const { bend, upright } = plugHold(part, feature, s, boss); return boss ? upright?.lean ?? 0 : bend }))
-  return plugShape(body, plugFactor(Math.max(off, sizeReach(size, opening))), opening.min)
+  return plugShape(body, plugFactor(Math.max(off, sizeReach(size, opening)), opening.min), opening.min)
 }
 
 export function usualPlug(part: Part, feature: string): PlugMade {
@@ -88,15 +90,20 @@ function openingOf(requirements: readonly Requirement[], parts: readonly Part[],
 }
 
 /** The player controls one pin, rod or boss that has to go into something round. */
-export function plugAct({ problem, names }: Puzzle): Act {
+export function plugAct({ problem, names, machine: runs }: Puzzle): Act {
   const { feature } = problem.player
   const { opening, into } = openingOf(problem.requirements, problem.parts, feature)
-  const plan = plugPlan(problem.reference, feature, into)
+  const machine = runs && isKit(runs) ? runs : undefined
+  const plan = plugPlan(problem.reference, feature, into, machine)
   const { body, letters, called } = plan
   const boss = body.form === 'boss'
   const views: (ActView & { id: PlugView })[] = boss
     ? [{ id: 'lean', label: 'Lean', own: true }, { id: 'face', label: `Face ${letters.face ?? ''}`, own: false }, { id: 'height', label: 'Height', own: false }, { id: 'plate', label: 'Plate', own: false }]
     : [{ id: 'shape', label: 'Shape', own: true }, { id: 'ends', label: 'Ends', own: false }]
+
+  // A rod much longer than it is thick would be a hair on the bench.
+  const real = requireFeature(problem.reference, feature, 'cylinders').height
+  const short = real && body.length < 0.9 * middle(real) ? ` The ${called} is drawn shorter than it is.` : ''
 
   const scaleWords = (part: Part, view: PlugView, factor: number) => {
     const k = restFactors(part, feature)
@@ -105,7 +112,7 @@ export function plugAct({ problem, names }: Puzzle): Act {
       case 'height': return `Height drawn ${k.length}× larger.`
       case 'plate': return `Errors drawn ${k.plate}× larger.`
       case 'face': return `Face drawn ${k.face}× larger, thickness ${k.thick}×.`
-      default: return `Errors drawn ${factor}× larger.`
+      default: return `Errors drawn ${factor}× larger.${short}`
     }
   }
 
@@ -136,16 +143,19 @@ export function plugAct({ problem, names }: Puzzle): Act {
     film(drawing, verdict) {
       const { worst, outcome } = verdict
       const steps = releaseSteps(drawing, feature, verdict)
+      // Once the pin is in, the machine shows what that is worth. Where the part going in is all that it does, there is nothing to add.
+      const into = steps.findIndex((s) => s.kind === 'assemble' || (s.kind === 'enter' && s.margin > -1e-6))
+      if (machine?.runs === 'after' && into >= 0) steps.splice(into + 1, 0, { kind: 'work', margin: verdict.margin ?? 0 })
       if (!steps.length || (worst?.type !== 'passes-through' && worst?.type !== 'max-clearance')) return undefined
       const shape = plugShapeFor(drawing, feature, plan, opening)
-      const timeline = makePlugFilm({ steps, shape, worst })
-      const told = worst.type === 'passes-through' ? 'enter' : 'play'
+      const timeline = makePlugFilm({ steps, shape, worst, machine })
+      const told = steps.some((s) => s.kind === 'work') ? 'work' : worst.type === 'passes-through' ? 'enter' : 'play'
       return {
         ...timeline,
         leftAt: (time) => timeline.poseAt(time).left,
-        tells: timeline.stops.find(({ step: { kind } }) => kind === (outcome === 'wasteful' ? `${told}-section` : told)),
+        tells: timeline.stops.find(({ step: { kind } }) => (outcome === 'wasteful' ? kind.endsWith('-section') : kind === told)),
         sceneAt: (time, playing, scrapping) => ({ kind: 'plug', plan, shape, mode: 'release', timeline, worst, focus: 0, time, playing, scrapping }),
-        scale: `Errors drawn ${shape.factor}× larger.`,
+        scale: `Errors drawn ${shape.factor}× larger.${short}`,
       }
     },
   }

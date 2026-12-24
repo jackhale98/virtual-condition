@@ -1,17 +1,31 @@
-import type { SlabState } from '../engine'
+import type { SlabState, Vec2 } from '../engine'
 import type { Height } from './solids'
 
 /**
  * A round plate with one face to look at. A cover lies on the bench with its sealing face up, and a housing
  * comes down on it. A spacer stands on a surface plate, and an indicator goes across its top. All in mm.
  */
-export type SlabBody = { form: 'cover' | 'spacer'; radius: number; thickness: number }
+export type SlabBody = {
+  form: 'cover' | 'spacer'
+  radius: number
+  thickness: number
+  /** What a spacer stands on instead of a surface plate: how high that is, how wide, and how far above it the part waits. */
+  on?: { height: number; radius: number; waits: number } | undefined
+  /** The radius of a hole through its middle, and smaller ones that nothing goes through. */
+  bore?: number | undefined
+  drilled?: readonly { at: Vec2; radius: number }[] | undefined
+}
 
 /** Heights on the stage: the surface plate, how far a spacer waits above it, the housing and its neck, how far it waits above a cover, and the box. */
 export const SLAB = { plate: 8, float: 15, housing: 10, neck: 13, above: 46, crate: 4 } as const
 
 /** Where a spacer stands, above the bench. */
-export const slabFloor = ({ form }: SlabBody): number => (form === 'spacer' ? SLAB.plate : 0)
+export const slabFloor = ({ form, on }: SlabBody): number => (form === 'spacer' ? on?.height ?? SLAB.plate : 0)
+export const slabWaits = ({ form, on }: SlabBody): number => (form === 'spacer' ? on?.waits ?? SLAB.float : 0)
+/** Where an indicator stays on a part that turns under it, as a share of its radius. What it is held by is in the way of the middle. */
+export const BESIDE = 0.8
+/** How high the face is at a place beside its middle, once the part has turned this far. */
+export const faceAt = (face: Height, u: number, turn: number): number => face(u * Math.cos(turn), Math.abs(u))
 
 export type SlabShape = ReturnType<typeof slabShape>
 

@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import type { Vec2 } from '../engine'
 import { bitWidth, type Cell, frameWords } from './cells'
 import { type Box, DATUM_SIZE, type PlacedDatum, type PlacedFrame, type PlacedSize } from './layout'
+import type { GeneralNote } from './note'
 import { ModifierShape, SymbolShape } from './symbols'
 
 export const line = (points: readonly Vec2[]) => `M${points.map((p) => p.map((n) => n.toFixed(1)).join(',')).join('L')}`
@@ -136,5 +137,16 @@ export function FramePick({ placed, onPick, to, selected, stacked = false }: Fra
       {on && <rect {...grow(box, stacked ? 2.5 : 5)} className="chosen" />}
       <FrameShapes placed={placed} />
     </Pick>
+  )
+}
+
+/** The general note, with its frame between the words. */
+export function NoteShapes({ note, onPick, selected }: { note: GeneralNote; onPick?: ((control: string) => void) | undefined; selected?: string | undefined }) {
+  const { size, row, lines, frame } = note
+  return (
+    <g>
+      {lines.map(({ x, y, rows }) => <text key={y} y={y} fontSize={size}>{rows.map((words, i) => <tspan key={words} x={x} dy={i ? row : 0}>{words}</tspan>)}</text>)}
+      {frame && <FramePick placed={frame} to="look" onPick={onPick} selected={selected} />}
+    </g>
   )
 }

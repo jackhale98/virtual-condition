@@ -5,9 +5,11 @@ import { ring } from './bore-shape'
 import { Indicator } from './indicator'
 import type { Probe } from './needle'
 import { type Paint, paintPin, PartMesh, type Scenery, slideAside, towardViewer } from './scenery'
+import type { Kit } from '../parts/machines/kit'
+import { KitProps } from './machines/kit-props'
 import type { SlabPose } from './slab-film'
-import { flatAt, SLAB, type SlabBody, slabFloor, type SlabShape } from './slab-shape'
-import { band, type Cut, curvedPlate, disc, type Height, sheets, wires } from './solids'
+import { BESIDE, faceAt, flatAt, SLAB, type SlabBody, slabFloor, type SlabShape } from './slab-shape'
+import { band, type Cut, curvedPlate, disc, type Height, patch, sheets, wires } from './solids'
 import { RIGHT } from './view'
 
 /** The rest of the example part, where the drawing lets it differ from a perfect one. As drawn, in mm on the stage. */
@@ -36,7 +38,7 @@ export type SlabLook = {
   rest?: SlabRest | undefined
 }
 
-const [METAL, BRASS, FIXTURE] = ['#dbe3e4', '#e7be70', '#a7b094']
+const [METAL, BRASS, FIXTURE, HOLLOW] = ['#dbe3e4', '#e7be70', '#a7b094', '#4b4742']
 /** Toward the viewer, square to the view. */
 const SIDE: Vec2 = [RIGHT[1], -RIGHT[0]]
 /** How far a zone is carried on past the edge of the part. */
@@ -55,24 +57,32 @@ export class SlabScenery implements Scenery<SlabLook> {
   readonly room: { width: number; height: number; middle: number; cutMiddle: number }
   readonly objects: readonly THREE.Object3D[]
   private readonly part = new PartMesh(METAL)
+  private readonly drilled: PartMesh[]
   private readonly mate = new THREE.Group()
   private readonly flange: PartMesh
   private readonly neck: PartMesh
   private readonly crate = makeCrate()
   private readonly indicator: Indicator | undefined
+  private readonly machine: KitProps | undefined
 
-  constructor(private readonly body: SlabBody, alone = false) {
-    const { form, radius, thickness } = body
+  constructor(private readonly body: SlabBody, alone = false, private readonly kit?: Kit) {
+    const { form, radius, thickness, drilled = [] } = body
+    this.machine = kit && new KitProps(kit)
+    this.drilled = drilled.map(() => new PartMesh(HOLLOW, 203))
+    for (const { group } of this.drilled) this.part.group.add(group)
     const spacer = form === 'spacer'
     const color = spacer ? FIXTURE : BRASS
     this.flange = new PartMesh(color, 201)
     this.neck = new PartMesh(color, 201)
     this.mate.add(this.flange.group, this.neck.group)
-    this.crate.scale.setScalar(spacer ? 0.55 : 0.72)
-    if (spacer) this.indicator = new Indicator({ along: RIGHT, side: SIDE, base: SLAB.plate, back: radius + 14, floor: SLAB.plate })
-    this.objects = [this.part.group, this.mate, this.crate, ...(this.indicator ? [this.indicator.group] : [])]
-    const tall = spacer ? SLAB.plate + thickness + 58 : thickness + SLAB.above + SLAB.housing + SLAB.neck
+    // Wide enough for the part to lie in.
+    this.crate.scale.setScalar(Math.max(spacer ? 0.55 : 0.72, (radius + 6) / 76))
+    const base = slabFloor(body)
+    if (spacer) this.indicator = new Indicator({ along: RIGHT, side: SIDE, base, back: (kit ? 0.62 : 1) * radius + 14, floor: kit ? 0 : base })
+    this.objects = [this.part.group, this.mate, this.crate, ...(this.indicator ? [this.indicator.group] : []), ...(this.machine ? [this.machine.group] : [])]
+    const tall = spacer ? base + thickness + 58 : thickness + SLAB.above + SLAB.housing + SLAB.neck
     this.room = alone ? { width: Math.max(3.3 * radius, 3.6 * thickness), height: 2.6 * radius + 2.2 * thickness, middle: slabFloor(body) + thickness * 0.35 + 5, cutMiddle: thickness }
+      : kit ? { width: kit.room.wide, height: 0.88 * tall + kit.room.deep, middle: tall / 2 - 6, cutMiddle: base + thickness }
       : spacer
         ? { width: 150, height: 0.88 * tall + 34, middle: tall / 2 - 2, cutMiddle: SLAB.plate + thickness * 0.8 }
         : { width: 2 * radius + 48, height: 0.88 * tall + 0.94 * radius + 10, middle: tall / 2 - 2, cutMiddle: thickness + 5 }
@@ -90,11 +100,27 @@ export class SlabScenery implements Scenery<SlabLook> {
     const radius = rest?.radius ?? this.body.radius
 
     this.part.update([part.state, shape.factor, rest, cut], () => disc({
-      radius, top, bottom: rest?.arch ? (_, r) => rest.arch * (1 - r * r) : bottom, ...(rest && { lean: rest.lean }),
+      radius, bore: this.body.bore, top, bottom: rest?.arch ? (_, r) => rest.arch * (1 - r * r) : bottom, ...(rest && { lean: rest.lean }),
     }, cut))
+    this.drilled.forEach((mesh, i) => {
+      const hole = this.body.drilled?.[i]
+      if (!hole) return
+      mesh.group.visible = !cut || (hole.at[0] - cut.through[0]) * cut.toward[0] + (hole.at[1] - cut.through[1]) * cut.toward[1] < 0
+      // A hair above the face, so that the two do not mix.
+      mesh.update([part.state, shape.factor], () => patch(hole.at, hole.radius, (x, y) => top((x * RIGHT[0] + y * RIGHT[1]) / radius, Math.hypot(x, y) / radius) + 0.15))
+    })
     const lift = floor + part.lift
     slideAside(this.part.group, part.aside, lift + 3 * part.tip)
-    this.part.group.rotation.set(0.12 * part.tip, 0.08 * part.tip, 0.22 * part.tip)
+    const run = this.kit?.moves({
+      start: pose.start, run: pose.run, fate: pose.fate, face: (turn) => faceAt(top, -BESIDE, turn), drawn: shape.height,
+    })
+    const turned = (run?.turn ?? 0) + pose.turn
+    this.part.group.rotation.set(0.12 * part.tip, 0.08 * part.tip, 0.22 * part.tip + turned)
+    if (run && this.kit) {
+      const spun = Object.fromEntries((this.kit.spins ?? []).map((name) => [name, { ...run.groups[name], turn: turned, ...(name === 'bolts' && { gone: part.lift > 0.02 || Math.abs(part.aside) > 0.02, shift: [0, 0, high - thickness] as const }) }]))
+      this.machine?.pose({ moves: { ...run, groups: { ...run.groups, ...spun } }, aside: Math.abs(mate.aside), cut })
+      if (alone && this.machine) this.machine.group.visible = false
+    }
 
     if (form === 'spacer') this.flange.update(cut, () => curvedPlate(square(58, 40), 0, SLAB.plate, { cut }))
     else {
@@ -102,7 +128,7 @@ export class SlabScenery implements Scenery<SlabLook> {
       this.neck.update(cut, () => curvedPlate(ring([0, 0], this.body.radius * 0.5), SLAB.housing, SLAB.neck, { cut }))
     }
     slideAside(this.mate, mate.aside, form === 'spacer' ? 0 : lift + high + mate.lift)
-    this.mate.visible &&= !alone
+    this.mate.visible &&= !alone && !this.kit
     slideAside(this.crate, pose.crate.aside)
     if (this.indicator) {
       this.indicator.group.visible = false
@@ -140,7 +166,7 @@ export class SlabScenery implements Scenery<SlabLook> {
     // Under a housing the room is open down to the face. Over a spacer it is whatever the face takes up.
     const spans: [Height, Height, 'zone' | 'clash'][] = cover
       ? [[(u, r) => Math.max(low(u, r), top(u, r)), high, 'zone'], [top, low, 'clash']]
-      : [[low, high, 'zone'], [high, top, 'clash']]
+      : [[low, high, 'zone'], [high, top, 'clash'], [top, low, 'clash']]
     const radius = this.body.radius
     for (const [from, to, kind] of spans) {
       if (kind === 'clash' && !short) continue

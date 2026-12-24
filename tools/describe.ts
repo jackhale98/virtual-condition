@@ -4,8 +4,8 @@ import { usualForm } from '../src/puzzle/load'
 
 const CIRCLED = { M: 'Ⓜ', L: 'Ⓛ' } as const
 
-/** An answer on one line, such as `4X position ⌀0.2 Ⓜ A`. `as` gives text to show in place of the first frame's numbers. */
-export function describeAnswer(answer: Answer, as?: { value: string; unequal?: string | undefined }): string {
+/** An answer on one line, such as `4X position ⌀0.2 Ⓜ A`. `as` gives text to show in place of the first frame's numbers, and `thick` says that its size is a thickness. */
+export function describeAnswer(answer: Answer, thick: boolean, as?: { value: string; unequal?: string | undefined }): string {
   const { count, size } = answer
   const words = framesOf(answer).map(([name, f], i) => {
     const usual = usualForm(name)
@@ -20,5 +20,5 @@ export function describeAnswer(answer: Answer, as?: { value: string; unequal?: s
       attach !== usual.attach && `on the ${attach === 'size' ? 'size dimension' : 'surface'}`,
     ].filter(Boolean).join(' ')
   })
-  return [count !== undefined && `${count}X`, size && `⌀${formatLimits(size)}`, words.join(' + ') || 'no frame'].filter(Boolean).join(' ')
+  return [count !== undefined && `${count}X`, size && (thick ? `${formatLimits(size)} thick` : `⌀${formatLimits(size)}`), words.join(' + ') || 'no frame'].filter(Boolean).join(' ')
 }

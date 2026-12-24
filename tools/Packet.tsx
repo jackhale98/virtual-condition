@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { answerToPart, type Puzzle } from '../src/puzzle/load'
+import { answerToPart, ofThickness, type Puzzle } from '../src/puzzle/load'
 import type { Page } from '../src/handbook/schema'
 import type { Answer } from '../src/puzzle/schema'
 import { controlsOn, createJudge, type Part, rules, type Verdict } from '../src/engine'
@@ -98,7 +98,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
 function Pages({ pages }: { pages: readonly ReviewedPage[] }) {
   return pages.map(({ page, review, content }) => {
     const approved = /^status: approved/m.test(review)
-    const callout = 'pin' in page.example ? '' : `${describeAnswer(page.example.callout)}, on `
+    const callout = 'pin' in page.example ? '' : `${describeAnswer(page.example.callout, false)}, on `
     const example = `${callout}${on(page.example)}`
     return (
       <details key={page.id} id={page.id} open={!approved}>
@@ -151,7 +151,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
       <Section title="The drawing, with the answer on it"><Drawings puzzle={puzzle} /></Section>
 
       <Section title="Why this answer">
-        <p className="answer">{describeAnswer(reference)}</p>
+        <p className="answer">{describeAnswer(reference, ofThickness(puzzle))}</p>
         <Worked puzzle={puzzle} answer={reference} verdict={judged(reference)} />
       </Section>
 
@@ -172,7 +172,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
           <thead><tr><th>Answer</th><th>What happens</th><th>Margin</th><th>Score</th><th>Rule</th></tr></thead>
           <tbody>{expect.map((e) => {
             const v = judged(e.answer)
-            return <tr key={describeAnswer(e.answer)}><td>{describeAnswer(e.answer)}</td><td>{OUTCOME[v.outcome]}</td><td>{v.margin === undefined ? '' : formatMm(v.margin)}</td><td>{v.outcome === 'wasteful' || v.outcome === 'solved' ? percent(v.score ?? 0) : ''}</td><td>{e.rule}</td></tr>
+            return <tr key={describeAnswer(e.answer, ofThickness(puzzle))}><td>{describeAnswer(e.answer, ofThickness(puzzle))}</td><td>{OUTCOME[v.outcome]}</td><td>{v.margin === undefined ? '' : formatMm(v.margin)}</td><td>{v.outcome === 'wasteful' || v.outcome === 'solved' ? percent(v.score ?? 0) : ''}</td><td>{e.rule}</td></tr>
           })}</tbody>
         </table>
       </Section>

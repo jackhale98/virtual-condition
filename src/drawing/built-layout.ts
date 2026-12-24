@@ -1,9 +1,10 @@
 import { type Control, controlsOn, type CylinderPattern, type Part, type SizeLimits, type Vec2 } from '../engine'
-import { outlineOf } from '../parts/built'
+import { layersOf, outlineOf } from '../parts/built'
 import { type FrameShape, frameShape } from './cells'
 import { formatAbout, formatLimits, formatMm } from './format'
 import { textWidth } from './glyphs'
 import { type Box, DATUM_SIZE, datumBox, type PlacedDatum, type PlacedFrame, type PlacedSize, sizeBox, sizeRow } from './layout'
+import { generalNote, type GeneralNote } from './note'
 import { type Block, placeBlocks, type Tidy } from './place'
 
 export type BuiltBasic = { name: string; from: Vec2; to: Vec2; at: number; text: string; upright: boolean }
@@ -31,13 +32,12 @@ export type BuiltLayout = {
   /** Locked frames on faces and sides. */
   locked: PlacedFrame[]
   /** For every surface without a frame of its own. */
-  note: { x: number; y: number; frame: PlacedFrame | undefined; size: number; lines: readonly [string, string] }
+  note: GeneralNote
   leads: Record<string, Vec2[]>
   /** Everything that must stay on the sheet and off the other callouts. */
   boxes: Record<string, Box>
 }
 
-const NOTE = ['ALL OVER, UNLESS SHOWN', 'BASIC SHAPE FROM THE MODEL'] as const
 const middle = ({ min, max }: SizeLimits) => (min + max) / 2
 /** What a frame of the player's usually needs, kept free so that nothing moves when one is added. */
 const usual = (letters: string): Control => ({
@@ -68,11 +68,12 @@ export function layoutBuilt(part: Part, width: number, height: number, own?: str
 }
 
 function layoutAt(part: Part, width: number, height: number, { own, shrink, least, tidy }: { own: string | undefined; shrink: number; least: number; tidy: Tidy }): BuiltLayout | undefined {
-  const { looks, thickness } = part
-  if (!looks || !thickness) throw new Error(`${part.id} is not made from pieces`)
+  const { thickness } = part
+  const layers = layersOf(part)
+  if (!layers || !thickness) throw new Error(`${part.id} is not made from pieces`)
   const text = 16
   const line = Math.round(text * 1.65)
-  const outlines = looks.layers.map(outlineOf)
+  const outlines = layers.map(outlineOf)
   const [across, up] = [0, 1].map((k) => Math.max(...outlines.flat().map((p) => p[k as 0 | 1]))) as [number, number]
   const depth = middle(thickness)
   const bores = part.features.filter((f): f is CylinderPattern => f.kind === 'cylinders')
@@ -93,7 +94,7 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
   const onFront = ([x, y]: Vec2): Vec2 => [front.x + x * scale, floor - y * scale]
   // The seating face is on the right, and the view looks at the part from its right side.
   const onSide = (z: number, y: number): Vec2 => [side.x + side.width - z * scale, floor - y * scale]
-  const steps = looks.layers.map(({ from, to }, i): Box => {
+  const steps = layers.map(({ from, to }, i): Box => {
     const ys = (outlines[i] as Vec2[]).map((p) => p[1])
     const [x, top] = onSide(to, Math.max(...ys))
     return { x, y: top, width: (to - from) * scale, height: (Math.max(...ys) - Math.min(...ys)) * scale }
@@ -155,14 +156,12 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
     ...flat(face, straight([side.x + side.width, floor - h * 0.92], [side.x + side.width, floor - h * 0.08], [1, 0])),
   ]
   const general = part.controls.find((c) => part.features.some((f) => f.kind === 'edge' && f.id === c.target.feature))
-  const generalShape = general && shape(general)
-  const small = 13
-  const noteWidth = Math.max(generalShape?.width ?? 0, ...NOTE.map((n) => textWidth(n, small) + 6))
+  const remark = generalNote(general, text)
   const blocks: Block[] = [
     ...holes.map(({ bore, center, words, block }) => ({ name: bore.id, ...block, row: text * 0.62, words: textWidth(words, text + 1) + 4, target: { center, radius: middle(bore.size) / 2 * scale } })),
     ...holes.flatMap(({ onSurface, center, bore }) => (onSurface[0] ? [{ name: onSurface[0].control.id, hole: bore.id, width: Math.max(...onSurface.map((f) => f.shape.width)), height: onSurface.length * line, row: line / 2, target: { center, radius: middle(bore.size) / 2 * scale } }] : [])),
     ...faces.map(({ control, shape: s, target }) => ({ name: control.id, width: s.width, height: s.height, row: line / 2, ...(target && { target }) })),
-    { name: 'note', width: noteWidth, height: small + 8 + (generalShape ? line : 0) + small + 7, row: 0, near: [width, height] },
+    { name: 'note', width: remark.width, height: remark.height, row: 0, near: [width, height] },
   ]
   const fixed: Record<string, Box> = Object.fromEntries([
     ...basics.map((b) => [b.name, basicBox(b)] as const), ...sizes.map((z) => [z.name, sizeBox(z, text)] as const), ...datums.map((d) => [`datum ${d.letter}`, datumBox(d)] as const),
@@ -201,14 +200,15 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
     }
   })
   const locked = faces.flatMap((f) => put([f], ...spot(f.control.id)))
-  const [nx, ny] = spot('note')
-  boxes.note = { x: nx, y: ny, width: noteWidth, height: small + 6 }
-  const [frame] = general && generalShape ? put([{ control: general, shape: generalShape }], nx, ny + small + 8) : []
+  const { note, box: noteBox } = remark.at(...spot('note'))
+  // Its frame can be ringed by itself, so the words above it have a box of their own.
+  boxes.note = { ...noteBox, height: note.size + 6 }
+  if (note.frame) put([note.frame], note.frame.x, note.frame.y)
   const cross = ([x, y]: Vec2, r: number): Vec2[][] => [[[x - r, y], [x + r, y]], [[x, y - r], [x, y + r]]]
   const [near, far] = [side.x, side.x + side.width]
   return {
     width, height, text, scale, front, side, outlines: outlines.map((o) => o.map(onFront)), steps, holes: drawn, basics, sizes, datums, locked, boxes, leads: placed.leads,
-    note: { x: nx, y: ny + small, frame, size: small, lines: NOTE },
+    note,
     hidden: drawn.flatMap(({ at: [, y], radius }) => [-radius, radius].map((by): Vec2[] => [[near, y + by], [far, y + by]])),
     centers: drawn.flatMap(({ at, radius }): Vec2[][] => [...cross(at, radius + 8), [[near - 8, at[1]], [far + 8, at[1]]]]),
   }

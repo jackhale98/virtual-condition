@@ -1,0 +1,15 @@
+import type { GearPair } from './gear-pair'
+import type { Kit } from './kit'
+
+/*
+ * What a part works in, when that is more than one other part. A machine has a sheet of its own, which
+ * says what it needs, and it runs on the bench once the shop has made the part.
+ */
+export type Machine = GearPair | Kit
+export const isKit = (machine: Machine): machine is Kit => 'pieces' in machine
+
+export * from './gear-pair'
+export { bucketKit } from './bucket'
+export { discBrakeKit } from './disc-brake'
+export { reactorKit } from './reactor'
+export type { Kit }

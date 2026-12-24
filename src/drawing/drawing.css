@@ -12,7 +12,14 @@
 .drawing .pick:hover .reach-line { stroke: rgb(31 63 168 / 0.09); }
 .drawing .pick:focus-visible .reach-line { stroke: rgb(31 63 168 / 0.3); }
 .drawing.placing .reach-line.target { stroke: rgb(31 63 168 / 0.17); stroke-width: 44; stroke-dasharray: none; fill: none; }
+.drawing .piece-edge { fill: none; stroke: var(--ink); stroke-width: 3; }
+.drawing .piece { fill: #e2e6de; }
+.drawing .piece-mine { fill: rgb(31 63 168 / 0.1); stroke: var(--blue); stroke-width: 2; stroke-dasharray: 7 4; }
+.drawing .hatch { stroke: var(--ink); stroke-width: 0.8; opacity: 0.42; }
+.drawing .break-gap { fill: none; stroke: var(--paper); stroke-width: 7; }
 .drawing .chain { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 9 3 3 3; }
+.drawing .view-line { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.drawing .gap { fill: var(--paper); stroke: none; }
 .drawing .center { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 14 3 4 3; }
 .drawing .yours { color: var(--blue); }
 .drawing .yours .ink { color: var(--ink); }

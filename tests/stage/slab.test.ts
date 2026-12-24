@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { faceThrough, flatAt, slabFactor, slabShape } from '../../src/stage/slab-shape'
+import { faceAt, faceThrough, flatAt, slabFactor, slabShape } from '../../src/stage/slab-shape'
 import { disc } from '../../src/stage/solids'
 import { volume } from './volume'
 
@@ -9,6 +9,18 @@ describe('a face drawn through the heights that the engine measured', () => {
   it.each([[[0, 0, 0, 0, 0]], [[0.4, 0.3, 0, 0.3, 0.4]], [[0, 0.05, 0.1, 0.15, 0.2]], [[0.1, 0.02, 0.05, 0.12, 0.2]], [[0, 0.2, 0.1, 0, 0.2]]])('goes through %s', (heights) => {
     const face = faceThrough(heights)
     places.forEach((u, i) => { expect(face(u, Math.abs(u))).toBeCloseTo(heights[i] ?? NaN, 9) })
+  })
+})
+
+describe('a disc that turns under an indicator', () => {
+  const face = faceThrough([10, 10.1, 10.2, 10.3, 10.4])
+  it('has the same height all round when it is only bent, and goes up and down once in a turn when one side is thicker', () => {
+    const bowl = faceThrough([0.4, 0.1, 0, 0.1, 0.4])
+    for (const turn of [0, 1, 2, 3]) expect(faceAt(bowl, 0.8, turn)).toBeCloseTo(bowl(0.8, 0.8), 9)
+    expect(faceAt(face, 1, 0)).toBeCloseTo(10.4, 9)
+    expect(faceAt(face, 1, Math.PI / 2)).toBeCloseTo(10.2, 9)
+    expect(faceAt(face, 1, Math.PI)).toBeCloseTo(10, 9)
+    expect(faceAt(face, 0.5, 2 * Math.PI)).toBeCloseTo(faceAt(face, 0.5, 0), 9)
   })
 })
 
@@ -45,6 +57,14 @@ describe('a round plate drawn as a solid', () => {
     expect(volume(disc({ ...plate, top: flatAt(3), lean: [1, 0.5] }))).toBeCloseTo(3 * area, 1)
     // A bowl that rises 1 at the rim holds half of that more.
     expect(Math.abs(volume(disc({ ...plate, top: (_, r) => 3 + r * r })) / area - 3.5)).toBeLessThan(0.02)
+  })
+
+  it('is closed with a hole in its middle, and loses what the hole takes', () => {
+    const ring = area * (1 - 0.3 ** 2)
+    expect(volume(disc({ radius: 5, bore: 1.5, bottom: flatAt(0), top: flatAt(3) }))).toBeCloseTo(3 * ring, 1)
+    expect(volume(disc({ radius: 5, bore: 1.5, bottom: flatAt(0), top: (u) => 3 + u }))).toBeCloseTo(3 * ring, 1)
+    const half = disc({ radius: 5, bore: 1.5, bottom: flatAt(0), top: flatAt(3) }, { through: [0, 0], toward: [0, 1] })
+    expect(Math.abs(volume(half) / ring - 1.5)).toBeLessThan(0.02)
   })
 
   it('is cut in half where it is opened', () => {

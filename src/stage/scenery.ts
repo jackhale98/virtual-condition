@@ -80,6 +80,11 @@ export class PartMesh {
     this.group.add(this.body, this.section)
   }
 
+  /** Another color for the same thing, such as a lamp that goes on. */
+  paint(color: THREE.Color): void {
+    for (const { material } of [this.body, this.section]) (material as THREE.ShaderMaterial).uniforms.color?.value.copy(color)
+  }
+
   /** Rebuilds the shape only when what it was made from has changed. */
   update(from: unknown, make: () => Solid | undefined): void {
     const key = JSON.stringify(from)

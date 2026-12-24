@@ -1,0 +1,6 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - Straightness is offered, but it is not needed. On the size it takes Rule 1 away, and then the pin jams. Is that a good trap for a first puzzle, or one too many?
+  - The bushing may leave 0.25 of play and has to go together by hand. Do those numbers feel right for a 40 mm bucket pin?
+  - The pin is longer than its bushing. The game judges it as if the bushing were as long as the pin, which only matters once Rule 1 has been switched off. Fair?

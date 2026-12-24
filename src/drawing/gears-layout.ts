@@ -2,7 +2,7 @@ import type { Vec2 } from '../engine'
 import { gearOutline, meshing } from '../parts/gears'
 import { type GearPair, pitchRadii } from '../parts/machines'
 import { formatLimits, formatMm } from './format'
-import { textWidth } from './glyphs'
+import { textWidth, wrap } from './glyphs'
 import type { Box } from './layout'
 
 export type GearsLayout = {
@@ -18,17 +18,6 @@ export type GearsLayout = {
 }
 
 const [EDGE, ROW] = [14, 1.38]
-
-/** Breaks a sentence into lines that are no wider than this. */
-function wrap(words: string, width: number, size: number): string[] {
-  const lines: string[] = []
-  for (const word of words.split(' ')) {
-    const longer = [lines.at(-1), word].filter((w) => w !== undefined).join(' ')
-    if (lines.length && textWidth(longer, size) <= width) lines[lines.length - 1] = longer
-    else lines.push(word)
-  }
-  return lines
-}
 
 /** The sheet of a pair of gears, seen from above, with the first one on the left as it is on the bench. */
 export function layoutGears(machine: GearPair, width: number, height: number): GearsLayout {

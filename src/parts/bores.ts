@@ -63,14 +63,18 @@ function stopped({ id, size: [w, h], thickness, controls }: Pick<Housing, 'id' |
   }
 }
 
+/** How far the boss stands out of the flange, and the flange: how wide and how thick. */
+export type Flanged = { height: SizeLimits; flange: SizeLimits; thickness: SizeLimits }
+const FLANGED: Flanged = { height: about(26, 0.5), flange: about(50, 0.5), thickness: about(8, 0.2) }
+
 /** A round flange with a boss on it, and a bore through both. Everything is measured from the axis of the boss. */
-export function bossWithBore({ id, boss, bore, controls }: { id: string; boss: SizeLimits; bore: SizeLimits; controls: Control[] }): Part {
+export function bossWithBore({ id, boss, bore, layout: { height, flange, thickness } = FLANGED, controls }: { id: string; boss: SizeLimits; bore: SizeLimits; layout?: Flanged | undefined; controls: Control[] }): Part {
   return {
     id,
     features: [
-      alone('boss', 'external', [0, 0], boss, about(26, 0.5)),
+      alone('boss', 'external', [0, 0], boss, height),
       { kind: 'plane', id: 'face', normal: 'z' },
-      alone('flange', 'external', [0, 0], about(50, 0.5), about(8, 0.2)),
+      alone('flange', 'external', [0, 0], flange, thickness),
       alone('bore', 'internal', [0, 0], bore),
     ],
     datumFeatures: [
@@ -78,7 +82,7 @@ export function bossWithBore({ id, boss, bore, controls }: { id: string; boss: S
       { letter: 'B', feature: 'face', attach: 'surface' },
     ],
     seating: ['A', 'B'],
-    thickness: about(8, 0.2),
+    thickness,
     controls: [squareTo('face', 0.1, 'A'), onAxis('flange', 0.5, 'A'), ...controls],
   }
 }

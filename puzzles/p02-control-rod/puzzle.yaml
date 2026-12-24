@@ -1,0 +1,49 @@
+id: p02-control-rod
+title: Control rod
+standard: ASME-Y14.5-2018
+teaches: [straightness, envelope-rule, virtual-condition, bonus]
+brief: In an emergency the magnet lets go, and this control rod falls into the core and shuts the reactor down. Every rod has to drop all the way in. One that is slightly bent is fine if it does.
+
+parts:
+  rod:
+    use: round-rod
+    length: [599, 601]
+    # A knob for the magnet, and a nose that finds the tube.
+    ends: { top: [[0, 4.8], [1, 5.7], [4, 5.7], [5, 3.5], [9, 3.5], [11, 7]], foot: [[0, 2.6], [2, 4.8], [7, 7]] }
+    rod: { size: [13.9, 14] }
+
+# The reactor has a drawing of its own, with the tube that the rod falls into.
+machine: { use: reactor }
+
+player:
+  part: rod
+  feature: outside
+  tools: [straightness]
+
+must_hold:
+  - passes_through: { part: rod, feature: outside, opening: 14.2, called: tube }
+
+# Simulated rods used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 2, size: [13.9, 14], bend_spread: 0.13 }
+
+reference: { straightness: { value: 0.2, modifier: M, attach: size, diameter: true, datums: [] } }
+
+# margin is on diameter: how much smaller the tube could be. Negative means that the rod sticks.
+expect:
+  - { answer: { straightness: { value: 0.201, modifier: M, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.001 }
+  - { answer: { straightness: { value: 0.3, modifier: M, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.1 }
+  - { answer: { straightness: { value: 0.2, modifier: L, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.1 }
+  # The same number without the bonus works too, but scraps every thin rod that bends more.
+  - { answer: { straightness: { value: 0.2, attach: size, diameter: true, datums: [] } }, outcome: wasteful, margin: 0 }
+  # Rule 1 alone keeps the rod inside ⌀14, and so does any frame that points at the surface.
+  - { answer: {}, outcome: wasteful, margin: 0.2 }
+  - { answer: { straightness: { value: 0.2, datums: [] } }, outcome: wasteful, margin: 0.2 }
+  - { answer: { straightness: { value: 0.2, modifier: M, attach: size, diameter: false, datums: [] } }, outcome: sent-back, rule: axis-needs-round-zone }
+  - { answer: { straightness: { value: 0.2, modifier: M, datums: [] } }, outcome: sent-back, rule: modifier-needs-size }
+  - { answer: { straightness: { value: 0.2, modifier: M, attach: size, diameter: true, datums: [A] } }, outcome: sent-back, rule: form-no-datums }
+
+hints:
+  - Send the drawing as it is. Rule 1 already keeps the thickest rod perfectly straight. Is that needed here?
+  - Straightness on the size dimension holds the axis instead of the surface, and then the rod may bend past its largest size.
+  - The tube on the reactor's drawing is a little wider than the thickest rod. How much could a thinner rod bend and still go through?

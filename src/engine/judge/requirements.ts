@@ -14,7 +14,7 @@ import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './rou
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
 import { searchScrews, screwsClosedForm, screwsPass, type Screwed, type WorstScrews } from './screws'
-import { measured, searchSlab, slabClosedForm, type SlabWhat, type WorstSlab } from './slab'
+import { measured, searchSlab, searchThickness, slabClosedForm, type SlabWhat, thicknessClosedForm, thicknessWorks, type WorstSlab, type WorstThickness } from './slab'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
 
 export type WorstCase =
@@ -29,6 +29,7 @@ export type WorstCase =
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
   | ({ type: 'max-gap' | 'max-variation' } & WorstSlab)
+  | ({ type: 'thickness-within' } & WorstThickness)
 
 /** What every kind of requirement must be able to answer. Add new kinds here. */
 export type Check = {
@@ -186,6 +187,16 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         closedForm: () => slabClosedForm(slab, frames, what, limit),
         search: () => ({ type, ...searchSlab(slab, frames, what, limit) }),
         works: (state) => (state.kind === 'slab' ? measured(what, state) <= limit + EPSILON : wrongState(state)),
+      }
+    }
+    case 'thickness-within': {
+      const slab = requireFeature(part(requirement.part), requirement.feature, 'slab')
+      const frames = slabFrames(part(requirement.part), requirement.feature)
+      const between = { from: requirement.from, to: requirement.to }
+      return {
+        closedForm: () => thicknessClosedForm(slab, between),
+        search: () => ({ type: 'thickness-within', ...searchThickness(slab, frames, between) }),
+        works: (state) => (state.kind === 'slab' ? thicknessWorks(state, between) : wrongState(state)),
       }
     }
     case 'max-fim': {

@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react'
 import type { DrawingProps } from './props'
 import { layoutRod } from './rod-layout'
-import { Arrow, DatumSymbol, FramePick, grow, Leader, line, Pick, reach, SizeAcross } from './shapes'
+import { Arrow, DatumSymbol, FramePick, grow, Leader, line, NoteShapes, Pick, reach, SizeAcross } from './shapes'
 import { RedRing } from './symbols'
 import type { Box } from './layout'
 
@@ -9,7 +9,7 @@ import type { Box } from './layout'
 export function RodDrawing(props: DrawingProps) {
   const { part, width, height, own: ownId, placing = false, selected, sizable = false, framed = true, onAttach, onSelect, onLook, rings = [] } = props
   const at = useMemo(() => layoutRod(part, width, height), [part, width, height])
-  const { own: { box, id }, callout, text, leads, boxes, beside } = at
+  const { own: { box, id }, view, callout, text, leads, boxes, beside, breaks: [off, on] } = at
   const title = useId()
   const yours = ownId === id
   const target = yours && onAttach
@@ -20,9 +20,11 @@ export function RodDrawing(props: DrawingProps) {
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
       <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')}: diameter ${callout.limits.slice(1)}, ${at.length.text} long`}</title>
-      <rect {...box} className="view" />
-      <path d={`M${box.x - 12},${axis}H${box.x + box.width + 12}`} className="center" />
-      <SizeAcross {...at.length} top={foot} size={text} />
+      <path d={`${line(at.outline)}Z`} className="view" />
+      <path d={at.across.map(line).join('')} className="view-line" />
+      <path d={`M${view.x - 12},${axis}H${view.x + view.width + 12}`} className="center" />
+      <SizeAcross {...at.length} top={view.y + view.height} size={text} />
+      {at.note && <NoteShapes note={at.note} />}
       {at.locked.map((placed) => (
         <g key={placed.control.id}>
           {leads[placed.control.id] && <Leader points={leads[placed.control.id] ?? []} />}
@@ -55,6 +57,7 @@ export function RodDrawing(props: DrawingProps) {
           <FramePick key={placed.control.id} placed={placed} to="edit" onPick={yours ? onSelect : undefined} selected={selected} stacked={list.length > 1} />
         )))}
       </g>
+      {off && on && <g pointerEvents="none"><path d={`${line(off)}L${line([...on].reverse()).slice(1)}Z`} className="gap" /><path d={line(off)} className="thin" /><path d={line(on)} className="thin" /></g>}
       {rings.flatMap((name) => { const ring = boxes[name]; return ring ? [<RedRing key={name} {...ring} />] : [] })}
     </svg>
   )

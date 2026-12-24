@@ -24,6 +24,13 @@ const rods = ([['no frames', []], ['straightness', [straight]], ['straightness o
     const { boxes, leads, own } = layoutRod(roundRod({ id: 'rod', size: { min: 9.95, max: 10.05 }, controls: on('outside', controls) }), width, height)
     return { name: `rod with ${what} at ${width} × ${height}`, width, height, boxes, leads, view: own.box, over: [] }
   }))
+const pinWithHead = (controls: Control[]) => roundRod({ id: 'pin', size: { min: 29.9, max: 30 }, length: { min: 89.5, max: 90.5 }, ends: { top: [[0, 20], [8, 20]], foot: [[0, 13], [2, 15]] }, controls: on('outside', controls) })
+const longRod = (controls: Control[]) => roundRod({ id: 'rod', size: { min: 11.9, max: 12 }, length: { min: 799, max: 801 }, ends: { top: [[0, 4], [5, 4], [8, 6]], foot: [[0, 3], [6, 6]] }, controls: on('outside', controls) })
+const shaped = ([['a pin with a head', pinWithHead], ['a long rod', longRod]] as const).flatMap(([what, make]) => ([['no frames', []], ['straightness', [straight]], ['straightness on the surface', [surface(straight)]], ['one on each', [straight, surface({ ...straight, id: 'second' })]]] as [string, Control[]][])
+  .flatMap(([having, controls]) => sizes.map(([width, height]): Laid => {
+    const { boxes, leads, view } = layoutRod(make(controls), width, height)
+    return { name: `${what} with ${having} at ${width} × ${height}`, width, height, boxes, leads, view, over: [] }
+  })))
 const bosses = ([['no frames', []], ['perpendicularity', [square]], ['two frames', [place, square]], ['a frame on the surface', [surface(square)]]] as [string, Control[]][])
   .flatMap(([what, controls]) => sizes.map(([width, height]): Laid => {
     const { boxes, leads, front, onSurface } = layoutBore(plateWithBoss({ id: 'plate', boss: { min: 11.9, max: 12.05 }, controls: on('boss', controls) }), width, height)
@@ -32,7 +39,7 @@ const bosses = ([['no frames', []], ['perpendicularity', [square]], ['two frames
     return { name: `boss with ${what} at ${width} × ${height}`, width, height, boxes, leads, view: front, over }
   }))
 
-describe.each([...rods, ...bosses].map((l) => [l.name, l] as const))('%s', (_name, { width, height, boxes, leads, view, over }) => {
+describe.each([...rods, ...shaped, ...bosses].map((l) => [l.name, l] as const))('%s', (_name, { width, height, boxes, leads, view, over }) => {
   const named = Object.entries(boxes).filter(([name]) => !over.includes(name))
 
   it('keeps everything on the sheet', () => {
@@ -58,7 +65,31 @@ describe.each([...rods, ...bosses].map((l) => [l.name, l] as const))('%s', (_nam
 })
 
 describe('leaders on the sheets of rods and bosses', () => {
-  it.each([...rods, ...bosses].map((l) => [l.name, l] as const))('are easy to tell apart: %s', (_name, { leads }) => { expect(crowded(leads)).toEqual([]) })
+  it.each([...rods, ...shaped, ...bosses].map((l) => [l.name, l] as const))('are easy to tell apart: %s', (_name, { leads }) => { expect(crowded(leads)).toEqual([]) })
+})
+
+describe('the ends of a rod', () => {
+  it.each(sizes)('draws the head larger than the pin, on the right, and says that the shape comes from the model, at %i × %i', (width, height) => {
+    const { view, own, outline, note, breaks } = layoutRod(pinWithHead([]), width, height)
+    expect(view.height / own.box.height).toBeCloseTo(20 / 14.975, 3)
+    expect(own.box.height).toBeGreaterThan(24)
+    expect(outline.filter(([, y]) => Math.abs(y - view.y) < 1e-6).every(([x]) => x > own.box.x + own.box.width - 1e-6)).toBe(true)
+    expect(note?.lines).toHaveLength(2)
+    expect(breaks).toEqual([])
+  })
+
+  it.each(sizes)('breaks a long rod off, so that it is thick enough to read and still on the sheet, at %i × %i', (width, height) => {
+    const { view, own, breaks, length } = layoutRod(longRod([]), width, height)
+    expect(own.box.height).toBeGreaterThan(24)
+    expect(view.x + view.width).toBeLessThan(width)
+    expect(breaks).toHaveLength(2)
+    expect(length.text).toBe('800 ±1')
+  })
+
+  it('leaves a plain rod as it is', () => {
+    const { outline, note, view, own } = layoutRod(roundRod({ id: 'rod', size: { min: 9.95, max: 10.05 }, controls: [] }), 512, 480)
+    expect([outline.length, note, view]).toEqual([4, undefined, own.box])
+  })
 })
 
 describe('choosing a drawing', () => {

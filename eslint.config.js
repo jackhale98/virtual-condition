@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint'
 const outside = (...folders) => folders.map((f) => `**/${f}/**`)
 
 export default tseslint.config(
-  { ignores: ['dist', 'spike', 'node_modules'] },
+  { ignores: ['dist', 'spike', 'node_modules', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   { files: ['tools/run.mjs'], languageOptions: { globals: { process: 'readonly', URL: 'readonly' } } },
   ...tseslint.configs.strict,

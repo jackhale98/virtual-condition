@@ -99,6 +99,18 @@ export type DatumFeature = { letter: string; feature: string; attach: 'surface' 
  */
 export type Layer = { from: number; to: number } & ({ corners: readonly (readonly [number, number, number])[] } | { round: Vec2; radius: number })
 
+/** A place along a turned part: how far in from its end, and the radius there. */
+export type Turned = readonly Vec2[]
+
+/**
+ * What a part looks like where its features do not say, for the drawing and the bench. `ends` are steps at the two
+ * ends of a round part, and `holes` go through a flat one. `general` is the profile tolerance on all of that.
+ */
+export type Looks =
+  | { layers: readonly Layer[] }
+  | { general: number; ends: { top: Turned; foot: Turned } }
+  | { general: number; holes: readonly { at: Vec2; radius: number }[] }
+
 export type Part = {
   id: string
   features: Feature[]
@@ -108,8 +120,8 @@ export type Part = {
   /** Datum letters in the order the part meets its supports in the assembly. */
   seating: string[]
   controls: Control[]
-  /** What the part looks like, where its features do not say. Nothing is judged by it. */
-  looks?: { layers: readonly Layer[] }
+  /** Nothing is judged by it. */
+  looks?: Looks
 }
 
 /**
@@ -167,6 +179,8 @@ export type Requirement =
   | { type: 'max-gap'; part: string; feature: string; limit: number }
   /** How much the height of a face changes, measured from the face that the part stands on. */
   | { type: 'max-variation'; part: string; feature: string; limit: number }
+  /** How thick a part may be anywhere, for what it goes into. It stands on its other face. */
+  | { type: 'thickness-within'; part: string; feature: string; from: number; to: number }
 
 /**
  * The spread of simulated parts used for the score. A stated assumption, not process data.

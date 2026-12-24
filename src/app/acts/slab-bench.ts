@@ -1,7 +1,7 @@
 import type { Vec2 } from '../../engine'
 import { needleAt } from '../../stage/needle'
 import { type SlabLook, SlabScenery } from '../../stage/slab-scenery'
-import { slabFloor } from '../../stage/slab-shape'
+import { BESIDE, faceAt, slabFloor } from '../../stage/slab-shape'
 import type { Point3 } from '../../stage/stage'
 import { RIGHT } from '../../stage/view'
 import type { LensView } from '../Lens'
@@ -15,7 +15,7 @@ import type { SlabScene } from './types'
 const placesOf = ({ body }: SlabPlan) => (body.form === 'cover' ? [0.94, 0] : [0.92, -0.92]) as [number, number]
 
 export const slabDirector: Director<SlabScene, SlabLook> = {
-  scenery: ({ body, alone }) => new SlabScenery(body, alone),
+  scenery: ({ body, alone, machine }) => new SlabScenery(body, alone, machine),
   spots: ({ body }) => (body.form === 'cover'
     ? [{ name: 'Rim', where: 'the rim of the face', next: 'place' }, { name: 'Middle', where: 'the middle of the face', next: 'place' }]
     : [{ name: 'Right side', where: 'the right side of the top', next: 'side' }, { name: 'Left side', where: 'the left side of the top', next: 'side' }]),
@@ -24,9 +24,10 @@ export const slabDirector: Director<SlabScene, SlabLook> = {
 
 const across = (u: number, z: number): Point3 => [RIGHT[0] * u, RIGHT[1] * u, z]
 
-/** The part cut through its middle and seen from the front, near one place on its face. All in mm on the stage. */
-function glass({ shape, pose, zone, allowed, limits }: SlabLook, u: number): Omit<Extract<LensView, { kind: 'edge' }>, 'caption'> {
-  const { top, bottom, high } = shape.faces(pose.part.state)
+/** The part cut through its middle and seen from the front, near one place on its face, once it has turned this far. All in mm on the stage. */
+function glass({ shape, pose, zone, allowed, limits }: SlabLook, u: number, turn = 0): Omit<Extract<LensView, { kind: 'edge' }>, 'caption'> {
+  const { top: face, bottom, high } = shape.faces(pose.part.state)
+  const top = (a: number, r: number) => (turn ? faceAt(face, a, turn) : face(a, r))
   const { radius, form } = shape.body
   const along = Array.from({ length: 61 }, (_, i) => i / 30 - 1)
   const line = (height: (u: number, r: number) => number, from = 1): Vec2[] => along.map((a) => [a * from * radius, height(a * from, Math.abs(a * from))])
@@ -36,7 +37,9 @@ function glass({ shape, pose, zone, allowed, limits }: SlabLook, u: number): Omi
     ? [[-radius, high + pose.mate.lift], [radius, high + pose.mate.lift], [radius, high + 30], [-radius, high + 30]] : undefined
   // Only the side that the lens is on, so that the outline of what is out of place never crosses itself.
   const side = along.filter((a) => (u >= 0 ? a >= 0 : a <= 0))
-  const [from, to] = form === 'cover' ? [top, allowed?.low] : [allowed?.high, top]
+  // Out over the top of the room there is, or, on a part that is too thin, short of the bottom of it.
+  const thin = allowed && top(u, Math.abs(u)) < allowed.low(u, Math.abs(u)) - 1e-6
+  const [from, to] = form === 'cover' || thin ? [top, allowed?.low] : [allowed?.high, top]
   const out = pose.clash > 0.5 && from && to ? side.filter((a) => to(a, Math.abs(a)) > from(a, Math.abs(a)) + 1e-6) : []
   return {
     kind: 'edge', front: true, center: [u * radius, top(u, Math.abs(u))], reach: 9,
@@ -61,18 +64,19 @@ function edgeGlass({ shape: { body: { thickness } }, rest }: SlabLook, u: number
 }
 
 /** The face that the part stands on, over the surface plate. */
-function seatGlass({ shape: { body: { radius, thickness } }, rest }: SlabLook, u: number, arch: number): LensView {
-  const place = 0.6 * Math.sign(u)
+function seatGlass({ shape: { body: { radius, thickness, on } }, rest }: SlabLook, u: number, arch: number): LensView {
+  const place = (on ? 0.44 : 0.6) * Math.sign(u)
+  const wide = on?.radius ?? 60
   const line = Array.from({ length: 41 }, (_, i) => i / 20 - 1)
   return {
     kind: 'edge', front: true, center: [place * radius, 0], reach: 5,
     cover: [...line.map((a): Vec2 => [a * radius, (rest?.arch ?? 0) * (1 - a * a)]), [radius, thickness], [-radius, thickness]],
-    housing: [[-60, -20], [60, -20], [60, 0], [-60, 0]], profile: [[-60, rest?.flat ?? 0], [60, rest?.flat ?? 0]],
-    caption: arch < 5e-4 ? 'flat on the plate' : `${mm(arch * (1 - place ** 2))} off the plate`,
+    housing: [[-wide, -20], [wide, -20], [wide, 0], [-wide, 0]], profile: [[-radius, rest?.flat ?? 0], [radius, rest?.flat ?? 0]],
+    caption: arch < 5e-4 ? `flat on the ${on ? 'hub' : 'plate'}` : `${mm(arch * (1 - place ** 2))} off the ${on ? 'hub' : 'plate'}`,
   }
 }
 
-function moment(plan: SlabPlan, look: SlabLook, lens: Moment<SlabLook>['lens']): Moment<SlabLook> {
+function moment(plan: SlabPlan, look: SlabLook, lens: Moment<SlabLook>['lens'], turn = 0): Moment<SlabLook> {
   const { pose, shape, limits, zone } = look
   const { body, letter } = plan
   const { top, high } = shape.faces(pose.part.state)
@@ -84,7 +88,7 @@ function moment(plan: SlabPlan, look: SlabLook, lens: Moment<SlabLook>['lens']):
     ...(still && (body.form === 'cover' ? pose.mate.lift > 20 : true) && { flags: [{ letter, at: across(body.radius * 0.86, base + at) }] }),
     spot(i) {
       const u = placesOf(plan)[i ? 1 : 0]
-      const z = base + top(u, Math.abs(u))
+      const z = base + faceAt(top, u, turn)
       return { now: across(u * body.radius, z), home: across(u * body.radius, z) }
     },
     tie({ about }): Point3 {
@@ -123,31 +127,37 @@ function releaseMoment({ timeline, time, shape, plan, worst, scrapping }: Extrac
   const cover = body.form === 'cover'
   const { top, high } = shape.faces(state)
   const lowest = shape.height(Math.min(...state.face))
-  const room = shape.length(worst.limit)
+  // How thick it is, or how much that changes.
+  const thickness = 'thick' in worst ? worst : undefined
+  const limit = 'limit' in worst ? worst.limit : 0
+  const room = shape.length(limit)
+  const machine = plan.machine?.moves({ start: pose.start, run: pose.run, fate: pose.fate })
+  const turn = (machine?.turn ?? 0) + pose.turn
   const shown = pose.band > 0.5
   const { probe } = pose
   // The point runs from one side to the other, with a little to spare. Off the face it hangs lower than the face ever is.
-  const u = 0.9 * probe.at
-  const [here, rest] = [top(u, Math.abs(u)), lowest - 2]
+  const u = machine ? BESIDE : 0.9 * probe.at
+  const [here, rest] = [faceAt(top, u, turn), lowest - 2]
   const up = probe.raised * (shape.height(Math.max(...state.face)) - rest + 6)
   const tip = Math.max(here, rest + up)
   const look: SlabLook = {
     pose, shape, alone: false, limits: [],
-    ...(shown && { allowed: cover ? between(high - room, high) : between(lowest, lowest + room) }),
+    ...(shown && { allowed: thickness ? between(shape.height(thickness.from), shape.height(thickness.to)) : cover ? between(high - room, high) : between(lowest, lowest + room) }),
     ...(!cover && Math.abs(probe.aside) < 1 && {
-      probe: { u: u * body.radius, tip, lift: up, aside: probe.aside, needle: needleAt((tip - up - lowest) / shape.factor, worst.limit), allowed: true },
+      probe: { u: u * body.radius, tip, lift: up, aside: probe.aside, needle: needleAt((tip - up - lowest) / shape.factor, limit), allowed: true },
     }),
   }
   const [low, tall] = [Math.min(...state.face), Math.max(...state.face)]
   const lens = (i: number): LensView => {
     const u = placesOf(plan)[i ? 1 : 0]
     const here = cover ? (state.face[i ? 2 : 4] ?? 0) - low : (state.face[i ? 0 : 4] ?? 0) - low
-    const bad = pose.clash > 0.5 && here > worst.limit + 1e-6
+    const bad = pose.clash > 0.5 && (thickness !== undefined || here > limit + 1e-6)
     const caption = scrapping ? 'good, but scrapped'
       : !shown ? 'as the shop made it'
-      : cover ? (here < 5e-4 ? 'it rests here' : `gap ${mm(here)}, ${mm(worst.limit)} allowed`)
-      : here < 5e-4 ? 'the low side' : `${mm(tall - low)} higher, ${mm(worst.limit)} allowed`
-    return { ...glass(look, u), caption, bad }
+      : thickness ? `${mm(state.face[i ? 0 : 4] ?? 0)} thick, ${mm(thickness.from)} to ${mm(thickness.to)} allowed`
+      : cover ? (here < 5e-4 ? 'it rests here' : `gap ${mm(here)}, ${mm(limit)} allowed`)
+      : here < 5e-4 ? 'the low side' : `${mm(tall - low)} higher, ${mm(limit)} allowed`
+    return { ...glass(look, u, turn), caption, bad }
   }
-  return moment(plan, look, lens)
+  return moment(plan, look, lens, turn)
 }

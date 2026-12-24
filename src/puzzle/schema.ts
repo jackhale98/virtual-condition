@@ -48,6 +48,7 @@ export const curved = z.strictObject({ size: z.tuple([z.number().positive(), z.n
 /** Width and height, and where the bore is, measured from the two edges that are datums. */
 const housing = z.strictObject({ size: z.tuple([z.number().positive(), z.number().positive()]), at: z.tuple([z.number().positive(), z.number().positive()]), thickness: range.optional() })
 const place = z.tuple([z.number(), z.number()])
+const turned = z.array(z.tuple([z.number().nonnegative(), z.number().positive()])).min(1)
 /** A slab of a part made from pieces: its corners with their radii, counterclockwise from where sides B and C meet, or a round one. */
 const heights = { from: z.number().nonnegative().default(0), to: z.number().positive().optional() }
 const layer = z.union([
@@ -70,14 +71,21 @@ const part = z.discriminatedUnion('use', [
   /** Four holes tapped right through such a plate, called `threads`. Screws go into them. */
   z.strictObject({ use: z.literal('plate-with-threads'), layout: stopped, threads: z.strictObject({ thread: z.string().regex(THREAD, 'A thread and its class, such as M8×1.25-6H'), count: count.optional(), controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('housing-with-bore'), layout: housing.default({ size: [90, 70], at: [50, 40] }), bore: pattern.omit({ count: true }) }),
-  z.strictObject({ use: z.literal('boss-with-bore'), boss: z.strictObject({ size: range }), bore: pattern.omit({ count: true }) }),
-  /** A pin or a rod. The length has a usual value in `src/parts/rods.ts`. Its round outside is called `outside`. */
-  z.strictObject({ use: z.literal('round-rod'), length: range.optional(), rod: pattern.omit({ count: true }) }),
+  /** The layout has usual values in `src/parts/bores.ts`: how far the boss stands out, how wide the flange is, and its thickness. */
+  z.strictObject({ use: z.literal('boss-with-bore'), layout: z.strictObject({ height: range, flange: range, thickness: range }).optional(), boss: z.strictObject({ size: range }), bore: pattern.omit({ count: true }) }),
+  /**
+   * A pin or a rod. The length has a usual value in `src/parts/rods.ts`. Its round outside is called `outside`.
+   * `ends` gives it a head, a neck or a nose: how far in from the end, and the radius there.
+   */
+  z.strictObject({ use: z.literal('round-rod'), length: range.optional(), ends: z.strictObject({ top: turned.optional(), foot: turned.optional() }).optional(), rod: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('plate-with-boss'), boss: pattern.omit({ count: true }) }),
   /** Here `size` is the thickness. The frames are on the sealing face, called `face`, or on the thickness itself. */
   z.strictObject({ use: z.literal('round-cover'), face: pattern.omit({ count: true }) }),
-  /** The same for the top of a spacer, called `top`. It stands on its bottom, datum A. */
-  z.strictObject({ use: z.literal('round-spacer'), top: pattern.omit({ count: true }) }),
+  /** The same for the top of a spacer or a disc, called `top`. It stands on its bottom, datum A. Holes come in circles, and one on a circle of no size is in the middle. */
+  z.strictObject({
+    use: z.literal('round-spacer'), across: z.number().positive().optional(), top: pattern.omit({ count: true }),
+    holes: z.array(z.strictObject({ count: count.default(1), on: z.number().nonnegative().default(0), size: z.number().positive(), turned: z.number().optional() })).optional(),
+  }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), layout: curved.default({ size: [100, 80], radius: 50 }), edge: z.strictObject({ controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
@@ -88,6 +96,12 @@ const limit = z.number().positive()
 const machine = z.discriminatedUnion('use', [
   /** The gear in the bore that `center_distance` is `from` comes first. */
   z.strictObject({ use: z.literal('gear-pair'), module: z.number().positive(), teeth: z.tuple([count.min(8), count.min(8)]), carries: z.enum(['gripper']).optional() }),
+  /** For a pin in a flanged bushing, with `max_clearance` for its play. The bucket digs with it. */
+  z.strictObject({ use: z.literal('excavator-bucket') }),
+  /** For a rod with `passes_through`. It drops into a tube between the fuel rods. */
+  z.strictObject({ use: z.literal('reactor') }),
+  /** For a disc with `max_variation` and `thickness_within`. Two pads grip it while it turns. */
+  z.strictObject({ use: z.literal('disc-brake') }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
@@ -105,6 +119,8 @@ const requirement = z.union([
   /** `called` is the flat part that the face closes against. */
   z.strictObject({ max_gap: z.strictObject({ part: z.string(), feature: z.string(), limit, called: z.string().regex(/^[a-z]+$/, 'One word, such as housing').default('housing') }) }),
   z.strictObject({ max_variation: z.strictObject({ part: z.string(), feature: z.string(), limit }) }),
+  /** How thick a part that stands on its other face may be anywhere, for what it goes into. */
+  z.strictObject({ thickness_within: z.strictObject({ part: z.string(), feature: z.string(), from: limit, to: limit }).refine((r) => r.from < r.to, 'The thinnest comes first') }),
   z.strictObject({
     max_step: z.strictObject({
       part: z.string(), against: z.string(), feature: z.string(),

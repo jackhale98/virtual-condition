@@ -1,14 +1,14 @@
 import { useId, useMemo } from 'react'
 import type { Box } from './layout'
 import type { DrawingProps } from './props'
-import { Arrow, DatumSymbol, FramePick, grow, Leader, line, Pick, reach, SizeAcross } from './shapes'
+import { Arrow, DatumSymbol, FramePick, grow, Leader, line, NoteShapes, Pick, reach, SizeAcross } from './shapes'
 import { layoutSlab } from './slab-layout'
 import { RedRing } from './symbols'
 
 /** A round cover or spacer seen from the side, with every callout. One view is enough for a round part. */
 export function SlabDrawing(props: DrawingProps) {
-  const { part, width, height, own: ownId, placing = false, selected, onAttach, onSelect, onLook, rings = [] } = props
-  const at = useMemo(() => layoutSlab(part, width, height), [part, width, height])
+  const { part, width, height, own: ownId, placing = false, selected, sizable = false, framed = true, onAttach, onSelect, onLook, rings = [] } = props
+  const at = useMemo(() => layoutSlab(part, width, height, sizable), [part, width, height, sizable])
   const { own: { box, id }, callout, text, leads, boxes, beside, past, datum } = at
   const title = useId()
   const name = part.id.replaceAll('-', ' ')
@@ -16,7 +16,7 @@ export function SlabDrawing(props: DrawingProps) {
   const target = yours && onAttach
   const [right, foot] = [box.x + box.width, box.y + box.height]
   const [middle, level] = [box.x + box.width / 2, datum.at[1]]
-  const sizeText = <text x={callout.x} y={callout.y} fontSize={text + 1}>{callout.limits}</text>
+  const sizeText = <text x={callout.x} y={callout.y} fontSize={text + 1} className={yours && sizable ? 'blue' : undefined}>{callout.limits}</text>
 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
@@ -24,8 +24,18 @@ export function SlabDrawing(props: DrawingProps) {
       <rect {...box} className="view" />
       <path d={`M${middle},${box.y - 12}V${foot + 10}`} className="center" />
       <SizeAcross {...at.across} top={foot} size={text} />
+      {at.note && <NoteShapes note={at.note} />}
+      {at.face && (
+        <g>
+          <circle cx={at.face.at[0]} cy={at.face.at[1]} r={at.face.radius} className="view" />
+          {at.face.holes.map((h, i) => <circle key={i} cx={h.at[0]} cy={h.at[1]} r={h.radius} className="hole small" />)}
+          <path d={`M${at.face.at[0] - at.face.radius - 6},${at.face.at[1]}h${2 * at.face.radius + 12}M${at.face.at[0]},${at.face.at[1] - at.face.radius - 6}v${2 * at.face.radius + 12}`} className="center" />
+          <text x={at.face.x} y={at.face.y + 6} fontSize={13} textAnchor="middle">{at.face.words}</text>
+        </g>
+      )}
       <path d={`M${right + 3},${level}H${past}`} className="thin" />
       <DatumSymbol {...datum} size={text} />
+      {at.axial && <DatumSymbol {...at.axial} size={text} />}
       {at.locked.map((placed) => (
         <g key={placed.control.id}>
           {leads[placed.control.id] && <Leader points={leads[placed.control.id] ?? []} />}
@@ -34,7 +44,7 @@ export function SlabDrawing(props: DrawingProps) {
       ))}
 
       <g className={yours ? 'yours' : undefined}>
-        {target && (
+        {target && framed && (
           <Pick label={`Top face of the ${name}`} on={() => { onAttach('surface') }}>
             <rect {...reach({ ...box, height: Math.min(box.height, 12) })} className="reach target" />
           </Pick>
@@ -58,6 +68,10 @@ export function SlabDrawing(props: DrawingProps) {
           <FramePick key={placed.control.id} placed={placed} to="edit" onPick={yours ? onSelect : undefined} selected={selected} stacked={list.length > 1} />
         )))}
       </g>
+      {at.breaks.map((edge, i) => {
+        const other = at.breaks[i + 1]
+        return i % 2 || !other ? null : <g key={i} pointerEvents="none"><path d={`${line(edge)}L${line([...other].reverse()).slice(1)}Z`} className="gap" /><path d={line(edge)} className="thin" /><path d={line(other)} className="thin" /></g>
+      })}
       {rings.flatMap((ringed) => { const ring = boxes[ringed]; return ring ? [<RedRing key={ringed} {...ring} />] : [] })}
     </svg>
   )

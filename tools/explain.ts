@@ -234,6 +234,19 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: gap ? 'how much wider the gap could be' : 'how much more it could vary',
         }
       }
+      case 'thickness-within': {
+        const { size } = requireFeature(part(need.part), need.feature, 'slab')
+        const [over, under] = [need.to - size.max, size.min - need.from]
+        return {
+          asks: `The ${need.part} may be ${mm(need.from)} to ${mm(need.to)} thick, everywhere.`,
+          steps: [
+            { says: 'What is left at its thickest. The thickness limits count at every place, and no frame on the face changes them.', sum: sum(need.to, '−', size.max) },
+            { says: 'What is left at its thinnest. The smaller of the two decides.', sum: sum(size.min, '−', need.from) },
+          ],
+          margin: Math.min(over, under),
+          means: 'how much thicker or thinner it could be',
+        }
+      }
       case 'max-step': {
         const [own, other] = [need.part, need.against].map((id) => profileZone(frameOn(part(id), need.feature, 'profile-of-a-surface')))
         if (!own || !other) throw new Error('A step needs two edges')

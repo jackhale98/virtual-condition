@@ -1,0 +1,7 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - The brake allows the thickness to change by 0.02 on one disc. Does that feel right for a race car, and is parallelism how you would ask for it?
+  - Face A has its own flatness of 0.01, and the game then measures from a perfect plane, as a surface plate would give. Is that close enough here?
+  - Real brake drawings often add runout to the hub's axis as well. The game leaves it out here, because this puzzle is about thickness. Fair?
+  - The holes have no dimensions of their own. They come from the model with a general profile note to A and B, like the gearbox. B is the outside of the disc, though many real discs use the bore in the middle. Is that right for a disc?

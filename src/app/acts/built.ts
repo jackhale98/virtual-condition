@@ -1,6 +1,7 @@
 import { type Part, releaseSteps } from '../../engine'
 import type { Puzzle } from '../../puzzle/load'
-import type { GearPair } from '../../parts/machines'
+import { layersOf } from '../../parts/built'
+import { type GearPair, isKit } from '../../parts/machines'
 import { type BuiltSeat, makeBuiltFilm } from '../../stage/built-film'
 import { boreSliders } from './bore'
 import { type BuiltMade, builtShapeFor, type BuiltView, foundBy, isOwn, middle, usualBuilt, zoneOf } from './built-live'
@@ -10,10 +11,11 @@ import type { Act, ActView, BuiltPlan, Slider } from './types'
 
 /** Everything the bench needs to know about a part made from pieces, read from its drawing. */
 export function builtPlan(part: Part, feature: string, machine?: GearPair): BuiltPlan {
-  const { looks, thickness } = part
+  const { thickness } = part
+  const layers = layersOf(part)
   const side = (normal: 'x' | 'y') => part.features.flatMap((f) => (f.kind === 'plane' && f.normal === normal && f.length !== undefined ? [f.length] : []))[0]
   const [w, h] = [side('y'), side('x')]
-  if (!looks || !thickness || w === undefined || h === undefined) throw new Error(`${part.id} is not made from pieces`)
+  if (!layers || !thickness || w === undefined || h === undefined) throw new Error(`${part.id} is not made from pieces`)
   const bores = part.features.flatMap((f) => (f.kind === 'cylinders' && f.centers[0] ? [{ id: f.id, at: f.centers[0], size: f.size }] : []))
   const letterOf = (id: string) => part.datumFeatures.find((d) => d.feature === id)?.letter
   const [face = '', long = '', end = ''] = part.seating
@@ -23,7 +25,7 @@ export function builtPlan(part: Part, feature: string, machine?: GearPair): Buil
   const axis = datum && letterOf(datum.id)
   const at = (id: string) => bores.findIndex((b) => b.id === id)
   return {
-    body: { layers: looks.layers, size: [w, h], thickness: middle(thickness), bores }, own, from: datum && from,
+    body: { layers, size: [w, h], thickness: middle(thickness), bores }, own, from: datum && from,
     letters: { face, long, end, ...(axis !== undefined && { axis }) },
     pair: machine && { machine, from: at(machine.bores[0]), to: at(machine.bores[1]) },
   }
@@ -47,7 +49,8 @@ export function builtSliders(view: BuiltView, part: Part, feature: string, made:
 const plateOf = ({ face, thick, long, end, outline }: BuiltMade) => ({ face, thick, long, end, outline })
 
 /** The player controls one bore of a part made from pieces, which another bore can be a datum for. */
-export function builtAct({ problem, names, machine }: Puzzle): Act {
+export function builtAct({ problem, names, machine: runs }: Puzzle): Act {
+  const machine = runs && !isKit(runs) ? runs : undefined
   const { feature } = problem.player
   const plan = builtPlan(problem.reference, feature, machine)
   const { letters, body, own, from } = plan

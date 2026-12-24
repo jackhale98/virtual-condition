@@ -1,0 +1,62 @@
+id: p06-brake-disc
+title: Brake disc
+standard: ASME-Y14.5-2018
+teaches: [parallelism, flatness, size-limits]
+brief: This race car stops on this disc. The caliper has to slide over it, and the pads have to stay still on it, or the pedal kicks back under the driver's foot.
+
+parts:
+  disc:
+    use: round-spacer
+    across: 180
+    # The hub goes through the middle, four bolts hold it, and the small holes let heat and dust out.
+    holes:
+      - { size: 55 }
+      - { count: 4, on: 77.4, size: 10.5, turned: 45 }
+      - { count: 12, on: 118, size: 7, turned: 15 }
+      - { count: 12, on: 140, size: 7, turned: 20 }
+      - { count: 12, on: 162, size: 7, turned: 25 }
+    # Only where the player starts. They set the thickness themselves.
+    top: { size: [9.8, 10.2] }
+
+# The brake has a drawing of its own, with what it needs from the disc.
+machine: { use: disc-brake }
+
+player:
+  part: disc
+  feature: top
+  tools: [parallelism, flatness]
+  sets_size: true
+
+must_hold:
+  - max_variation: { part: disc, feature: top, limit: 0.02 }
+  - thickness_within: { part: disc, feature: top, from: 9.9, to: 10.1 }
+
+# Simulated discs used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: slab, seed: 6, size: [9.92, 10.08], bend_spread: 0.002, tilt_spread: 0.0075 }
+
+reference: { size: [9.9, 10.1], parallelism: { value: 0.02, datums: [A] } }
+
+# margin is how much more the thickness could change, or how far it stays from what the caliper takes. The smaller one counts.
+expect:
+  # The thickness alone lets one side be 0.4 thicker than the other.
+  - { answer: {}, outcome: jams, margin: -0.38 }
+  - { answer: { size: [9.9, 10.1] }, outcome: jams, margin: -0.18 }
+  # A flat face can still tilt, however flat it is.
+  - { answer: { size: [9.9, 10.1], flatness: { value: 0.02, datums: [] } }, outcome: jams, margin: -0.18 }
+  - { answer: { size: [9.9, 10.1], parallelism: { value: 0.021, datums: [A] } }, outcome: jams, margin: -0.001 }
+  # Even enough, but too thick for the caliper, or too thin for the pads.
+  - { answer: { parallelism: { value: 0.02, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { size: [9.9, 10.15], parallelism: { value: 0.02, datums: [A] } }, outcome: jams, margin: -0.05 }
+  - { answer: { size: [9.85, 10.1], parallelism: { value: 0.02, datums: [A] } }, outcome: jams, margin: -0.05 }
+  - { answer: { size: [9.9, 10.1], parallelism: { value: 0.01, datums: [A] } }, outcome: wasteful, margin: 0 }
+  # A thickness this tight keeps it even by itself, and scraps nearly every good disc.
+  - { answer: { size: [9.99, 10.01] }, outcome: wasteful, margin: 0 }
+  - { answer: { size: [9.9, 10.1], parallelism: { value: 0.02, datums: [] } }, outcome: sent-back, rule: orientation-needs-datum }
+  - { answer: { size: [9.9, 10.1], parallelism: { value: 0.02, modifier: M, datums: [A] } }, outcome: sent-back, rule: modifier-needs-size }
+  - { answer: { size: [9.9, 10.1], flatness: { value: 0.02, datums: [A] } }, outcome: sent-back, rule: form-no-datums }
+
+hints:
+  - The brake's drawing asks for two things. One is about how thick the disc is, and the other about how much that changes on one disc.
+  - A tight thickness alone would do both, and scrap nearly every disc. Which control holds one face even with the other?
+  - The disc is bolted flat against the hub on face A. Parallelism holds the top between two planes that are both parallel to its datum.

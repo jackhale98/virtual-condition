@@ -1,13 +1,21 @@
 import { bonus, controlsOn, leanOf, type Part, type ReleaseStep, requireFeature, type Verdict } from '../../engine'
 import { formatMm } from '../../drawing/format'
 import type { Names } from '../../puzzle/load'
+import type { Kit } from '../../parts/machines'
 import type { PlugBody } from '../../stage/plug-shape'
 import { capital, mm, type Note, scrapShare, sentBack, type ShopNote } from '../words'
 import { plugHold, plugLimits, type PlugView } from './plug-live'
 import { thicknessWords } from './thickness'
 
 /** What the round part is called, and whether the letters on it are known. */
-export type PlugPlan = { body: PlugBody; letters: Readonly<{ axis?: string; face?: string }>; /** Such as rod or boss. */ called: string }
+export type PlugPlan = {
+  body: PlugBody
+  letters: Readonly<{ axis?: string; face?: string }>
+  /** Such as rod or boss. */
+  called: string
+  /** What the part works in, if that stands on the bench too. */
+  machine?: Kit | undefined
+}
 
 /** What the locked frames and sizes allow on the rest of the part. */
 function restNotes(part: Part, feature: string, { called, letters }: PlugPlan, view: PlugView): Note[] {
@@ -72,9 +80,13 @@ function shaped({ size, bow = 0, lean }: { size: number; bow?: number | undefine
 }
 
 /** What the shop writes back after making the worst part the drawing allows. */
-export function plugVerdict(verdict: Verdict, { part, mate }: Names, { called, body }: PlugPlan): ShopNote {
+/** How it turned out for the machine that the part is in. */
+const fateOf = (margin: number, play: boolean) => (margin > -1e-6 ? 'works' : play ? 'loose' : 'tight')
+
+export function plugVerdict(verdict: Verdict, { part, mate }: Names, { called, body, machine }: PlugPlan): ShopNote {
   const { outcome, margin = 0, worst, score = 0, rejected } = verdict
   if (outcome === 'sent-back') return sentBack(verdict)
+  const title = (plain: string) => machine?.says[fateOf(margin, worst?.type === 'max-clearance')]?.title ?? plain
   const boss = body.form === 'boss'
   const its = boss ? `Its ${called} is` : 'It is'
   const exact = margin < 5e-4
@@ -91,19 +103,19 @@ export function plugVerdict(verdict: Verdict, { part, mate }: Names, { called, b
   if (worst?.type === 'max-clearance') {
     const [pin, hole] = [worst.pins[0]?.size ?? 0, worst.holes[0]?.size ?? 0]
     return outcome === 'jams'
-      ? { title: `Too loose by ${mm(-margin)}`, tone: 'bad', lines: [`We made this ${part} ⌀${mm(pin)}, the smallest you allow.`, `The largest ${mate} has a ⌀${mm(hole)} hole, so there is ${mm(worst.clearance)} of play. Only ${mm(worst.limit)} is allowed.`] }
-      : { title: 'They all fit', tone: 'good', lines: [`Every ${part} you allow goes into every ${mate}.`, `None has more than ${mm(worst.clearance)} of play, and ${mm(worst.limit)} is allowed.`] }
+      ? { title: title(`Too loose by ${mm(-margin)}`), tone: 'bad', lines: [`We made this ${part} ⌀${mm(pin)}, the smallest you allow.`, `The largest ${mate} has a ⌀${mm(hole)} hole, so there is ${mm(worst.clearance)} of play. Only ${mm(worst.limit)} is allowed.`] }
+      : { title: title('They all fit'), tone: 'good', lines: [`Every ${part} you allow goes into every ${mate}.`, `None has more than ${mm(worst.clearance)} of play, and ${mm(worst.limit)} is allowed.`] }
   }
   if (worst?.type !== 'passes-through') throw new Error(`A pin or a boss has no words for "${worst?.type ?? 'nothing'}"`)
   const made = shaped({ ...worst.state, lean: boss ? leanOf(worst.state) : 0 })
   if (outcome === 'jams') {
     return {
-      title: `Too tight by ${mm(-margin)}`, tone: 'bad',
+      title: title(`Too tight by ${mm(-margin)}`), tone: 'bad',
       lines: [`We made this ${part} to your drawing. ${its} ${made}.`, `It needs an opening of ⌀${mm(worst.needs)}, and the ${mate} gives it ⌀${mm(worst.opening)}.`],
     }
   }
   return {
-    title: 'They all fit', tone: 'good',
+    title: title('They all fit'), tone: 'good',
     lines: [`We made the worst ${part} you allow. ${its} ${made}.`, exact ? `It needs exactly the ⌀${mm(worst.opening)} it gets, and no good ${part} is wasted.` : `It fits with ${mm(margin)} to spare.`],
   }
 }
@@ -120,10 +132,11 @@ export function plugExampleWords(part: Part, feature: string, size: number, { bo
 }
 
 /** One line under the picture for each step of the release. */
-export function plugStepWords(step: ReleaseStep, { part, mate }: Names, { body }: PlugPlan): string {
+export function plugStepWords(step: ReleaseStep, { part, mate }: Names, { body, machine }: PlugPlan): string {
   const boss = body.form === 'boss'
   switch (step.kind) {
-    case 'enter': return step.margin < -1e-6
+    case 'work': return machine?.says[fateOf(step.margin, true)]?.line ?? ''
+    case 'enter': return machine && (step.margin < -1e-6 || machine.runs === 'entering') ? machine.says[fateOf(step.margin, false)]?.line ?? '' : step.margin < -1e-6
       ? boss ? `The worst ${part} you allow. The ${mate} stops before it reaches the face.` : `The worst ${part} you allow. It stops before it is all the way in.`
       : boss ? `The worst ${part} you allow. The ${mate} goes all the way down and sits flat.` : `The worst ${part} you allow. It goes all the way in.`
     case 'enter-section': return `Cut open. It needs ⌀${mm(step.needs)}, and the ${mate} gives it ⌀${mm(step.opening)}.`

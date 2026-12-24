@@ -4,7 +4,7 @@ import {
 } from '../../engine'
 import { axisFrames, bodyLimits } from '../../stage/example'
 import type { PlugLook, PlugRest } from '../../stage/plug-scenery'
-import { PLUG_FLOAT, type PlugShape } from '../../stage/plug-shape'
+import { PLUG_FLOAT, plugDrop, type PlugShape } from '../../stage/plug-shape'
 import { exampleThickness } from '../../stage/thickness'
 import { RIGHT } from '../../stage/view'
 import { restFactor } from './plate-body'
@@ -87,6 +87,7 @@ export function readPlugLive(part: Part, feature: string, made: PlugMade, view: 
   const boss = body.form === 'boss'
   const hold = plugHold(part, feature, made.size, boss)
   const own = !inside && (view === 'shape' || view === 'lean')
+  const { foot, far, waits } = plugDrop(body)
   const angle = 0.9 + 0.45 * phase
   // In the views of the locked frames the feature itself is perfect, so that only their errors show.
   const lean = !own || !boss ? 0 : made.lean * (hold.upright ? hold.upright.lean : LOOSE / factor)
@@ -101,9 +102,9 @@ export function readPlugLive(part: Part, feature: string, made: PlugMade, view: 
       zone: own && hold.zone !== undefined ? show.length(hold.zone) / 2 : undefined,
       envelope: own && hold.outer ? show.radius(hold.outer.diameter) : undefined,
       pose: {
-        part: { state, lift: boss || alone || inside ? 0 : body.into.depth + PLUG_FLOAT.pin, aside: 0, tip: 0 },
+        part: { state, lift: boss || alone || inside ? 0 : foot + far(waits), aside: 0, tip: 0 },
         mate: { opening: shape.opening, lift: boss ? body.thickness + body.length + PLUG_FLOAT.boss : 0, aside: 0 },
-        within: inside ? 1 : 0, follow: 0, slide: inside ? 1 : 0, crate: { aside: -1 }, check: 0, clash: 0, cut: inside, view: inside ? 1 : 0, left: 6,
+        within: inside ? 1 : 0, span: [0, inside ? 1 : 0], follow: 0, slide: inside ? 1 : 0, start: 0, run: 0, fate: 'works', crate: { aside: -1 }, check: 0, clash: 0, cut: inside, view: inside ? 1 : 0, left: 6,
       },
       rest: own || inside ? undefined : restOf(part, feature, made, view, shape),
     },

@@ -29,7 +29,9 @@ describe('how far a part goes in before it binds', () => {
 
 describe('how much the errors are drawn larger', () => {
   it('leaves the part looking like itself, and never draws anything smaller', () => {
-    expect([0.02, 0.1, 0.2, 0.45, 2, 40].map(plugFactor)).toEqual([100, 20, 20, 10, 2, 1])
+    expect([0.02, 0.1, 0.2, 0.45, 2, 40].map((reach) => plugFactor(reach))).toEqual([100, 20, 20, 10, 2, 1])
+    // A thicker part has room for larger errors, but less than in proportion.
+    expect([plugFactor(0.4, 40), plugFactor(0.4, 10), plugFactor(0.4, 3)]).toEqual([20, 10, 10])
     expect(sizeReach({ min: 9.9, max: 10.1 }, { min: 10, max: 10.05 })).toBeCloseTo(0.1, 9)
   })
 })

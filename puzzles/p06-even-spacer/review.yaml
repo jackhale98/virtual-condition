@@ -1,5 +1,0 @@
-# Only the project owner changes the status to approved.
-status: draft
-questions:
-  - Face A has its own flatness of 0.01, and the game then measures from a perfect plane, as a surface plate would give. Is that close enough here?
-  - Some people would ask for this with profile of a surface or a tighter thickness. The game only offers parallelism and flatness. Is that fair?

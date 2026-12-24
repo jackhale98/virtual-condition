@@ -1,0 +1,60 @@
+id: p01-bucket-pin
+title: Bucket pin
+standard: ASME-Y14.5-2018
+teaches: [size-limits, envelope-rule]
+brief: This pin carries the bucket of an excavator. A new one has to slide into any bushing out in the field, and the bucket may not rattle on it. How thick should it be?
+
+parts:
+  pin:
+    use: round-rod
+    length: [114.5, 115.5]
+    # A head that rests on the bucket, and a chamfer to find the hole with.
+    ends: { top: [[0, 26], [1.5, 28], [9, 28]], foot: [[0, 17.5], [2.5, 20]] }
+    # Only where the player starts. They set the size themselves.
+    rod: { size: [39.8, 40.2] }
+  bushing:
+    use: boss-with-bore
+    layout: { height: [63.8, 64.2], flange: [65.5, 66.5], thickness: [5.9, 6.1] }
+    boss: { size: [54, 54.2] }
+    bore:
+      size: [40.1, 40.2]
+      controls: { position: { value: 0.2, datums: [A] } }
+
+# The joint has a drawing of its own, which says how much play there may be.
+machine: { use: excavator-bucket }
+
+player:
+  part: pin
+  feature: outside
+  # Not needed. On the size, it takes Rule 1 away.
+  tools: [straightness]
+  sets_size: true
+
+must_hold:
+  - max_clearance: { parts: [pin, bushing], limit: 0.25 }
+  # The smallest bushing is a perfect ⌀40.1 hole, by Rule #1.
+  - passes_through: { part: pin, feature: outside, opening: bushing }
+
+# Simulated pins used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 1, size: [39.92, 40.12], bend_spread: 0.01 }
+
+reference: { size: [39.95, 40.1] }
+
+# margin is on diameter: the room left for the largest pin, or the play still allowed for the smallest. The smaller one counts.
+expect:
+  - { answer: {}, outcome: jams, margin: -0.15 }
+  - { answer: { size: [39.95, 40.11] }, outcome: jams, margin: -0.01 }
+  - { answer: { size: [39.94, 40.1] }, outcome: jams, margin: -0.01 }
+  - { answer: { size: [40.05, 40.15] }, outcome: jams, margin: -0.05 }
+  - { answer: { size: [40, 40.05] }, outcome: wasteful, margin: 0.05 }
+  - { answer: { size: [40.08, 40.1] }, outcome: wasteful, margin: 0 }
+  # Rule 1 keeps the pin straight enough by itself. A frame on the size switches that off.
+  - { answer: { size: [39.95, 40.1], straightness: { value: 0.05, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.05 }
+  - { answer: { size: [39.95, 40.1], straightness: { value: 0.05, attach: size, diameter: true, modifier: M, datums: [] } }, outcome: jams, margin: -0.05 }
+  - { answer: { size: [39.95, 40.1], straightness: { value: 0.01, datums: [] } }, outcome: wasteful, margin: 0 }
+
+hints:
+  - Look at the other two drawings. Which bushing is the hardest to get into, and what does the bucket need?
+  - Play is what is left around the pin. It is worst with the largest bushing and the smallest pin.
+  - Does anything still have to keep the pin straight? Read about Rule 1 in the handbook.

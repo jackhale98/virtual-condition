@@ -1,6 +1,6 @@
 import { formatMm } from '../src/drawing/format'
 import { createJudge, requireFeature, type Verdict } from '../src/engine'
-import { answerToPart, type Puzzle, usualForm } from '../src/puzzle/load'
+import { answerToPart, ofThickness, type Puzzle, usualForm } from '../src/puzzle/load'
 import { type Answer, type FrameName as Name, framesOf, type FrameSpec as Frame } from '../src/puzzle/schema'
 import { describeAnswer } from './describe'
 
@@ -83,6 +83,8 @@ export function sweep(puzzle: Puzzle): Sweep {
   const heights = (name: Name) => (name === 'position' && projected !== undefined ? [undefined, round(projected / 2), projected, round(projected * 1.5)] : [undefined])
   const shareWords: Partial<Record<number, string>> = { 0.25: 'v/4', 0.5: 'v/2', 1: 'v' }
 
+  const thick = ofThickness(puzzle)
+  const sign = thick ? '' : '⌀'
   let tried = 0
   const better: Sweep['better'] = []
   const verdicts = new Map<string, Verdict>()
@@ -96,9 +98,9 @@ export function sweep(puzzle: Puzzle): Sweep {
     const rule = verdict.rules[0]?.rule
     if (rule) {
       const seen = sentBack.get(rule)
-      sentBack.set(rule, seen ? { ...seen, count: seen.count + 1 } : { rule, count: 1, example: describeAnswer(answer) })
+      sentBack.set(rule, seen ? { ...seen, count: seen.count + 1 } : { rule, count: 1, example: describeAnswer(answer, thick) })
     } else if (verdict.outcome !== 'jams' && (verdict.score ?? 0) > 1 + 1e-9) {
-      better.push({ words: describeAnswer(answer), score: verdict.score ?? 0 })
+      better.push({ words: describeAnswer(answer, thick), score: verdict.score ?? 0 })
     }
     verdicts.set(key, verdict)
     return verdict
@@ -118,7 +120,7 @@ export function sweep(puzzle: Puzzle): Sweep {
     if (!works.length) return
     const example = write(main)
     forms.push({
-      words: words ?? describeAnswer(example, { value: 'v', unequal }), example, exact,
+      words: words ?? describeAnswer(example, thick, { value: 'v', unequal }), example, exact,
       solved: range('solved'), wasteful: range('wasteful'), jamsFrom: range('jams')?.min,
       bestScore: Math.max(...works.map((f) => f.score ?? 0)),
     })
@@ -129,8 +131,8 @@ export function sweep(puzzle: Puzzle): Sweep {
   attempt({})
   // Where the size is all there is to set, each limit is followed by itself, and then both are moved together.
   if (size && !tools.length) {
-    follow((v) => ({ size: { min: round(size.max - v), max: size.max } }), true, { words: `⌀(${formatMm(size.max)} − v) to ⌀${formatMm(size.max)}` })
-    follow((v) => ({ size: { min: size.min, max: round(size.min + v) } }), true, { words: `⌀${formatMm(size.min)} to ⌀(${formatMm(size.min)} + v)` })
+    follow((v) => ({ size: { min: round(size.max - v), max: size.max } }), true, { words: `${sign}(${formatMm(size.max)} − v) to ${sign}${formatMm(size.max)}` })
+    follow((v) => ({ size: { min: size.min, max: round(size.min + v) } }), true, { words: `${sign}${formatMm(size.min)} to ${sign}(${formatMm(size.min)} + v)` })
     const steps = Array.from({ length: 13 }, (_, i) => round((main * (i - 6)) / 4))
     for (const low of steps) for (const high of steps) attempt({ size: { min: round(size.min + low), max: round(size.max + high) } })
   }

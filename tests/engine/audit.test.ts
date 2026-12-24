@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { checkDrawing, findLoose } from '../../src/engine'
 import type { Feature, Part } from '../../src/engine'
-import { curvedPlate, frame, located, plate, shaft } from '../../src/engine/rules/examples'
+import { curvedPlate, frame, located, plate, shaft, spacer } from '../../src/engine/rules/examples'
+import { roundSpacer } from '../../src/parts/discs'
 
 const complete: [string, Part][] = [
   ['plate with holes', plate([located])],
@@ -114,5 +115,26 @@ describe('what is still free', () => {
   it('orientation alone does not locate', () => {
     const square = frame('perpendicularity', { attach: 'surface', diameter: false, datums: datums('A', 'B', 'C') })
     expect(detail(curvedPlate([square]))).toEqual(['It could still slide.'])
+  })
+})
+
+describe('holes that are only drawn, and placed by a general profile', () => {
+  const drilled = { ...spacer([]), looks: { general: 0.5, holes: [{ at: [0, 0] as const, radius: 9 }] } }
+  const axis = { letter: 'B', feature: 'outside', attach: 'size' } as const
+
+  it('are loose while no datum says where they are across the part', () => {
+    expect(findLoose(drilled)).toEqual([{ feature: 'holes', detail: 'Nothing on the drawing controls where they are.' }])
+    expect(checkDrawing(drilled).map((h) => h.rule)).toContain('uncontrolled')
+  })
+
+  it('are held once the outside is a datum too', () => {
+    expect(findLoose({ ...drilled, datumFeatures: [...drilled.datumFeatures, axis] })).toEqual([])
+  })
+
+  it('are held on every disc that comes with holes, and a plain spacer keeps its one datum', () => {
+    const made = (holes?: { count: number; on: number; size: number }[]) => roundSpacer({ id: 'disc', size: { min: 9, max: 9.5 }, holes, controls: [] })
+    const [disc, plain] = [made([{ count: 6, on: 30, size: 4 }]), made()]
+    expect([findLoose(disc), findLoose(plain)]).toEqual([[], []])
+    expect([disc, plain].map((p) => p.datumFeatures.map((d) => d.letter).join(''))).toEqual(['AB', 'A'])
   })
 })

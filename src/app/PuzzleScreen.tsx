@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { type Part, requireFeature, type Verdict } from '../engine'
 import { formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PartDrawing'
 import { SymbolIcon } from '../drawing/symbols'
-import { answerToPart, topicsOf } from '../puzzle/load'
+import { isKit } from '../parts/machines'
+import { answerToPart, ofThickness, topicsOf } from '../puzzle/load'
 import { actFor } from './acts'
 import { answerWords } from './answer-words'
 import type { Chosen } from './acts/types'
@@ -20,7 +21,7 @@ import { Rule } from './Rule'
 import { drawingMax } from './rule-scale'
 import { loadProgress, loadRead, storeProgress, type Try } from './save'
 import { Sheet, type SheetName } from './Sheet'
-import { SizeEditor, SizeRules, sizesInOrder } from './Size'
+import { SizeEditor, SizeRules, sizesInOrder, ThicknessIcon } from './Size'
 import { openShop } from './shop'
 import type { ShopNote } from './words'
 
@@ -80,7 +81,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const answer = history.present
   const own = useMemo(() => answerToPart(puzzle, answer), [puzzle, answer])
   const mate = problem.parts.find((p) => p.id !== problem.player.part)
-  const machine = useMemo(() => puzzle.machine && { name: puzzle.names.mate, runs: puzzle.machine }, [puzzle])
+  const machine = useMemo(() => puzzle.machine && { name: isKit(puzzle.machine) ? puzzle.machine.name : puzzle.names.mate, runs: puzzle.machine }, [puzzle])
 
   useEffect(() => { storeProgress(puzzle.id, { draft: answer, tries: [...tries], solved }) }, [puzzle.id, answer, tries, solved])
 
@@ -102,7 +103,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   }
   const tools = player.tools as readonly FrameName[]
   /** The size limits, where the player may set them, and where they started. */
-  const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, 'cylinders').size
+  const thick = ofThickness(puzzle)
+  const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, thick ? 'slab' : 'cylinders').size
   const size = player.sets_size ? sizeOf(own) : undefined
   const placed = tools.filter((t) => answer[t])
   const tapped = own.features.some((f) => f.id === feature && f.kind === 'cylinders' && f.thread !== undefined)
@@ -249,7 +251,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <div className="tools" role="group" aria-label="Controls">
         {size && (
           <button type="button" className="tool" aria-pressed={sizing && !placing.frame && !placing.attach} onClick={() => { setPlacing({}); setSheet('own'); setPicked('size') }}>
-            <span className="size-sign" aria-hidden="true">⌀</span>Size
+            {thick ? <ThicknessIcon /> : <span className="size-sign" aria-hidden="true">⌀</span>}{thick ? 'Thickness' : 'Size'}
           </button>
         )}
         {tools.map((name) => (
@@ -263,7 +265,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <div className="editor-row">
         {!besideTool && count}
         {sizing && size
-          ? <SizeEditor size={size} send={send} />
+          ? <SizeEditor size={size} thick={thick} send={send} />
           : current && frame
           ? <FrameEditor name={current} frame={frame} letters={letters} send={send} onRead={readPage} tapped={tapped} />
           : <span className="frame-empty">No frame yet</span>}
@@ -276,7 +278,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const settle = (on: boolean) => { if (on) dispatch({ type: 'settle' }) }
   const rules = (
     <div className="rules">
-      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === problem.player.part))} small={small} send={send} /> : <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
+      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === problem.player.part))} thick={thick} small={small} send={send} /> : <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
         disabled={!frame} spoken={`${formatMm(frame?.value ?? 0)} millimetres`}
         readout={frame && current ? <MmEntry className="readout" label={`${toleranceName ?? ''}, typed`} value={frame.value} onChange={(value) => { send({ type: 'edit', frame: current, set: { value }, gesture: 'type' }) }} /> : <span className="reading">–</span>}
         onChange={(value) => { if (current) send({ type: 'edit', frame: current, set: { value }, gesture: `slide-${heldMax === undefined ? 'key' : 'hold'}` }) }}
@@ -293,7 +295,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           onChange={(projected) => { send({ type: 'edit', frame: current, set: { projected }, gesture: 'slide-projected' }) }}
           onHold={settle} />
       )}
-      <div className="made" role="group" aria-label={`The example ${names.part}, as made`}>
+      <div className="made" style={{ '--count': desk.sliders.length } as CSSProperties} role="group" aria-label={`The example ${names.part}, as made`}>
         <div className="made-views">
           {act.views.map(({ id, label }) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); setShop(DESK) }}>{label}</button>)}
         </div>

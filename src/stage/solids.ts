@@ -266,8 +266,12 @@ export function column(rings: readonly Ring[], cut?: Cut): Solid {
   const middle = ({ z, at }: Ring): P => [...at, z]
   rings.slice(1).forEach((upper, n) => {
     const lower = rings[n] as Ring
+    // Where it grows wider or narrower, the surface also faces down or up.
+    const [out, down] = [upper.z - lower.z, upper.radius - lower.radius]
+    const slope = Math.hypot(out, down) || 1
+    const facing = (i: number): P => { const [c, s] = unit(i); return down ? [(c * out) / slope, (s * out) / slope, -down / slope] : [c, s, 0] }
     for (let i = 0; i < SEGMENTS; i++) {
-      const [a, b]: [P, P] = [[...unit(i), 0], [...unit(i + 1), 0]]
+      const [a, b] = [facing(i), facing(i + 1)]
       body.triangle([on(lower, i), on(lower, i + 1), on(upper, i + 1)], [a, b, b])
       body.triangle([on(lower, i), on(upper, i + 1), on(upper, i)], [a, b, a])
     }
@@ -291,20 +295,22 @@ export type Height = (across: number, out: number) => number
  * A round plate whose faces need not be flat or level. `lean` is how far its top edge is past its bottom
  * edge. The cut runs through its middle, across the view.
  */
-export function disc({ radius, top, bottom, lean = [0, 0] }: { radius: number; top: Height; bottom: Height; lean?: Vec2 }, cut?: Cut): Solid {
+export function disc({ radius, bore = 0, top, bottom, lean = [0, 0] }: { radius: number; /** The radius of a hole through the middle. */ bore?: number | undefined; top: Height; bottom: Height; lean?: Vec2 }, cut?: Cut): Solid {
   type P = [number, number, number]
   const rings = 12
   const start = cut ? Math.atan2(cut.toward[1], cut.toward[0]) + Math.PI / 2 : 0
   const sweep = cut ? Math.PI : 2 * Math.PI
   const unit = (i: number): Vec2 => [Math.cos(start + (sweep * i) / SEGMENTS), Math.sin(start + (sweep * i) / SEGMENTS)]
   const [body, section] = [new Mesher(), new Mesher()]
+  const inner = bore / radius
+  const share = (n: number) => inner + ((1 - inner) * n) / rings
   const at = (face: Height, x: number, y: number) => face(x * RIGHT[0] + y * RIGHT[1], Math.hypot(x, y))
   const on = (up: 1 | -1, i: number, n: number): P => {
-    const [x, y] = unit(i).map((c) => (c * n) / rings) as [number, number]
+    const [x, y] = unit(i).map((c) => c * share(n)) as [number, number]
     return [radius * x + (up * lean[0]) / 2, radius * y + (up * lean[1]) / 2, at(up > 0 ? top : bottom, x, y)]
   }
   const normal = (up: 1 | -1, i: number, n: number): P => {
-    const [x, y] = unit(i).map((c) => (c * n) / rings) as [number, number]
+    const [x, y] = unit(i).map((c) => c * share(n)) as [number, number]
     const face = up > 0 ? top : bottom
     const slope = ([dx, dy]: Vec2) => (at(face, x + dx, y + dy) - at(face, x - dx, y - dy)) / (0.02 * radius)
     const [sx, sy] = [slope([0.01, 0]), slope([0, 0.01])]
@@ -318,7 +324,7 @@ export function disc({ radius, top, bottom, lean = [0, 0] }: { radius: number; t
         const [p, q, r, s] = corners.map(([a, b]) => on(up, a, b)) as [P, P, P, P]
         const [np, nq, nr, ns] = corners.map(([a, b]) => normal(up, a, b)) as [P, P, P, P]
         body.triangle([p, q, r], [np, nq, nr])
-        if (n > 0) body.triangle([p, r, s], [np, nr, ns])
+        if (n > 0 || bore) body.triangle([p, r, s], [np, nr, ns])
       }
     }
   }
@@ -327,19 +333,38 @@ export function disc({ radius, top, bottom, lean = [0, 0] }: { radius: number; t
     const [p, q, r, s] = [on(-1, i, rings), on(-1, i + 1, rings), on(1, i + 1, rings), on(1, i, rings)]
     body.triangle([p, q, r], [a, b, b])
     body.triangle([p, r, s], [a, b, a])
+    if (!bore) continue
+    const [na, nb]: [P, P] = [[-a[0], -a[1], 0], [-b[0], -b[1], 0]]
+    const [e, f, g, h] = [on(-1, i, 0), on(-1, i + 1, 0), on(1, i + 1, 0), on(1, i, 0)]
+    body.triangle([f, e, h], [nb, na, na])
+    body.triangle([f, h, g], [nb, na, nb])
   }
   if (cut) {
     const face: P = [...cut.toward, 0]
     // Down one side of the cut to the middle, and out along the other.
-    const along = [...Array.from({ length: rings + 1 }, (_, n) => [0, rings - n] as const), ...Array.from({ length: rings }, (_, n) => [SEGMENTS, n + 1] as const)]
+    const along = [...Array.from({ length: rings + 1 }, (_, n) => [0, rings - n] as const), ...Array.from({ length: rings + 1 }, (_, n) => [SEGMENTS, n] as const)]
     along.slice(1).forEach(([i, n], k) => {
       const [j, m] = along[k] as (typeof along)[number]
+      // From one side to the other there is nothing to cut.
+      if (i !== j) return
       const [p, q, r, s] = [on(-1, j, m), on(-1, i, n), on(1, i, n), on(1, j, m)]
       section.triangle([p, q, r], [face, face, face])
       section.triangle([p, r, s], [face, face, face])
     })
   }
   return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
+}
+
+/** A round patch that lies on a face, however that face leans or bends. In a dark color it reads as a hole in it. */
+export function patch(at: Vec2, radius: number, face: (x: number, y: number) => number): Solid {
+  type P = [number, number, number]
+  const body = new Mesher()
+  const on = (i: number): P => {
+    const [x, y] = [at[0] + radius * Math.cos((i * Math.PI) / 16), at[1] + radius * Math.sin((i * Math.PI) / 16)]
+    return [x, y, face(x, y)]
+  }
+  for (let i = 0; i < 32; i++) body.triangle([[...at, face(...at)], on(i), on(i + 1)], [[0, 0, 1], [0, 0, 1], [0, 0, 1]])
+  return { body: body.geometry() }
 }
 
 /** A straight length of one outline, drawn across the axis: sideways first, then up. */

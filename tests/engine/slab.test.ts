@@ -19,6 +19,10 @@ const arched = (size: number, bow: number): SlabState => {
 /** A spacer on a flat face, thicker toward one side by `tilt`. */
 const wedge = (size: number, tilt: number): SlabState => ({ face: [-1, -0.5, 0, 0.5, 1].map((u) => size + (tilt * u) / 2), back: [0, 0, 0, 0, 0] })
 
+const value = fc.double({ min: 0.001, max: 0.8, noNaN: true })
+const thickness = fc.tuple(fc.double({ min: 3, max: 30, noNaN: true }), fc.double({ min: 0.01, max: 0.6, noNaN: true })).map(([min, more]) => ({ min, max: min + more }))
+const nothing = fc.constant<Control[]>([])
+
 describe('how flat a face is', () => {
   it.each<[string, number[], number]>([
     ['level', [3, 3, 3, 3, 3], 0], ['tilted', [0, 1, 2, 3, 4], 0], ['arched', [0, 3, 4, 3, 0], 4],
@@ -85,9 +89,6 @@ describe('the worst face that a drawing allows', () => {
     expect(check(part, type, 0.01).closedForm()).toBeCloseTo(0.01 - worst, 9)
   })
 
-  const value = fc.double({ min: 0.001, max: 0.8, noNaN: true })
-  const thickness = fc.tuple(fc.double({ min: 3, max: 30, noNaN: true }), fc.double({ min: 0.01, max: 0.6, noNaN: true })).map(([min, more]) => ({ min, max: min + more }))
-  const nothing = fc.constant<Control[]>([])
   const drawings = fc.oneof(
     fc.tuple(fc.constant('max-gap' as const), thickness, fc.oneof(nothing, value.map((v) => [flat(v)]), value.map((v) => [flat(v, 'size')]), value.map((v) => [flat(v, 'size', 'M')]))),
     fc.tuple(fc.constant('max-variation' as const), thickness, fc.oneof(nothing, value.map((v) => [flat(v)]), value.map((v) => [flat(v, 'size')]), value.map((v) => [parallel(v)]), fc.tuple(value, value).map(([a, b]) => [parallel(a), flat(b)]))),
@@ -122,6 +123,47 @@ describe('the worst face that a drawing allows', () => {
       expect(reach).toBeLessThanOrEqual(0.05 - closedForm() + 2e-6)
       expect(works({ kind: 'slab', ...state })).toBe(reach <= 0.05 + 1e-6)
     }), { numRuns: 400, seed: 22 })
+  })
+})
+
+// A brake disc has to go into its caliper, and may not be so thin that the pads run out of travel.
+describe('a thickness that has to stay between two others', () => {
+  const within = (part: Part, from = 24.9, to = 25.1) => prepareCheck({ type: 'thickness-within', part: part.id, feature: 'tested', from, to }, new Map([[part.id, part]]))
+  it.each<[string, Part, number]>([
+    ['exactly what is allowed', spacer([]), 0],
+    ['too thick', spacer([], { min: 24.9, max: 25.13 }), -0.03],
+    ['too thin', spacer([], { min: 24.85, max: 25.1 }), -0.05],
+    ['room at both ends', spacer([], { min: 24.96, max: 25.08 }), 0.02],
+    // No frame on the face makes the part any thinner or thicker than its limits.
+    ['with a frame on the face', spacer([parallel(0.04)]), 0], ['with flatness on the thickness', spacer([flat(0.04, 'size')]), 0],
+  ])('%s', (_name, part, margin) => {
+    const { closedForm, search } = within(part)
+    expect(closedForm()).toBeCloseTo(margin, 9)
+    expect(Math.abs(search().margin - margin)).toBeLessThan(2e-6)
+  })
+
+  it('is found by search and by formula alike, and is legal', async () => {
+    const around = fc.double({ min: -0.3, max: 0.3, noNaN: true })
+    await fc.assert(fc.property(thickness, around, around, fc.oneof(nothing, value.map((v) => [flat(v)]), value.map((v) => [parallel(v)]), value.map((v) => [flat(v, 'size')])), (size, low, high, controls) => {
+      const part = spacer(controls, size)
+      const { closedForm, search } = within(part, size.min + low, size.max + 0.7 + high)
+      const worst = search()
+      expect(Math.abs(closedForm() - worst.margin)).toBeLessThan(2e-6)
+      if (worst.type !== 'thickness-within') throw new Error('The wrong kind of worst case')
+      expect(accepts(part, worst.state)).toBe(true)
+    }), { numRuns: 120, seed: 31 })
+  })
+
+  it('scores each part by its own thickest and thinnest places', () => {
+    const { works } = within(spacer([]))
+    const at = (state: SlabState) => works({ kind: 'slab', ...state })
+    expect([at(wedge(25, 0.2)), at(wedge(25, 0.21)), at(wedge(25.1, 0)), at(wedge(25.05, 0.12))]).toEqual([true, false, true, false])
+  })
+
+  it('needs a part that stands on its other face', () => {
+    const { closedForm, search } = within(seal([]), 7.8, 8.2)
+    expect(closedForm).toThrow('stands on')
+    expect(search).toThrow('stands on')
   })
 })
 
@@ -203,6 +245,9 @@ describe('a spacer and a cover, judged and released', () => {
     expect(steps([parallel(0.04)]).map((s) => s.kind)).toEqual(['seat', 'sweep', 'sweep-section'])
     expect(steps([parallel(0.02)]).at(-1)?.kind).toBe('scrap')
     expect(steps([flat(0.04)])[1]).toMatchObject({ kind: 'sweep', variation: expect.closeTo(0.2, 6) as number, limit: 0.04 })
+    const thick = spacer([], { min: 24.9, max: 25.2 })
+    const fit = prepareCheck({ type: 'thickness-within', part: 'spacer', feature: 'tested', from: 24.9, to: 25.1 }, new Map([['spacer', thick]]))
+    expect(releaseSteps(thick, 'tested', { outcome: 'jams', rules: [], margin: fit.closedForm(), worst: fit.search() })).toMatchObject([{ kind: 'seat' }, { kind: 'close', thick: expect.closeTo(25.2, 5) as number, from: 24.9, to: 25.1 }, { kind: 'close-section' }])
     const cover = seal([flat(0.1)])
     const { closedForm, search } = check(cover, 'max-gap', 0.05)
     expect(releaseSteps(cover, 'tested', { outcome: 'jams', rules: [], margin: closedForm(), worst: search() }).map((s) => s.kind)).toEqual(['seat', 'gap', 'gap-section'])

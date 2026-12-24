@@ -1,5 +1,6 @@
 import { type CylinderPattern, type Part, releaseSteps, requireFeature, slabClosedForm, type SizeLimits, type SlabFrame } from '../../engine'
 import { formatMm } from '../../drawing/format'
+import { isKit, type Kit } from '../../parts/machines'
 import type { Puzzle } from '../../puzzle/load'
 import { makeSlabFilm } from '../../stage/slab-film'
 import { type SlabBody, slabFactor, slabShape } from '../../stage/slab-shape'
@@ -9,20 +10,28 @@ import type { Act, ActView, Slider } from './types'
 
 const middle = ({ min, max }: SizeLimits) => (min + max) / 2
 
-export function slabPlan(part: Part, feature: string): SlabPlan {
+export function slabPlan(part: Part, feature: string, machine?: Kit): SlabPlan {
   const { size, from } = requireFeature(part, feature, 'slab')
   const round = part.features.find((f): f is CylinderPattern => f.kind === 'cylinders')
   if (!round) throw new Error(`${part.id} is not round, so it cannot be shown yet`)
-  const body: SlabBody = { form: from === undefined ? 'cover' : 'spacer', radius: middle(round.size) / 2, thickness: middle(size) }
-  return { body, letter: part.seating[0] ?? 'A', called: part.id.replaceAll('-', ' ') }
+  const holes = part.looks && 'holes' in part.looks ? part.looks.holes : []
+  // A hole in the middle is part of the solid. The others are drawn on it.
+  const [inner, drilled] = [holes.find(({ at: [x, y] }) => !x && !y), holes.filter(({ at: [x, y] }) => x || y)]
+  const body: SlabBody = {
+    form: from === undefined ? 'cover' : 'spacer', radius: middle(round.size) / 2, thickness: middle(size),
+    ...(machine && { on: { height: machine.holds.foot, radius: 0.54 * (middle(round.size) / 2), waits: machine.holds.waits } }),
+    ...(inner && { bore: inner.radius }), ...(drilled.length && { drilled }),
+  }
+  return { body, letter: part.seating[0] ?? 'A', called: part.id.replaceAll('-', ' '), machine }
 }
 
 /** One factor for the thickness and the shape of both faces, so that what fits between two planes also looks like it does. */
-export function slabShapeFor(part: Part, feature: string, { body }: SlabPlan) {
+export function slabShapeFor(part: Part, feature: string, { body, machine }: SlabPlan) {
   const slab = requireFeature(part, feature, 'slab')
   const frames = part.controls.flatMap((c): SlabFrame[] => (c.target.feature === feature && c.target.attach === 'size' && c.characteristic === 'flatness' ? c.segments.map((segment) => ({ characteristic: 'flatness', surface: false, segment })) : []))
-  const half = (slab.size.max - slab.size.min) / 2
-  return slabShape(body, slabFactor(Math.max(half, -slabClosedForm(slab, frames, 'gap', 0) / 2)))
+  // Measured from a perfect part, because the player's limits need not lie evenly around it.
+  const half = Math.max(slab.size.max - body.thickness, body.thickness - slab.size.min)
+  return slabShape(body, slabFactor(Math.max(half, machine?.reach ?? 0, -slabClosedForm(slab, frames, 'gap', 0) / 2)))
 }
 
 export function usualSlab(part: Part, feature: string): SlabMade {
@@ -55,9 +64,10 @@ export function slabSliders(view: SlabView, part: Part, feature: string, made: S
 }
 
 /** The player controls one face of a cover or a spacer, or the thickness behind it. */
-export function slabAct({ problem, names }: Puzzle): Act {
+export function slabAct({ problem, names, machine: runs }: Puzzle): Act {
   const { feature } = problem.player
-  const plan = slabPlan(problem.reference, feature)
+  const machine = runs && isKit(runs) ? runs : undefined
+  const plan = slabPlan(problem.reference, feature, machine)
   const { body, letter, called } = plan
   const cover = body.form === 'cover'
   const views: (ActView & { id: SlabView })[] = [
@@ -71,12 +81,15 @@ export function slabAct({ problem, names }: Puzzle): Act {
     counted: false,
     whereTo: `Now pick where it goes: the top face of the ${called}, or its thickness.`,
     placeName: (attach) => (attach === 'size' ? 'thickness' : 'top face'),
-    verdict: (verdict, drawing) => slabVerdict(verdict, drawing, feature, names),
+    verdict: (verdict, drawing) => slabVerdict(verdict, drawing, feature, names, machine),
     step: (step) => slabStepWords(step, names, plan),
 
     desk(part, viewId, chosen, small) {
       const view = viewId as SlabView
-      const made: SlabMade = { ...usualSlab(part, feature), ...chosen }
+      const { size: { min, max } } = requireFeature(part, feature, 'slab')
+      const set = { ...usualSlab(part, feature), ...chosen }
+      // Where the player sets the size limits, the thickness that was made has to stay between them.
+      const made: SlabMade = { ...set, size: Math.min(max, Math.max(min, set.size)) }
       const shape = slabShapeFor(part, feature, plan)
       const k = slabRestFactors(part, feature)
       return {
@@ -90,14 +103,17 @@ export function slabAct({ problem, names }: Puzzle): Act {
     film(drawing, verdict) {
       const { worst, outcome } = verdict
       const steps = releaseSteps(drawing, feature, verdict)
-      if (!steps.length || (worst?.type !== 'max-gap' && worst?.type !== 'max-variation')) return undefined
+      if (!steps.length || (worst?.type !== 'max-gap' && worst?.type !== 'max-variation' && worst?.type !== 'thickness-within')) return undefined
+      // It runs before anyone measures it. Whether the part goes into the machine at all is a step of its own already.
+      const measured = steps.findIndex((s) => s.kind === 'sweep')
+      if (machine && measured >= 0) steps.splice(measured, 0, { kind: 'work', margin: verdict.margin ?? 0 })
       const shape = slabShapeFor(drawing, feature, plan)
-      const timeline = makeSlabFilm({ steps, shape, worst })
-      const told = worst.type === 'max-gap' ? 'gap' : 'sweep'
+      const timeline = makeSlabFilm({ steps, shape, worst, machine })
+      const told = worst.type === 'max-gap' ? 'gap' : worst.type === 'thickness-within' ? 'close' : machine ? 'work' : 'sweep'
       return {
         ...timeline,
         leftAt: (time) => timeline.poseAt(time).left,
-        tells: timeline.stops.find(({ step: { kind } }) => kind === (outcome === 'wasteful' ? `${told}-section` : told)),
+        tells: timeline.stops.find(({ step: { kind } }) => (outcome === 'wasteful' ? kind.endsWith('-section') : kind === told)),
         sceneAt: (time, playing, scrapping) => ({ kind: 'slab', plan, shape, mode: 'release', timeline, worst, focus: 0, time, playing, scrapping }),
         scale: `Errors drawn ${shape.factor}× larger.`,
       }

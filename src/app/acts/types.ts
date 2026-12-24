@@ -1,4 +1,4 @@
-import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstScrews, WorstSlab, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstScrews, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
 import type { GearPair } from '../../parts/machines'
@@ -105,7 +105,7 @@ export type BoreScene = { kind: 'bore'; plan: BorePlan; shape: BoreShape } & (Li
 /** `inside` shows a pin already in its hole, cut open and against one side, as the page about size limits does. */
 export type PlugScene = { kind: 'plug'; plan: PlugPlan; shape: PlugShape } & ((Live & { inside?: boolean }) | (Release<PlugPose> & { worst: WorstEntry | WorstPlay }))
 
-export type SlabScene = { kind: 'slab'; plan: SlabPlan; shape: SlabShape } & (Live | (Release<SlabPose> & { worst: WorstSlab }))
+export type SlabScene = { kind: 'slab'; plan: SlabPlan; shape: SlabShape } & (Live | (Release<SlabPose> & { worst: WorstSlab | WorstThickness }))
 
 /** What the screws go through: what it is called, the size of its holes, and the least that any of them leaves open. */
 export type ScrewPlan = { feature: string; body: ScrewBody; letters: PlateLetters; cover: string; hole?: SizeLimits; opening?: number }

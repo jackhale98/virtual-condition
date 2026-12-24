@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { drawFrame, type Frame, note, send, test, toBench } from './bench'
+import { drawFrame, type Frame, note, send, test, toBench, typeSize } from './bench'
 
 const open = async (page: Page, puzzle: string, title: string) => {
   await page.goto(`./#/${puzzle}`)
@@ -38,18 +38,37 @@ test.describe('puzzle 3, a cover that seals', () => {
   })
 })
 
-test.describe('puzzle 6, a spacer that is the same height all over', () => {
-  answers('p06-even-spacer', 'Even spacer', [
-    ['parallel to the face it stands on', 'Parallelism', { ...face, value: '0.04', datums: ['A'] }, 'Even all over', /all that is allowed/],
-    ['a flat top can still tilt', 'Flatness', { ...face, value: '0.01' }, 'Uneven by 0.16 too much', /perfectly flat, but/],
-    ['parallel to nothing', 'Parallelism', { ...face, value: '0.04' }, 'Sent back', /datum/i],
-  ])
+test.describe('puzzle 6, the brake disc of a race car', () => {
+  const tries: [string, [string, string], string, Frame, string, RegExp][] = [
+    ['parallel to the hub, and as thick as the caliper takes', ['9.9', '10.1'], 'Parallelism', { ...face, value: '0.02', datums: ['A'] }, 'The pedal stays steady', /all that is allowed/],
+    ['a flat top can still tilt', ['9.9', '10.1'], 'Flatness', { ...face, value: '0.01' }, 'The pedal kicks back', /perfectly flat, but/],
+    ['even, but too thick', ['9.9', '10.2'], 'Parallelism', { ...face, value: '0.02', datums: ['A'] }, 'The caliper will not go on', /0\.1 too thick/],
+    ['even, but too thin', ['9.8', '10.1'], 'Parallelism', { ...face, value: '0.02', datums: ['A'] }, 'The pedal goes to the floor', /0\.1 too thin/],
+    ['parallel to nothing', ['9.9', '10.1'], 'Parallelism', { ...face, value: '0.02' }, 'Sent back', /datum/i],
+  ]
+  for (const [name, size, tool, frame, head, words] of tries) {
+    test(name, async ({ page }) => {
+      await open(page, 'p06-brake-disc', 'Brake disc')
+      await typeSize(page, size, 'Thickness')
+      await drawFrame(page, tool, frame)
+      await send(page)
+      await expect(note(page)).toContainText(head)
+      await expect(note(page)).toContainText(words)
+    })
+  }
+
+  test('the brake says what it needs', async ({ page }) => {
+    await open(page, 'p06-brake-disc', 'Brake disc')
+    await page.getByRole('tab', { name: /^Brake/ }).click()
+    await expect(page.getByText(/9\.9 to 10\.1 thick/)).toBeVisible()
+    expect(await fits(page)).toBeLessThanOrEqual(0)
+  })
 
   test('every view of the drawing can be tried', async ({ page }) => {
-    await open(page, 'p06-even-spacer', 'Even spacer')
+    await open(page, 'p06-brake-disc', 'Brake disc')
     await toBench(page)
-    await expect(page.getByText('One side 0.2 higher', { exact: true })).toBeVisible()
-    for (const [view, words] of [['Outside', '⌀39.7 to ⌀40.3'], ['Face A', 'Flat within 0.01']] as const) {
+    await expect(page.getByText('One side 0.4 higher', { exact: true })).toBeVisible()
+    for (const [view, words] of [['Outside', '⌀179.7 to ⌀180.3'], ['Face A', 'Flat within 0.01']] as const) {
       await page.getByRole('button', { name: view, exact: true }).click()
       await expect(page.getByText(words, { exact: true })).toBeVisible()
     }
@@ -60,10 +79,11 @@ test.describe('drawn in 3D', () => {
   test.use({ solid: true })
   for (const [puzzle, title, tool, frame] of [
     ['p03-sealing-cover', 'Sealing cover', 'Flatness', { ...face, value: '0.03' }],
-    ['p06-even-spacer', 'Even spacer', 'Parallelism', { ...face, value: '0.02', datums: ['A'] }],
+    ['p06-brake-disc', 'Brake disc', 'Parallelism', { ...face, value: '0.01', datums: ['A'] }],
   ] as const) {
     test(`${puzzle} plays from the first step to the scrap bin`, async ({ page }) => {
       await open(page, puzzle, title)
+      if (puzzle === 'p06-brake-disc') await typeSize(page, ['9.9', '10.1'], 'Thickness')
       await drawFrame(page, tool, { ...frame, ...('datums' in frame && { datums: [...frame.datums] }) } as Frame)
       await send(page)
       await expect(page.locator('canvas')).toBeVisible()

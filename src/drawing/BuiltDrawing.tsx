@@ -3,7 +3,7 @@ import type { Vec2 } from '../engine'
 import { layoutBuilt, thicknessWords } from './built-layout'
 import type { Box } from './layout'
 import type { DrawingProps } from './props'
-import { BasicDimension, DatumSymbol, FramePick, grow, Leader, line, Pick, reach, SizeAcross } from './shapes'
+import { BasicDimension, DatumSymbol, FramePick, grow, Leader, line, NoteShapes, Pick, reach, SizeAcross } from './shapes'
 import { RedRing } from './symbols'
 
 const closed = (points: readonly Vec2[]) => `${line(points)}Z`
@@ -35,11 +35,7 @@ export function BuiltDrawing(props: DrawingProps) {
           <FramePick placed={placed} to="look" onPick={onLook} selected={selected} />
         </g>
       ))}
-      <g>
-        <text x={note.x} y={note.y} fontSize={note.size}>{note.lines[0]}</text>
-        {note.frame && <FramePick placed={note.frame} to="look" onPick={onLook} selected={selected} />}
-        <text x={note.x} y={note.y + (note.frame ? note.frame.shape.height : 0) + note.size + 11} fontSize={note.size}>{note.lines[1]}</text>
-      </g>
+      <NoteShapes note={note} onPick={onLook} selected={selected} />
       {at.datums.map((d) => <DatumSymbol key={d.letter} {...d} size={text} />)}
 
       {at.holes.map((b) => {

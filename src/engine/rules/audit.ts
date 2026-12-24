@@ -111,7 +111,7 @@ function describe(free: readonly Freedom[]): string {
  * belong to the whole part, such as its thickness, are asked for by name.
  */
 export function findLoose(part: Part): Loose[] {
-  return part.features.flatMap((feature): Loose[] => {
+  return [...part.features.flatMap((feature): Loose[] => {
     const controls = controlsOn(part, feature.id)
     const loose = (detail: string) => [{ feature: feature.id, detail }]
 
@@ -143,5 +143,13 @@ export function findLoose(part: Part): Loose[] {
     if (feature.kind === 'turned' && !feature.length) return loose('Nothing says how long it is.')
     if (feature.kind === 'plane' && feature.normal === 'z' && !part.thickness) return loose('Nothing says how thick the part is.')
     return []
-  })
+  }), ...looseLooks(part)]
+}
+
+/** Nothing is judged by what is only drawn, but its general profile still has to say where it is across the part. */
+function looseLooks({ looks, ...part }: Part): Loose[] {
+  if (!looks || !('general' in looks)) return []
+  const held = stoppedBy(part, part.datumFeatures.map((d) => d.letter))
+  if (held.has('x') && held.has('y')) return []
+  return [{ feature: 'holes' in looks ? 'holes' : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
 }

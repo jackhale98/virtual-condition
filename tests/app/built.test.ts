@@ -8,6 +8,7 @@ import { type BuiltMade, builtShapeFor, type BuiltView, readBuiltLive, usualBuil
 import { builtNotes, builtVerdict } from '../../src/app/acts/built-words'
 import type { BuiltScene } from '../../src/app/acts/types'
 import { createJudge, inspect, releaseSteps } from '../../src/engine'
+import { isKit } from '../../src/parts/machines'
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import type { BuiltPose } from '../../src/stage/built-film'
@@ -15,7 +16,8 @@ import { BUILT_HEIGHTS } from '../../src/stage/built-shape'
 import { GEARS_AWAY } from '../../src/stage/machines/gear-pair'
 
 const puzzle = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles/p07-robot-wrist/puzzle.yaml'), 'utf8'))
-const plan = builtPlan(puzzle.problem.reference, 'output', puzzle.machine)
+const gears = puzzle.machine && !isKit(puzzle.machine) ? puzzle.machine : undefined
+const plan = builtPlan(puzzle.problem.reference, 'output', gears)
 const act = builtAct(puzzle)
 const position = (value: number, letters: string, modifier?: 'M' | 'L'): Answer =>
   ({ position: { value, datums: [...letters].map((letter) => ({ letter })), ...(modifier && { modifier }) } })

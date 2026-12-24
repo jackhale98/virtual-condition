@@ -65,10 +65,10 @@ export async function drawFrame(page: Page, tool: string, { value, diameter = tr
   }
 }
 
-/** The two size limits, where the player sets them. A puzzle without any frames has them open already. */
-export async function typeSize(page: Page, [min, max]: [string, string], opened = false) {
+/** The two size limits, where the player sets them. */
+export async function typeSize(page: Page, [min, max]: [string, string], tool: 'Size' | 'Thickness' = 'Size') {
   await toDrawing(page)
-  if (!opened) await page.getByRole('button', { name: 'Size', exact: true }).click()
+  await page.getByRole('button', { name: tool, exact: true }).click()
   await page.getByLabel('Smallest size allowed').first().fill(min)
   await page.getByLabel('Largest size allowed').first().fill(max)
 }

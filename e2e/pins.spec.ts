@@ -5,30 +5,46 @@ const open = async (page: Page, puzzle: string, title: string) => {
   await page.goto(`./#/${puzzle}`)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
+/** Moves through the whole release, which draws every step of it. */
+const scrub = async (page: Page) => {
+  const rule = page.getByLabel('Move through the release')
+  const most = Number(await rule.getAttribute('max'))
+  for (const share of [0.1, 0.35, 0.6, 0.98]) await rule.fill(String(Number((Math.floor((share * most) / 0.05) * 0.05).toFixed(2))))
+}
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
 
-test.describe('puzzle 1, a pin with nothing but a size', () => {
+test.describe('puzzle 1, the pin of an excavator bucket', () => {
   const tries: [string, [string, string], string, RegExp][] = [
-    ['the smallest hole and the play set the two limits', ['9.95', '10'], 'They all fit', /0\.15 is allowed/],
-    ['a pin that is too large', ['9.95', '10.04'], 'Too tight by 0.04', /gives it ⌀10/],
-    ['a pin that is too small', ['9.9', '10'], 'Too loose by 0.05', /Only 0\.15 is allowed/],
-    ['closer limits than the job needs', ['9.97', '9.99'], 'wasteful', /of every 100/],
+    ['the smallest hole and the play set the two limits', ['39.95', '40.1'], 'The bucket digs without a rattle', /0\.25 is allowed/],
+    ['a pin that is too large', ['39.95', '40.15'], 'The pin will not go in', /gives it ⌀40\.1/],
+    ['a pin that is too small', ['39.9', '40.1'], 'The bucket rattles', /Only 0\.25 is allowed/],
+    ['closer limits than the job needs', ['40', '40.05'], 'wasteful', /of every 100/],
   ]
   for (const [name, size, head, words] of tries) {
     test(name, async ({ page }) => {
-      await open(page, 'p01-snug-pin', 'Snug pin')
-      await expect(page.getByText('No frame yet')).toHaveCount(0)
-      await typeSize(page, size, true)
+      await open(page, 'p01-bucket-pin', 'Bucket pin')
+      await typeSize(page, size)
       await send(page)
       await expect(note(page)).toContainText(head)
       await expect(note(page)).toContainText(words)
     })
   }
 
-  test('the bushing can be looked at, but not changed', async ({ page }) => {
-    await open(page, 'p01-snug-pin', 'Snug pin')
+  test('a frame it does not need makes it tighter to fit', async ({ page }) => {
+    await open(page, 'p01-bucket-pin', 'Bucket pin')
+    await typeSize(page, ['39.95', '40.1'])
+    await drawFrame(page, 'Straightness', { value: '0.05' })
+    await send(page)
+    await expect(note(page)).toContainText('The pin will not go in')
+  })
+
+  test('the bushing and the bucket can be looked at, but not changed', async ({ page }) => {
+    await open(page, 'p01-bucket-pin', 'Bucket pin')
     await page.getByRole('tab', { name: /^Bushing/ }).click()
-    await expect(page.getByText('⌀10.0–10.1')).toBeVisible()
+    await expect(page.getByText('⌀40.1–40.2')).toBeVisible()
+    await page.getByRole('tab', { name: /^Bucket/ }).click()
+    await expect(page.getByText(/Never more than 0\.25 of play/)).toBeVisible()
+    expect(await fits(page)).toBeLessThanOrEqual(0)
   })
 })
 
@@ -45,18 +61,18 @@ function answers(puzzle: string, title: string, list: Try[]) {
   }
 }
 
-test.describe('puzzle 2, a rod that may bend', () => {
-  answers('p02-sliding-rod', 'Sliding rod', [
-    ['an axis at MMC may use all of the guide', 'Straightness', { value: '0.06', modifier: 'M' }, 'They all fit', /exactly the ⌀10\.06/],
-    ['LMC lets the largest rod bend the most', 'Straightness', { value: '0.06', modifier: 'L' }, 'Too tight by 0.1', /needs an opening of ⌀10\.16/],
-    ['on the surface, Rule 1 still holds', 'Straightness', { value: '0.06', diameter: false, on: /surface/i }, 'wasteful', /of every 100/],
-    ['a datum means nothing here', 'Straightness', { value: '0.06', modifier: 'M', datums: ['A'] }, 'Sent back', /datum/i],
+test.describe('puzzle 2, a control rod that may bend', () => {
+  answers('p02-control-rod', 'Control rod', [
+    ['an axis at MMC may use all of the tube', 'Straightness', { value: '0.2', modifier: 'M' }, 'The reactor shuts down', /exactly the ⌀14\.2/],
+    ['LMC lets the largest rod bend the most', 'Straightness', { value: '0.2', modifier: 'L' }, 'The reactor keeps running', /needs an opening of ⌀14\.3/],
+    ['on the surface, Rule 1 still holds', 'Straightness', { value: '0.2', diameter: false, on: /surface/i }, 'wasteful', /of every 100/],
+    ['a datum means nothing here', 'Straightness', { value: '0.2', modifier: 'M', datums: ['A'] }, 'Sent back', /datum/i],
   ])
 
   test('no frame at all works too, but scraps good rods', async ({ page }) => {
-    await open(page, 'p02-sliding-rod', 'Sliding rod')
+    await open(page, 'p02-control-rod', 'Control rod')
     await toBench(page)
-    await expect(page.getByText('Never past ⌀10', { exact: true })).toBeVisible()
+    await expect(page.getByText('Never past ⌀14', { exact: true })).toBeVisible()
     await send(page)
     await expect(note(page)).toContainText('wasteful')
   })
@@ -91,13 +107,22 @@ test.describe('with the 3D bench', () => {
   })
 
   test('a pin follows its size limits while they are typed', async ({ page }) => {
-    await open(page, 'p01-snug-pin', 'Snug pin')
-    await typeSize(page, ['9.95', '10'], true)
+    await open(page, 'p01-bucket-pin', 'Bucket pin')
+    await typeSize(page, ['39.95', '40.1'])
     await toBench(page)
     await page.getByRole('slider', { name: 'Pin size' }).press('End')
     await expect(page.getByText('Perfectly straight', { exact: true })).toBeVisible()
     await send(page)
-    await expect(note(page)).toContainText('They all fit')
+    await expect(note(page)).toContainText('The bucket digs without a rattle')
+    expect(await fits(page)).toBeLessThanOrEqual(0)
+  })
+
+  test('a rod that does not go in leaves the reactor running', async ({ page }) => {
+    await open(page, 'p02-control-rod', 'Control rod')
+    await drawFrame(page, 'Straightness', { value: '0.3', modifier: 'M' })
+    await send(page)
+    await expect(note(page)).toContainText('The reactor keeps running')
+    await scrub(page)
     expect(await fits(page)).toBeLessThanOrEqual(0)
   })
 })

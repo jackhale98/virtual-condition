@@ -5,7 +5,7 @@ import { type AttachPoint, PartDrawing } from '../drawing/PartDrawing'
 import type { Machine } from '../parts/machines'
 import { useSize } from './hooks'
 
-export type SheetName = 'own' | 'mate'
+export type SheetName = 'own' | 'mate' | 'machine'
 
 type Props = {
   own: Part
@@ -55,6 +55,7 @@ export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, se
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const paper = sheetSize(width, height, large)
+  const shown: SheetName = (sheet === 'mate' && !mate) || (sheet === 'machine' && !machine) ? 'own' : sheet
   const tab = (name: SheetName, called: string, note: string) => (
     <button type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
       {title(called.replaceAll('-', ' '))} <small>{note}</small>
@@ -62,10 +63,11 @@ export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, se
   )
   return (
     <div className="page">
-      <div className="page-top">
+      <div className={`page-top${mate && machine ? ' three' : ''}`}>
         <div className="tabs" role="tablist" aria-label="Drawings">
           {tab('own', own.id, 'yours')}
-          {mate ? tab('mate', mate.id, 'locked') : machine && tab('mate', machine.name, 'locked')}
+          {mate && tab('mate', mate.id, 'locked')}
+          {machine && tab('machine', machine.name, 'locked')}
         </div>
         {help}
         <button type="button" className="enlarge" aria-pressed={large !== false} aria-label={large ? 'Make the drawing smaller' : 'Make the drawing larger'} title={large ? 'Make the drawing smaller' : 'Make the drawing larger'} onClick={() => { onLarge(!large) }}>
@@ -74,9 +76,9 @@ export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, se
         </button>
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
-        {width > 200 && height > 120 && <div className="page-zoom" style={paper.zoom > 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{sheet === 'own' || !(mate ?? machine)
+        {width > 200 && height > 120 && <div className="page-zoom" style={paper.zoom > 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
           ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
-          : mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />
+          : shown === 'mate' && mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />
           : machine && <MachineDrawing machine={machine.runs} width={paper.width} height={paper.height} />}</div>}
       </div>
       {children}

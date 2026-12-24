@@ -1,12 +1,13 @@
-import { controlsOn, flatWidth, type Part, type ReleaseStep, requireFeature, type SlabState, type Verdict } from '../../engine'
+import { controlsOn, flatWidth, type Part, type ReleaseStep, requireFeature, type SlabState, type Verdict, type WorstThickness } from '../../engine'
 import { formatMm } from '../../drawing/format'
 import type { Names } from '../../puzzle/load'
+import type { Kit } from '../../parts/machines'
 import type { SlabBody } from '../../stage/slab-shape'
 import { mm, type Note, scrapShare, sentBack, seatWords, type ShopNote } from '../words'
 import { slabHeld, slabLimits, type SlabMade, type SlabView } from './slab-live'
 
 /** `letter` is the datum face, and `called` is what the part is. */
-export type SlabPlan = { body: SlabBody; letter: string; called: string; /** Nothing over the part, so it can be drawn larger. */ alone?: boolean }
+export type SlabPlan = { body: SlabBody; letter: string; called: string; /** Nothing over the part, so it can be drawn larger. */ alone?: boolean; /** What the part works in. */ machine?: Kit | undefined }
 
 const range = (heights: readonly number[]) => Math.max(...heights) - Math.min(...heights)
 /** How thick it is where its middle is, and how far its face varies the way that matters on this part. */
@@ -53,15 +54,17 @@ export function slabNotes(part: Part, feature: string, made: SlabMade, { body, l
 }
 
 /** What the shop writes back after making the worst part the drawing allows. */
-export function slabVerdict(verdict: Verdict, drawing: Part, feature: string, { part, mate }: Names): ShopNote {
+export function slabVerdict(verdict: Verdict, drawing: Part, feature: string, { part, mate }: Names, machine?: Kit): ShopNote {
   const { outcome, margin = 0, worst, score = 0, rejected } = verdict
   if (outcome === 'sent-back') return sentBack(verdict)
+  if (worst?.type === 'thickness-within') return closedVerdict(verdict, worst, part, machine)
   if (worst?.type !== 'max-gap' && worst?.type !== 'max-variation') throw new Error(`A cover or a spacer has no words for "${worst?.type ?? 'nothing'}"`)
   const gap = worst.type === 'max-gap'
   const { limit, state } = worst
   const [made, exact] = [readings(state), margin < 5e-4]
   const spoiled = `But inspection scrapped ${scrapShare(score)} of every 100 good ones.`
   const bad = rejected?.kind === 'slab' ? readings(rejected) : undefined
+  const turning = machine ? `as the ${part} turns` : 'across the top'
   if (gap) {
     if (outcome === 'jams') {
       return {
@@ -77,17 +80,33 @@ export function slabVerdict(verdict: Verdict, drawing: Part, feature: string, { 
   if (outcome === 'jams') {
     const flat = controlsOn(drawing, feature).some((c) => c.characteristic === 'flatness')
     return {
-      title: `Uneven by ${mm(-margin)} too much`, tone: 'bad',
+      title: machine?.says.shakes?.title ?? `Uneven by ${mm(-margin)} too much`, tone: 'bad',
       lines: [
         `We made this ${part} to your drawing. ${flat && made.bows < 5e-4 ? 'Its top is perfectly flat, but one side' : 'One side'} is ${mm(made.varies)} thicker than the other.`,
-        `The ${mate} moves ${mm(made.varies)} across the top, and only ${mm(limit)} is allowed.`,
+        `The ${mate} moves ${mm(made.varies)} ${turning}, and only ${mm(limit)} is allowed.`,
       ],
     }
   }
   if (outcome === 'wasteful') {
-    return { title: 'Even, but wasteful', tone: 'fair', lines: [`Every ${part} you accept is even enough.`, `${spoiled}${bad ? ` On this one the ${mate} moves ${mm(bad.varies)}. That is fine, yet your drawing does not allow it.` : ''}`] }
+    return { title: 'Even, but wasteful', tone: 'fair', lines: [`Every ${part} you accept is even enough.`, `${spoiled}${!bad ? '' : machine ? ` This one is ${mm(bad.thick)} thick and ${mm(bad.varies)} uneven. It works, yet your drawing does not allow it.` : ` On this one the ${mate} moves ${mm(bad.varies)}. That is fine, yet your drawing does not allow it.`}`] }
   }
-  return { title: 'Even all over', tone: 'good', lines: [`We made the worst ${part} you allow, and the ${mate} moves ${mm(made.varies)} across its top.`, exact ? `That is all that is allowed, and no good ${part} is wasted.` : `That leaves ${mm(margin)} to spare.`] }
+  return { title: machine?.says.works?.title ?? 'Even all over', tone: 'good', lines: [`We made the worst ${part} you allow, and the ${mate} moves ${mm(made.varies)} ${turning}.`, exact ? `That is all that is allowed, and no good ${part} is wasted.` : `That leaves ${mm(margin)} to spare.`] }
+}
+
+/** The same for how thick it is. */
+function closedVerdict({ outcome, margin = 0, score = 0, rejected }: Verdict, { thick, from, to }: WorstThickness, part: string, machine: Kit | undefined): ShopNote {
+  const bad = rejected?.kind === 'slab' ? readings(rejected) : undefined
+  if (outcome === 'jams') {
+    const over = thick > to
+    return {
+      title: machine?.says[over ? 'tight' : 'loose']?.title ?? `Too ${over ? 'thick' : 'thin'} by ${mm(-margin)}`, tone: 'bad',
+      lines: [`We made this ${part} to your drawing. It is ${mm(thick)} thick.`, `It has to be ${mm(from)} to ${mm(to)} thick everywhere, so this one is ${mm(-margin)} too ${over ? 'thick' : 'thin'}.`],
+    }
+  }
+  if (outcome === 'wasteful') {
+    return { title: 'Right, but wasteful', tone: 'fair', lines: [`Every ${part} you accept is thick enough, and none is too thick.`, `But inspection scrapped ${scrapShare(score)} of every 100 good ones.${bad ? ` This one is ${mm(bad.thick)} thick and ${mm(bad.varies)} uneven. It works, yet your drawing does not allow it.` : ''}`] }
+  }
+  return { title: machine?.says.works?.title ?? 'Right all over', tone: 'good', lines: [`We made the worst ${part} you allow. It is ${mm(thick)} thick, and ${mm(from)} to ${mm(to)} is allowed.`, `No good ${part} is wasted.`] }
 }
 
 /** One line under the live example on a page of the handbook. */
@@ -105,14 +124,17 @@ export function slabExampleWords(part: Part, feature: string, made: SlabMade, { 
 }
 
 /** One line under the picture for each step of the release. */
-export function slabStepWords(step: ReleaseStep, names: Names, { body, letter }: SlabPlan): string {
+export function slabStepWords(step: ReleaseStep, names: Names, { body, letter, machine }: SlabPlan): string {
   const { part, mate } = names
   const over = (margin: number, much: string, exact: string, spare: string) => (margin < -1e-6 ? much : margin < 5e-4 ? exact : spare)
   switch (step.kind) {
     case 'seat': return body.form === 'cover' ? `The ${mate} comes down on face ${letter}. The ${part} is fixed in ${6 - step.left} of its 6 movements.` : seatWords(step, names)
+    case 'work': return machine?.says[step.margin < -1e-6 ? 'shakes' : 'works']?.line ?? ''
+    case 'close': return machine?.says[step.margin > -1e-6 ? 'works' : step.thick > step.to ? 'tight' : 'loose']?.line ?? `It is ${mm(step.thick)} thick. It has to be ${mm(step.from)} to ${mm(step.to)}.`
+    case 'close-section': return over(step.margin, `Cut open. It is ${mm(step.thick)} thick, which is ${mm(-step.margin)} too ${step.thick > step.to ? 'thick' : 'thin'}.`, `Cut open. It is ${mm(step.thick)} thick, just what is allowed.`, `Cut open. It could be ${mm(step.margin)} ${step.to - step.thick < step.thick - step.from ? 'thicker' : 'thinner'}.`)
     case 'gap': return `The ${mate} rests on the highest place. The widest gap is ${mm(step.gap)}, and ${mm(step.limit)} is allowed.`
     case 'gap-section': return over(step.margin, `Cut open. The gap is ${mm(-step.margin)} too wide.`, 'Cut open. The gap is exactly as wide as allowed.', `Cut open. The gap could be ${mm(step.margin)} wider.`)
-    case 'sweep': return `The ${mate} goes from one side to the other and moves ${mm(step.variation)}. Only ${mm(step.limit)} is allowed.`
+    case 'sweep': return `${machine ? `The ${part} turns under the ${mate}, which` : `The ${mate} goes from one side to the other and`} moves ${mm(step.variation)}. Only ${mm(step.limit)} is allowed.`
     case 'sweep-section': return over(step.margin, `Cut open. The high side is ${mm(-step.margin)} too high.`, 'Cut open. The top uses all the room there is.', `Cut open. There is ${mm(step.margin)} to spare.`)
     case 'scrap': return `This ${part} works too, but it does not meet your drawing, so it is scrapped.`
     default: throw new Error(`There are no words for "${step.kind}" on a cover or a spacer`)

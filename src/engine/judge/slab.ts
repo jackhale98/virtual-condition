@@ -80,6 +80,7 @@ export function plateLike({ from }: Pick<Slab, 'from'>, { size, bow = 0, swell =
   return { face: half.map(([m, t]) => m - t - foot), back: half.map(([m, t]) => m + t - foot) }
 }
 
+type Shape = Required<Parameters<typeof plateLike>[1]>
 export type WorstSlab = { margin: number; limit: number; state: SlabState }
 
 /** The largest value, from zero up, that inspection still accepts. */
@@ -103,16 +104,11 @@ const SIZES = 5
 const shares = (value: number): number[] => (value < 1e-7 ? [0] : [0, value / 2, value])
 const BOTH = [1, -1] as const
 
-/**
- * For several sizes, tries swells, tilts and bends up to where inspection stops them. It knows nothing of the
- * formula above. Of equally bad ones it returns the plainest: a middle that sticks out, or a wedge.
- */
-export function searchSlab(slab: Slab, frames: readonly SlabFrame[], what: SlabWhat, limit: number): WorstSlab {
+/** For several sizes, tries swells, tilts and bends up to where inspection stops them. It knows nothing of the formulas. */
+function searchPlates(slab: Slab, frames: readonly SlabFrame[], marginOf: (state: SlabState) => number, mixed: (shape: Shape) => number): { margin: number; state: SlabState } {
   const { min, max } = slab.size
-  type Shape = Required<Parameters<typeof plateLike>[1]>
   const upTo = (make: (value: number) => Parameters<typeof plateLike>[1]) => furthest((value) => inspectSlab(slab, frames, plateLike(slab, make(value))))
-  const mixed = ({ bow, swell, tilt }: Shape) => Math.abs(swell) + (what === 'gap' ? tilt + Math.max(0, bow) : Math.abs(bow))
-  const found: (WorstSlab & { mixed: number })[] = []
+  const found: { margin: number; state: SlabState; mixed: number }[] = []
   for (let i = 0; i < SIZES; i++) {
     const size = i === 0 ? max : max - ((max - min) * i) / (SIZES - 1)
     for (const way of BOTH) for (const s of shares(upTo((v) => ({ size, swell: way * v })))) {
@@ -121,7 +117,7 @@ export function searchSlab(slab: Slab, frames: readonly SlabFrame[], what: SlabW
         for (const bow of [0, ...BOTH.map((side) => side * upTo((v) => ({ size, swell, tilt, bow: side * v })))]) {
           const shape = { size, swell, tilt, bow }
           const state = plateLike(slab, shape)
-          found.push({ margin: limit - measured(what, state), limit, state, mixed: mixed(shape) })
+          found.push({ margin: marginOf(state), state, mixed: mixed(shape) })
         }
       }
     }
@@ -130,5 +126,37 @@ export function searchSlab(slab: Slab, frames: readonly SlabFrame[], what: SlabW
   // Inspection rounds in its own favor each time it is asked, so the same result can come out a few roundings apart.
   const [worst] = found.filter((f) => f.margin < least + 4 * EPSILON).sort((a, b) => Math.round((a.mixed - b.mixed) * 1e4))
   if (!worst) throw new Error('No plate was tried')
-  return { margin: least, limit, state: worst.state }
+  return { margin: least, state: worst.state }
 }
+
+/** The worst face. Of equally bad ones it is the plainest: a middle that sticks out, or a wedge. */
+export function searchSlab(slab: Slab, frames: readonly SlabFrame[], what: SlabWhat, limit: number): WorstSlab {
+  const mixed = ({ bow, swell, tilt }: Shape) => Math.abs(swell) + (what === 'gap' ? tilt + Math.max(0, bow) : Math.abs(bow))
+  return { ...searchPlates(slab, frames, (state) => limit - measured(what, state), mixed), limit }
+}
+
+/** What a part goes into: the thickest that does, and the thinnest that still works there. */
+export type Between = { from: number; to: number }
+/** `thick` is how thick the part is at the place that decides. */
+export type WorstThickness = Between & { margin: number; thick: number; state: SlabState }
+
+/** Its other face is flat on what it stands on, so its height at each place is also its thickness there. */
+const thicknessOf = ({ face }: SlabState, { from, to }: Between) => {
+  const [least, most] = [Math.min(...face), Math.max(...face)]
+  return to - most < least - from ? { thick: most, margin: to - most } : { thick: least, margin: least - from }
+}
+
+const standing = ({ id, from }: Slab) => { if (from === undefined) throw new Error(`How thick "${id}" is can only be checked on a part that stands on its other face`) }
+
+export const thicknessClosedForm = (slab: Slab, { from, to }: Between): number => {
+  standing(slab)
+  return Math.min(to - slab.size.max, slab.size.min - from)
+}
+
+export function searchThickness(slab: Slab, frames: readonly SlabFrame[], between: Between): WorstThickness {
+  standing(slab)
+  const { margin, state } = searchPlates(slab, frames, (s) => thicknessOf(s, between).margin, ({ bow, swell, tilt }) => Math.abs(swell) + tilt + Math.abs(bow))
+  return { ...between, margin, thick: thicknessOf(state, between).thick, state }
+}
+
+export const thicknessWorks = (state: SlabState, between: Between): boolean => thicknessOf(state, between).margin >= -EPSILON

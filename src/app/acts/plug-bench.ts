@@ -14,7 +14,7 @@ import type { PlugScene } from './types'
 const placesOf = ({ body }: PlugPlan) => (body.form === 'boss' ? [1, 0] : [1, 0.5]) as [number, number]
 
 export const plugDirector: Director<PlugScene, PlugLook> = {
-  scenery: ({ body }) => new PlugScenery(body),
+  scenery: ({ body, machine }) => new PlugScenery(body, false, machine),
   spots: ({ body, called }) => (body.form === 'boss'
     ? [{ name: `Top of the ${called}`, where: `the top of the ${called}`, next: 'end' }, { name: 'Foot', where: `the foot of the ${called}`, next: 'end' }]
     : [{ name: `Top of the ${called}`, where: `the top of the ${called}`, next: 'place' }, { name: 'Middle', where: `the middle of the ${called}`, next: 'place' }]),
@@ -49,7 +49,8 @@ function moment(plan: PlugPlan, look: PlugLook, lens: Moment<PlugLook>['lens']):
     tie({ about }): Point3 {
       const beside = (r: number, z: number): Point3 => [-RIGHT[0] * r, -RIGHT[1] * r, z]
       switch (about) {
-        case 'zone': return [...axis(1), top + 2]
+        // What holds the rod up hides the very top of it.
+        case 'zone': return [...axis(1), top + (plan.machine?.runs === 'entering' ? -10 : 2)]
         case 'boundary': return beside(envelope, foot + body.length * 0.72)
         case 'lengths': return beside(out, top - 1)
         case 'outline': return body.form === 'boss' ? beside(body.plate, base - 3) : beside(out, foot)

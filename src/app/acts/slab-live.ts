@@ -2,7 +2,7 @@ import {
   controlsOn, type CylinderPattern, firstSegment, flatWidth, type Part, plateLike, requireFeature, type Segment, type SizeLimits, slabHold, type SlabFrame, type SlabState, slabFrames, slabRoom,
 } from '../../engine'
 import type { SlabLook, SlabRest } from '../../stage/slab-scenery'
-import { flatAt, SLAB, type SlabShape } from '../../stage/slab-shape'
+import { flatAt, SLAB, type SlabShape, slabWaits } from '../../stage/slab-shape'
 import { RIGHT } from '../../stage/view'
 import { restFactor } from './plate-body'
 
@@ -101,8 +101,8 @@ export function readSlabLive(part: Part, feature: string, made: SlabMade, view: 
       shape, alone, zone: own ? zone() : undefined,
       limits: !own ? [] : cover ? [0, height(held.most)] : [height(slab.size.min), height(slab.size.max)],
       pose: {
-        part: { state, lift: cover || alone ? 0 : SLAB.float, aside: 0, tip: 0 }, mate: { lift: cover ? SLAB.above : 0, aside: 0 },
-        probe: { aside: 1, raised: 1, at: -1 }, crate: { aside: -1 }, mark: 0, band: 0, clash: 0, cut: false, view: 0, left: 6,
+        part: { state, lift: alone ? 0 : slabWaits(body), aside: 0, tip: 0 }, mate: { lift: cover ? SLAB.above : 0, aside: 0 },
+        probe: { aside: 1, raised: 1, at: -1 }, crate: { aside: -1 }, turn: 0, start: 0, run: 0, fate: 'works', mark: 0, band: 0, clash: 0, cut: false, view: 0, left: 6,
       },
       rest: own ? undefined : restOf(part, feature, made, view, shape),
     },

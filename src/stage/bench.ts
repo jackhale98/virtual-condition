@@ -102,10 +102,12 @@ function pencil(): THREE.Group {
 export function makeBench(angle: number, mat: { width: number; depth: number }): THREE.Group {
   const group = new THREE.Group()
   const map = boards(Math.min(2048, window.innerWidth * 2))
-  map.repeat.set(2.9, 2.9)
+  // Wide enough that a machine seen from low down has wood behind all of it.
+  const bench = 2200
+  map.repeat.setScalar((2.9 * bench) / 1400)
   map.rotation = angle + 0.12
   map.updateMatrix()
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), wash('#d59f62', { map }))
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(bench, bench), wash('#d59f62', { map }))
   top.position.z = -2.2
   group.add(top)
 

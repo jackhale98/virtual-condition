@@ -1,4 +1,4 @@
-import type { CylinderState, SizeLimits, Vec2 } from '../engine'
+import type { CylinderState, SizeLimits, Turned, Vec2 } from '../engine'
 import { exaggerate } from './exaggerate'
 import { RIGHT } from './view'
 
@@ -7,10 +7,12 @@ import { RIGHT } from './view'
  * stands on the bench. A boss stands on its plate, and a cap comes down over it. All lengths are in mm.
  */
 export type PlugBody =
-  | { form: 'pin'; length: number; into: PlugMate }
+  | { form: 'pin'; length: number; into: PlugMate; /** Its height above the bench once it is in, and how far above its opening it waits. */ foot?: number; waits?: number; ends?: PlugEnds }
   | { form: 'boss'; length: number; plate: number; thickness: number; into: PlugMate }
-/** `depth` is how long the opening is. A flanged bushing stands on its flange. */
-export type PlugMate = { outer: number; depth: number; flange?: { radius: number; thickness: number } }
+/** `depth` is how long the opening is, and `low` how high it starts. A flanged bushing stands on its flange. */
+export type PlugMate = { outer: number; depth: number; low?: number; flange?: { radius: number; thickness: number } }
+/** A head, a neck or a nose: how far in from the end, and the radius there. */
+export type PlugEnds = { top: Turned; foot: Turned }
 
 /** How far apart the two wait: while the drawing is edited, and once the worst part is made. A cap hangs higher, or it would hide the boss. */
 export const PLUG_FLOAT = { pin: 10, boss: 22, release: 16, crate: 4 } as const
@@ -41,9 +43,18 @@ export function plugShape(body: PlugBody, factor: number, opening: number) {
 /** The way across the view, as an angle on the bench. */
 export const ACROSS = Math.atan2(RIGHT[1], RIGHT[0])
 
+/** Where the foot of a pin ends up, and how far that is below the top of its opening. A boss stays where it is, and its cap comes down. */
+export function plugDrop(body: PlugBody): { foot: number; far: (waits: number) => number; reach: number; waits: number } {
+  const { depth, low = 0 } = body.into
+  const foot = body.form === 'pin' ? body.foot ?? 0 : 0
+  const reach = body.form === 'pin' ? low + depth - foot : depth
+  const waits = (body.form === 'pin' && body.waits) || PLUG_FLOAT[body.form]
+  return { foot, reach, waits, far: (above) => reach + above }
+}
+
 const FACTORS = [100, 50, 20, 10, 5, 2, 1]
-/** The largest factor at which a part this far from the opening's own size still looks like the same part. */
-export const plugFactor = (reach: number): number => FACTORS.find((k) => k * reach <= 4.5 + 1e-9) ?? 1
+/** The largest factor at which a part this far from the opening's own size still looks like the same part. A thicker part can take more. */
+export const plugFactor = (reach: number, size = 10): number => FACTORS.find((k) => k * reach <= 4.5 * Math.sqrt(Math.max(1, size / 10)) + 1e-9) ?? 1
 
 /** Sizes on the drawing against the opening. A size typed far away from it needs a smaller factor. */
 export const sizeReach = (size: SizeLimits, opening: SizeLimits): number =>

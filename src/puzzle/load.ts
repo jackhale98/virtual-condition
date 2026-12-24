@@ -1,8 +1,8 @@
 import { parse } from 'yaml'
-import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
+import type { BatchSpec, Characteristic, Control, CylinderPattern, Part, Problem, Requirement, Segment, SizeLimits, Turned } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart } from '../parts/built'
-import type { Machine } from '../parts/machines'
+import { bucketKit, discBrakeKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -74,15 +74,17 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
     case 'housing-with-bore':
       return housingWithBore({ id, ...spec.layout, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
     case 'boss-with-bore':
-      return bossWithBore({ id, boss: spec.boss.size, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
+      return bossWithBore({ id, layout: spec.layout, boss: spec.boss.size, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
     case 'round-rod':
-      return roundRod({ id, size: spec.rod.size, length: spec.length, controls: toControls(spec.rod.controls ?? {}, 'outside') })
+      // The ends are only drawn, so nothing else would notice one that can't follow the rod into its hole.
+      if (widest(spec.ends?.foot) > spec.rod.size.max / 2) throw new Error(`The foot of ${id} goes in first, so it can't be wider than the rest of it`)
+      return roundRod({ id, size: spec.rod.size, length: spec.length, ends: spec.ends, controls: toControls(spec.rod.controls ?? {}, 'outside') })
     case 'plate-with-boss':
       return plateWithBoss({ id, boss: spec.boss.size, controls: toControls(spec.boss.controls ?? {}, 'boss') })
     case 'round-cover':
       return roundCover({ id, size: spec.face.size, controls: toControls(spec.face.controls ?? {}, 'face') })
     case 'round-spacer':
-      return roundSpacer({ id, size: spec.top.size, controls: toControls(spec.top.controls ?? {}, 'top') })
+      return roundSpacer({ id, size: spec.top.size, across: spec.across, holes: spec.holes, controls: toControls(spec.top.controls ?? {}, 'top') })
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -99,6 +101,7 @@ function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('min_wall' in spec) return { type: 'min-wall', ...spec.min_wall }
   if ('max_gap' in spec) return { type: 'max-gap', part: spec.max_gap.part, feature: spec.max_gap.feature, limit: spec.max_gap.limit }
   if ('max_variation' in spec) return { type: 'max-variation', ...spec.max_variation }
+  if ('thickness_within' in spec) return { type: 'thickness-within', ...spec.thickness_within }
   if ('max_step' in spec) return { type: 'max-step', ...spec.max_step }
   return { type: 'max-fim', ...spec.max_fim }
 }
@@ -120,18 +123,61 @@ function toBatch(spec: PuzzleFile['batch']): BatchSpec {
   }
 }
 
+const alike = (a: SizeLimits | undefined, b: SizeLimits) => a?.min === b.min && a.max === b.max
+
 function withAnswer(part: Part, featureId: string, answer: Answer): Part {
   const { count, size } = answer
+  // The thickness of a slab is also the height of its outside, so all three stay the same.
+  const slab = size && part.features.find((f) => f.id === featureId && f.kind === 'slab')
+  const thick = slab?.kind === 'slab' ? slab.size : undefined
   return {
     ...part,
-    features: part.features.map((f) =>
-      f.id === featureId && f.kind === 'cylinders' ? { ...f, ...(count !== undefined && { statedCount: count }), ...(size && { size }) } : f),
+    ...(size && thick && alike(part.thickness, thick) && { thickness: size }),
+    features: part.features.map((f) => {
+      if (f.id === featureId && f.kind === 'cylinders') return { ...f, ...(count !== undefined && { statedCount: count }), ...(size && { size }) }
+      if (size && thick && f.id === featureId && f.kind === 'slab') return { ...f, size }
+      return size && thick && f.kind === 'cylinders' && alike(f.height, thick) ? { ...f, height: size } : f
+    }),
     controls: [...part.controls.filter((c) => c.target.feature !== featureId), ...toControls(answer, featureId)],
   }
 }
 
+const widest = (end: Turned = []) => Math.max(0, ...end.map(([, radius]) => radius))
+
+type MachineSpec = NonNullable<PuzzleFile['machine']>
+const half = ({ min, max }: SizeLimits) => (min + max) / 4
+
 /** What the machine needs is said once, in `must_hold`, and its sheet gives the same numbers. */
-function toMachine(spec: NonNullable<PuzzleFile['machine']>, parts: readonly Part[], needs: PuzzleFile['must_hold']): Machine {
+function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile['must_hold']): Machine {
+  switch (spec.use) {
+    case 'gear-pair': return toGears(spec, parts, needs)
+    case 'excavator-bucket': {
+      const play = needs.flatMap((r) => ('max_clearance' in r ? [r.max_clearance] : []))[0]
+      const round = (id: string) => parts.flatMap((p) => p.features).find((f): f is CylinderPattern => f.id === id && f.kind === 'cylinders')
+      const [pin, boss, flange, bore] = ['outside', 'boss', 'flange', 'bore'].map(round)
+      if (!play || !pin?.height || !boss?.height || !flange?.height || !bore) throw new Error('An excavator bucket needs a round-rod in a boss-with-bore, and a max_clearance between them')
+      const collar = 2 * half(flange.height)
+      return bucketKit({ pin: { size: Math.round(2 * half(bore.size)), length: 2 * half(pin.height) }, bushing: { radius: half(boss.size), collar, length: 2 * half(boss.height) + collar }, play: play.limit })
+    }
+    case 'reactor': {
+      const drop = needs.flatMap((r) => ('passes_through' in r ? [r.passes_through] : []))[0]
+      const rod = parts.flatMap((p) => p.features).find((f): f is CylinderPattern => f.id === drop?.feature && f.kind === 'cylinders')
+      if (typeof drop?.opening !== 'number' || !rod?.height) throw new Error('A reactor needs a round-rod that passes through a tube of one size')
+      const ends = parts.flatMap(({ looks }) => (looks && 'ends' in looks ? [looks.ends.top, looks.ends.foot] : []))
+      if (Math.max(...ends.map(widest)) > rod.size.max / 2) throw new Error('A control rod goes all the way into its tube, so its ends can\'t be wider than the rest of it')
+      return reactorKit({ tube: drop.opening, length: 2 * half(rod.height) })
+    }
+    case 'disc-brake': {
+      const thick = needs.flatMap((r) => ('thickness_within' in r ? [r.thickness_within] : []))[0]
+      const even = needs.flatMap((r) => ('max_variation' in r ? [r.max_variation] : []))[0]
+      const disc = parts.flatMap((p) => p.features).find((f): f is CylinderPattern => f.id === 'outside' && f.kind === 'cylinders')
+      if (!thick || !even || !disc) throw new Error('A disc brake needs a round-spacer with max_variation and thickness_within')
+      return discBrakeKit({ radius: half(disc.size), from: thick.from, to: thick.to, even: even.limit })
+    }
+  }
+}
+
+function toGears(spec: Extract<MachineSpec, { use: 'gear-pair' }>, parts: readonly Part[], needs: PuzzleFile['must_hold']): Machine {
   const need = needs.flatMap((r) => ('center_distance' in r ? [r.center_distance] : []))[0]
   const [from, to] = [need?.from, need?.to].map((id) => parts.find((p) => p.id === need?.part)?.features.find((f) => f.id === id && f.kind === 'cylinders'))
   if (!need || from?.kind !== 'cylinders' || to?.kind !== 'cylinders') throw new Error('A gear pair needs a center_distance between two bores')
@@ -156,15 +202,15 @@ export function loadPuzzle(text: string): Puzzle {
   const { machine: runs, ...file } = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
-  if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders'))) {
-    throw new Error('The player can only set the size limits of something round')
+  if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
+    throw new Error('The player can only set the size limits of something round, or a thickness')
   }
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
   const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
   const machine = runs && toMachine(runs, parts, file.must_hold)
-  const mate = (machine && 'gears') ?? pin ?? other ?? against ?? 'pin'
+  const mate = (machine && !isKit(machine) ? 'gears' : undefined) ?? pin ?? other ?? against ?? 'pin'
   return {
     ...file,
     names: { part: player.part.replaceAll('-', ' '), mate },
@@ -190,4 +236,8 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
+
+/** Whether the size on the player's callout is a thickness and not a diameter. */
+export const ofThickness = ({ problem: { reference, player } }: Pick<Puzzle, 'problem'>): boolean =>
+  reference.features.some((f) => f.id === player.feature && f.kind === 'slab')

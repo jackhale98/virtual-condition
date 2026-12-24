@@ -66,7 +66,8 @@ export function housingWithTwoBores({ id, size, at: [one, two], first, controls 
   })
 }
 
-export const isBuilt = (part: Part): boolean => part.looks !== undefined
+export const layersOf = ({ looks }: Part): readonly Layer[] | undefined => (looks && 'layers' in looks ? looks.layers : undefined)
+export const isBuilt = (part: Part): boolean => layersOf(part) !== undefined
 
 const ARC = 8
 /** The outline of a layer as points, with its corners rounded. It runs counterclockwise. */

@@ -3,7 +3,7 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { checkDrawing, createJudge, findLoose, rules, type Verdict } from '../src/engine'
 import { formatLimits, formatMm } from '../src/drawing/format'
-import { answerToPart, loadPuzzle, type Puzzle } from '../src/puzzle/load'
+import { answerToPart, loadPuzzle, ofThickness, type Puzzle } from '../src/puzzle/load'
 import { type Answer, framesOf, puzzleFile } from '../src/puzzle/schema'
 import { describeAnswer } from './describe'
 import { type Sweep, sweep } from './sweep'
@@ -134,12 +134,12 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
 
   const best = judged(reference)
   if (best.outcome !== 'solved') problems.push(`The reference answer ${said(best)}.`)
-  const bySize = problem.reference.features.some((f) => f.id === player.feature && f.kind === 'slab')
-  const known = new Set(puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => describeAnswer(e.answer)))
+  const bySize = ofThickness(puzzle)
+  const known = new Set(puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => describeAnswer(e.answer, bySize)))
   for (const answer of weakened(reference, bySize)) {
-    if (known.has(describeAnswer(answer))) continue
+    if (known.has(describeAnswer(answer, bySize))) continue
     const verdict = judged(answer)
-    if (verdict.outcome !== 'sent-back') problems.push(`${describeAnswer(answer)}: something is missing, yet it ${said(verdict)}.`)
+    if (verdict.outcome !== 'sent-back') problems.push(`${describeAnswer(answer, bySize)}: something is missing, yet it ${said(verdict)}.`)
   }
   for (const [name, frame] of framesOf(reference)) {
     const value = Math.round((frame.value + 0.01) * 1000) / 1000
@@ -149,11 +149,11 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
   }
   const { size } = reference
   for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {
-    if (works(judged({ ...reference, size: wider }))) problems.push(`With ⌀${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
+    if (works(judged({ ...reference, size: wider }))) problems.push(`With ${bySize ? '' : '⌀'}${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
   }
   const expected = puzzle.expect.map(({ answer, outcome, margin, rule }) => {
     const verdict = judged(answer)
-    const name = describeAnswer(answer)
+    const name = describeAnswer(answer, bySize)
     if (verdict.outcome !== outcome) problems.push(`${name}: expected ${outcome}, but it ${said(verdict)}.`)
     else if (rule && !verdict.rules.some((r) => r.rule === rule)) problems.push(`${name}: expected the rule ${rule}, but it ${said(verdict)}.`)
     if (margin !== undefined && !(Math.abs((verdict.margin ?? NaN) - margin) < 1e-6)) {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { slabAct, slabPlan, slabShapeFor, slabSliders, usualSlab } from '../../src/app/acts/slab'
@@ -6,7 +8,7 @@ import { readSlabLive, type SlabMade } from '../../src/app/acts/slab-live'
 import { slabNotes, slabStepWords, slabVerdict } from '../../src/app/acts/slab-words'
 import { entries } from '../../src/app/puzzles'
 import { createJudge, inspectSlab, releaseSteps, requireFeature, type Segment, type SlabState } from '../../src/engine'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import { SLAB } from '../../src/stage/slab-shape'
 
@@ -15,7 +17,9 @@ const puzzleOf = (id: string) => {
   if (!found) throw new Error(`No puzzle ${id}`)
   return found
 }
-const [seal, spacer] = [puzzleOf('p03-sealing-cover'), puzzleOf('p06-even-spacer')]
+/** A plain spacer without a machine around it, as on the pages of the handbook. */
+const fixture = (name: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../fixtures/${name}.yaml`), 'utf8'))
+const [seal, spacer] = [puzzleOf('p03-sealing-cover'), fixture('even-spacer')]
 type Puzzle = typeof seal
 const A = [{ letter: 'A' as const }]
 const flat = (value: number): Answer => ({ flatness: { value, datums: [] } })
