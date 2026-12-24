@@ -53,7 +53,7 @@ export function stack(shape: BuiltShape, holes: readonly ShownCylinder[], rest: 
   const { depth, pieces } = shape
   const made = pieces.map((piece, i): Solid => {
     const [z0, z1] = [piece.from, piece.to === depth ? depth + (rest?.top ?? 0) : piece.to]
-    const through = piece.bores.flatMap((b): ShownCylinder[] => { const h = holes[b]; return h ? [{ top: along(h, z1 / depth), bottom: along(h, z0 / depth), radius: h.radius }] : [] })
+    const through = [...piece.open ?? [], ...piece.bores.flatMap((b): ShownCylinder[] => { const h = holes[b]; return h ? [{ top: along(h, z1 / depth), bottom: along(h, z0 / depth), radius: h.radius }] : [] })]
     const own = rest?.outlines?.[i]
     const outline = own?.top ?? outlineOn(piece, holes)
     return rest?.form && !i ? bow(outline, through, z0, z1 - z0, rest.form) : curvedPlate(outline, z0, z1 - z0, { under: own?.under, holes: through, cut })

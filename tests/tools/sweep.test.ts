@@ -46,15 +46,30 @@ describe('sweep', () => {
   })
 })
 
+describe('a sweep where only the datums can be changed', () => {
+  const hinge = sweep(load('p04-aileron-hinge'))
+  it('tries every order of the letters and nothing else', () => {
+    // None, one of three, two of them and all three, in every order.
+    expect(hinge.tried).toBe(1 + 3 + 6 + 6)
+    expect(hinge.sentBack.every((s) => s.rule === 'uncontrolled')).toBe(true)
+  })
+  it('finds one order that works', () => {
+    expect(hinge.forms).toHaveLength(1)
+    expect(hinge.forms[0]?.example.position?.datums.map((d) => d.letter)).toEqual(['A', 'C', 'B'])
+    expect(hinge.better).toEqual([])
+  })
+})
+
 describe('the calculation in the packet', () => {
-  it.each(['p08-dowel-cover', 'p13-flush-edge', 'p14-never-proud', 'p15-wiped-roller', 'p16-seal-line'])('ends with the margin the judge gives: %s', (id) => {
+  it.each(['p04-aileron-hinge', 'p08-dowel-cover', 'p13-flush-edge', 'p14-never-proud', 'p15-wiped-roller', 'p16-seal-line'])('ends with the margin the judge gives: %s', (id) => {
     const puzzle = load(id)
     const judge = createJudge(puzzle.problem)
     for (const answer of [puzzle.reference, ...puzzle.expect.map((e) => e.answer)]) {
       const part = answerToPart(puzzle, answer)
       const verdict = judge(part)
       if (verdict.margin === undefined) continue
-      expect(Math.min(...explain(puzzle.problem, part).map((c) => c.margin))).toBeCloseTo(verdict.margin, 9)
+      // How a bracket lies is found by pushing a real one against real stops, which leaves less than a millionth of a micron.
+      expect(Math.min(...explain(puzzle.problem, part).map((c) => c.margin))).toBeCloseTo(verdict.margin, id === 'p04-aileron-hinge' ? 8 : 9)
     }
   })
 

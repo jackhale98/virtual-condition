@@ -24,6 +24,12 @@ export type Change =
   /** Ends the current gesture, so that the next change can be undone on its own. */
   | { type: 'settle' }
 
+/** The datums with another letter in one box. A letter that is in another box already changes places with it, so none is ever there twice. */
+export const swapped = (datums: FrameSpec['datums'], index: number, letter: string): FrameSpec['datums'] => {
+  const [old, other] = [datums[index], datums.findIndex((d) => d.letter === letter)]
+  return datums.map((d, i) => (i === index ? { letter } : i === other && old ? { letter: old.letter } : d))
+}
+
 /** A new frame holds a middling value and nothing else, so every choice is left to the player. */
 const blankFrame: FrameSpec = { value: 0.5, datums: [], diameter: false }
 

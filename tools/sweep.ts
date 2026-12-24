@@ -126,8 +126,22 @@ export function sweep(puzzle: Puzzle): Sweep {
     })
   }
 
-  const { tools } = puzzle.player
+  const sorted = (): Sweep => {
+    forms.sort((a, b) => Number(Boolean(b.solved)) - Number(Boolean(a.solved)) || b.bestScore - a.bestScore || a.words.length - b.words.length)
+    return { tried, forms, sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better }
+  }
+  const { tools, only } = puzzle.player
   const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...(size && { size }), ...frames })
+  // Where only the datums can be changed, there is nothing else to try.
+  if (only) {
+    for (const [name, frame] of framesOf(reference)) for (const datums of plain) {
+      const answer = withCount(count, { [name]: { ...frame, datums } })
+      const { outcome, score = 0 } = attempt(answer)
+      const at = { min: frame.value, max: frame.value }
+      if (outcome === 'solved' || outcome === 'wasteful') forms.push({ words: describeAnswer(answer, thick), example: answer, exact: true, [outcome]: at, bestScore: score })
+    }
+    return sorted()
+  }
   attempt({})
   // Where the size is all there is to set, each limit is followed by itself, and then both are moved together.
   if (size && !tools.length) {
@@ -164,6 +178,5 @@ export function sweep(puzzle: Puzzle): Sweep {
     }
   }
 
-  forms.sort((a, b) => Number(Boolean(b.solved)) - Number(Boolean(a.solved)) || b.bestScore - a.bestScore || a.words.length - b.words.length)
-  return { tried, forms, sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better }
+  return sorted()
 }

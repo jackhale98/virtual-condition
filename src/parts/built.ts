@@ -12,6 +12,8 @@ export type Recipe = {
   /** From the seating face up. The first one is the outline that the part sits against its stops with. */
   layers: readonly Layer[]
   thickness: SizeLimits
+  /** The letters of the face, of the side along its bottom and of the one along its left, in the order that it seats on them. A, B and C if they are left out. */
+  letters?: { face: string; long: string; end: string } | undefined
   /** For every surface that no other frame is on. */
   profile: number
   bores: readonly BuiltBore[]
@@ -21,14 +23,14 @@ export type Recipe = {
   face?: Control[] | undefined
 }
 
-/** A flat part on face A, with side B along its bottom and side C along its left. All its bores go right through. */
-export function builtPart({ id, layers, thickness, profile: general, bores, openings = [], face }: Recipe): Part {
+/** A flat part on its face, against its bottom side and then its left side. All its bores go right through. */
+export function builtPart({ id, layers, thickness, letters = { face: 'A', long: 'B', end: 'C' }, profile: general, bores, openings = [], face }: Recipe): Part {
   const [base] = layers
   if (!base || !('corners' in base)) throw new Error(`${id} needs an outline with corners first`)
   const corners = base.corners.map(([x, y]): Vec2 => [x, y])
   const [w, h] = [0, 1].map((k) => Math.max(...corners.map((c) => c[k as 0 | 1]))) as [number, number]
   const [first] = corners
-  if (first?.[0] !== 0 || first[1] !== 0) throw new Error(`The outline of ${id} starts where sides B and C meet, at 0, 0`)
+  if (first?.[0] !== 0 || first[1] !== 0) throw new Error(`The outline of ${id} starts where its two datum sides meet, at 0, 0`)
   for (const b of bores) if (!inside(outlineOf(base), b.at)) throw new Error(`Bore ${b.id} is outside ${id}`)
   const top = Math.max(...layers.map((l) => l.to))
   for (const opening of openings) {
@@ -38,27 +40,29 @@ export function builtPart({ id, layers, thickness, profile: general, bores, open
     if (beside.some((s) => s > 0 && s < 1)) throw new Error(`The opening at ${x}, ${y} goes over the edge of a piece of ${id}. It has to be inside a piece, or clear of it`)
     if (!beside.includes(1)) throw new Error(`The opening at ${x}, ${y} is outside ${id}`)
   }
-  const datums = bores.flatMap((b) => (b.datum ? [{ letter: b.datum, feature: b.id, attach: 'size' as const }] : []))
+  const { face: A, long: B, end: C } = letters
+  const datums = [
+    { letter: A, feature: 'face', attach: 'surface' as const }, { letter: B, feature: 'long-stop', attach: 'surface' as const }, { letter: C, feature: 'end-stop', attach: 'surface' as const },
+    ...bores.flatMap((b) => (b.datum ? [{ letter: b.datum, feature: b.id, attach: 'size' as const }] : [])),
+  ].sort((a, b) => (a.letter < b.letter ? -1 : 1))
+  if (new Set(datums.map((d) => d.letter)).size < datums.length) throw new Error(`Two datums of ${id} have the same letter`)
+  /** How much of a side is flat, where the corner at its far end is rounded. */
+  const flat = (at: 0 | 1, long: number) => { const end = Math.max(...outlineOf(base).filter((p) => Math.abs(p[at ? 0 : 1]) < 1e-9).map((p) => p[at])); return end < long - 1e-9 ? { flat: end } : {} }
   return {
     id,
     features: [
       face ? { kind: 'slab', id: 'face', size: thickness } : { kind: 'plane', id: 'face', normal: 'z' },
-      { kind: 'plane', id: 'long-stop', normal: 'y', length: w },
-      { kind: 'plane', id: 'end-stop', normal: 'x', length: h },
+      { kind: 'plane', id: 'long-stop', normal: 'y', length: w, ...flat(0, w) },
+      { kind: 'plane', id: 'end-stop', normal: 'x', length: h, ...flat(1, h) },
       ...bores.map((b) => ({ kind: 'cylinders' as const, id: b.id, material: 'internal' as const, centers: [b.at], size: b.size, statedCount: 1, squareTo: 'face' })),
       { kind: 'edge', id: 'edge', stations: corners.slice(1), squareTo: 'face' },
     ],
-    datumFeatures: [
-      { letter: 'A', feature: 'face', attach: 'surface' },
-      { letter: 'B', feature: 'long-stop', attach: 'surface' },
-      { letter: 'C', feature: 'end-stop', attach: 'surface' },
-      ...datums,
-    ],
-    seating: ['A', 'B', 'C'],
+    datumFeatures: datums,
+    seating: [A, B, C],
     thickness,
     looks: { layers: [...layers], ...(openings.length && { openings }) },
     controls: [
-      ...(face ? [] : [flatness('face', 0.05)]), squareTo('long-stop', 0.05, 'A'), squareTo('end-stop', 0.05, 'A', 'B'), profile('edge', general, 'A', 'B', 'C'),
+      ...(face ? [] : [flatness('face', 0.05)]), squareTo('long-stop', 0.05, A), squareTo('end-stop', 0.05, A, B), profile('edge', general, A, B, C),
       ...bores.flatMap((b) => b.controls), ...(face ?? []),
     ],
   }

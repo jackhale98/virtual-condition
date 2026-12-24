@@ -1,0 +1,24 @@
+id: datum-order
+title: Datum order
+order: 19
+symbol: { text: "123" }
+short: Why the same letters in another order are another part
+says: >-
+  A part is pushed against its datums one by one, in the order of the frame. The first gets the best contact, and the
+  last takes what is left. Real sides are never quite square, so the order decides how the part is turned while it
+  is measured.
+example:
+  pushed: { plate: [112, 52], hole: [90, 26], size: [14.2, 14.3] }
+  callout: { position: { value: 0.15, datums: [A, B, C] } }
+  slide: order
+  try: Swap the last two letters. The end of this plate is not square, and now that turns the whole plate.
+use:
+  - "Follow the way the part is held when it works: what it sits on, then what lines it up, then what stops it."
+  - Line the part up with a long side, not a short one. The same error turns it less.
+  - Use one order on parts that share a pin, or they can all pass and still not line up.
+mixed_up:
+  - with: The order of the alphabet
+    but: The letters are only names. A, C, B is right if the part is held that way.
+  - with: A looser or a tighter tolerance
+    but: Another order does not change how large the zone is. It changes what the zone is measured from.
+see: [datum-reference-frame, position, perpendicularity]

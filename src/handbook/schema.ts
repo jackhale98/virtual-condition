@@ -89,6 +89,14 @@ const boresExample = z.strictObject({
   slide: z.literal('first'),
   try: sentence,
 })
+/** A live plate with one hole and sides that are not quite square, pushed against its stops. The rule swaps the last two letters in the frame. */
+const orderExample = z.strictObject({
+  pushed: z.strictObject({ plate: z.tuple([z.number().positive().max(130), z.number().positive().max(80)]), hole: point, size: range }),
+  callout: answer,
+  slide: z.literal('order'),
+  try: sentence,
+})
+export type OrderExample = z.output<typeof orderExample>
 export type BoresExample = z.output<typeof boresExample>
 export type ScrewExample = z.output<typeof screwExample>
 export type SlabExample = z.output<typeof slabExample>
@@ -112,7 +120,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

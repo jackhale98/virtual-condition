@@ -1,4 +1,4 @@
-import { type CylinderPattern, featureBounds, firstSegment, controlsOn, type Part, type Problem, profileZone, requireFeature, type Segment, zoneDiameter } from '../src/engine'
+import { axesOf, type Axis, type CylinderPattern, enclosing, featureBounds, firstSegment, controlsOn, type Part, type Problem, profileZone, type Reseated, requireFeature, type Segment, sidesOf, skewShift, zoneDiameter } from '../src/engine'
 import { formatMm } from '../src/drawing/format'
 
 export type Step = { says: string; sum: string }
@@ -31,6 +31,26 @@ function extreme(part: Part, side: 1 | -1) {
 
 const zoneWords = (frame: Segment, zone: number) =>
   frame.modifier && zone > frame.value + 1e-9 ? `its zone of ⌀${mm(zone)}, bonus included` : `its zone of ⌀${mm(zone)}`
+
+/**
+ * How much of the room two brackets take away between them because they are not measured the way they seat. Worked out
+ * for each end of the bore in turn, from how far each side can be off over its own length.
+ */
+function lostInRow(seat: Reseated, letter: (axis: Axis) => string): [number, Step[]] {
+  const { sides: { long, end, thickness }, order } = seat
+  const first = (a: Axis, b: Axis) => order.indexOf(a) < order.indexOf(b)
+  const parts: Step[] = [
+    ...(first('y', 'z') ? [{ says: `${letter('y')} comes before ${letter('z')}, so the bracket leans with side ${letter('y')}: up to ${mm(long.within)} over its thickness of ${mm(thickness)}.`, sum: `${mm(long.within)} ÷ ${mm(thickness)} = ${(long.within / thickness).toFixed(5)}` }] : []),
+    ...(first('x', 'z') ? [{ says: `${letter('x')} comes before ${letter('z')}, so it leans the other way with side ${letter('x')}: up to ${mm(end.within)} over its thickness.`, sum: `${mm(end.within)} ÷ ${mm(thickness)} = ${(end.within / thickness).toFixed(5)}` }] : []),
+    ...(first('x', 'y') ? [{ says: `${letter('x')} comes before ${letter('y')}, so the bracket turns with side ${letter('x')}: up to ${mm(end.within)} over its length of ${mm(end.length)}. The bore is ${mm(seat.center[0])} away from that side.`, sum: `${mm(end.within)} ÷ ${mm(end.length)} × ${mm(seat.center[0])} = ${mm(end.within / end.length * seat.center[0])}` }] : []),
+  ]
+  // Two brackets, each with its sides off as far as they go one way or another. The pin has to miss the metal at both ends of both bores.
+  const by = [-1, 0, 1]
+  const skews = by.flatMap((a) => [[0, 0], ...[-1, 1].flatMap((s) => [[s, 0], [0, s]])].map(([tip = 0, turn = 0]) => ({ long: a * long.within, end: tip * end.within, turn: turn * end.within })))
+  const ends = skews.map((skew) => skewShift(seat, skew))
+  const lost = Math.max(...ends.flatMap((a, i) => ends.slice(i).map((b) => 2 * enclosing([...a, ...b]).radius)))
+  return [lost, [...parts, { says: 'Two brackets that are off opposite ways put the ends of their bores this far apart.', sum: mm(lost) }]]
+}
 
 /**
  * The worst case for each requirement, worked by hand in small steps for the reviewer to follow. It is
@@ -193,6 +213,34 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           ],
           margin: need.limit - off,
           means: 'how much further off the distance could be',
+        }
+      }
+      case 'lines-up': {
+        const own = part(need.part)
+        const { zone, size, frame, bounds } = extreme(own, -1)
+        const sides = sidesOf(own)
+        const [center] = requireFeature(own, need.feature, 'cylinders').centers
+        const named = axesOf(own, frame.datums.map((d) => d.letter))
+        const seated = axesOf(own, own.seating)
+        if (!sides || !center || !named || !seated) throw new Error(`${own.id} is not measured from its face and two sides`)
+        const order = [...named, ...seated.filter((a) => !named.includes(a))]
+        const letter = (axis: Axis) => own.seating[seated.indexOf(axis)] ?? ''
+        const words = (axes: readonly Axis[]) => axes.map(letter).join(', then ')
+        const right = order.join() === seated.join()
+        const [lost, how] = right ? [0, []] : lostInRow({ sides, order, center }, letter)
+        const open = size - zone
+        return {
+          asks: `One straight ⌀${mm(need.pin)} pin must go through any three of these brackets, mounted in a row.`,
+          steps: [
+            { says: `The least room one bore can leave: ⌀${mm(size)}, less ${zoneWords(frame, zone)}. This is its ${bounds.inner.name}.`, sum: sum(size, '−', zone) },
+            { says: right ? `The frame names the datums in the order the bracket seats: ${words(order)}. Each bore is then where the drawing says once the bracket is mounted, whatever its sides are like.`
+              : `The bracket seats on ${words(seated)}, but the frame measures it from ${words(order)}. So every bracket lies a little differently where it is used than where it was measured.`, sum: right ? 'nothing lost' : 'see below' },
+            ...how,
+            ...(right ? [] : [{ says: 'What is left for the pin.', sum: sum(open, '−', lost) }]),
+            { says: 'What is left around the pin.', sum: sum(open - lost, '−', need.pin) },
+          ],
+          margin: open - lost - need.pin,
+          means: 'on diameter: how much thicker the pin could be and still go through all three',
         }
       }
       case 'min-wall': {

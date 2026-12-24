@@ -20,13 +20,19 @@ export type Clause = {
 /** `detail` is a sentence about this case, shown after the rule's own message. */
 export type Finding = { control?: string; feature?: string; datum?: string; detail?: string }
 
+/** What the puzzle can work out about a drawing, beyond what every puzzle can. */
+export type Able = {
+  /** What a hole does when its frame names the three flat datums in another order than the part seats in. */
+  anyOrder?: boolean
+}
+
 export type Rule = {
   id: string
   kind: RuleKind
   /** Plain words, written for this project. Never quoted from the standard. */
   message: string
   clause: Clause
-  find: (part: Part) => Finding[]
+  find: (part: Part, able: Able) => Finding[]
   /** Run as tests. A valid example must pass every rule, not only this one. */
   examples: { valid: Part[]; invalid: Part[] }
 }

@@ -47,6 +47,8 @@ export function createJudge(problem: Problem): (drawing: Part) => Verdict {
     if (hits.length) throw new Error(`${part.id} breaks ${hits.map((h) => h.rule).join(', ')}`)
   }
 
+  const able = { anyOrder: requirements.every((r) => r.type === 'lines-up') }
+
   const checksFor = (drawing: Part) => {
     const parts = new Map([...fixed, drawing].map((p) => [p.id, p]))
     return requirements.map((r) => prepareCheck(r, parts))
@@ -64,7 +66,7 @@ export function createJudge(problem: Problem): (drawing: Part) => Verdict {
   const known = requirements.every((r) => r.type === 'center-distance') ? new Map<string, Verdict>() : undefined
 
   return (drawing) => {
-    const rules = checkDrawing(drawing)
+    const rules = checkDrawing(drawing, able)
     if (rules.length) return { outcome: 'sent-back', rules }
     if (!known) return judge(drawing)
     const meaning = meaningOf(drawing, player.feature)

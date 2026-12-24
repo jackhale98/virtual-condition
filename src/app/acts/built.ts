@@ -1,6 +1,6 @@
 import { type Part, releaseSteps } from '../../engine'
 import type { Puzzle } from '../../puzzle/load'
-import { layersOf } from '../../parts/built'
+import { layersOf, openingsOf } from '../../parts/built'
 import { type GearPair, isKit } from '../../parts/machines'
 import { type BuiltSeat, makeBuiltFilm } from '../../stage/built-film'
 import { boreSliders } from './bore'
@@ -25,7 +25,7 @@ export function builtPlan(part: Part, feature: string, machine?: GearPair): Buil
   const axis = datum && letterOf(datum.id)
   const at = (id: string) => bores.findIndex((b) => b.id === id)
   return {
-    body: { layers, size: [w, h], thickness: middle(thickness), bores }, own, from: datum && from,
+    body: { layers, size: [w, h], thickness: middle(thickness), bores, openings: openingsOf(part) }, own, from: datum && from,
     letters: { face, long, end, ...(axis !== undefined && { axis }) },
     pair: machine && { machine, from: at(machine.bores[0]), to: at(machine.bores[1]) },
   }

@@ -55,15 +55,18 @@ const layer = z.union([
   z.strictObject({ corners: z.array(z.tuple([z.number(), z.number(), z.number().nonnegative()])).min(3), ...heights }),
   z.strictObject({ round: place, radius: z.number().positive(), ...heights }),
 ])
+const single = z.string().regex(/^[A-H]$/, 'One letter, such as A')
 const part = z.discriminatedUnion('use', [
   /**
-   * A flat part of any shape, on face A with sides B and C against stops. See `src/parts/built.ts`. `profile` is for
+   * A flat part of any shape, on face A with sides B and C against stops. See `src/parts/built.ts`. `letters` gives them
+   * other names, for a part that does not seat in the order of the alphabet. `profile` is for
    * every surface without a frame of its own, and a bore can be a datum for the others. With `face`, the frames on the
    * seating face or on the thickness are the player's. `openings` are only drawn: each is a diameter, from one height
    * above the seating face to another.
    */
   z.strictObject({
     use: z.literal('built'), thickness: range, layers: z.array(layer).min(1), profile: z.number().positive(),
+    letters: z.strictObject({ face: single, long: single, end: single }).optional(),
     bores: z.record(z.string(), z.strictObject({ at: place, size: range, datum: z.string().regex(/^[D-H]$/, 'A letter after C').optional(), controls: controls.optional() })).default({}),
     openings: z.array(z.strictObject({ at: place, size: z.number().positive(), ...heights })).optional(),
     face: z.strictObject({ controls: controls.optional() }).optional(),
@@ -108,10 +111,14 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('disc-brake') }),
   /** Its head is a `built` part with a pocket over each cylinder. It needs `max_gap`. */
   z.strictObject({ use: z.literal('piston-engine') }),
+  /** For a `built` bracket with `lines_up`. Three of them sit on the ribs of a wing, and an aileron hangs on the pin through them. */
+  z.strictObject({ use: z.literal('aileron') }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
   z.strictObject({ center_distance: z.strictObject({ part: z.string(), from: z.string(), to: z.string(), limit }) }),
+  /** Three of the same part stand in a row, each seated on its own datums, and one straight pin of this size goes through this hole in all of them. */
+  z.strictObject({ lines_up: z.strictObject({ part: z.string(), feature: z.string(), pin: limit }) }),
   z.strictObject({ assembles: pair }),
   /** The same part twice means that both plates are made to its drawing. */
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
@@ -165,7 +172,10 @@ export const puzzleFile = z.strictObject({
     tools: z.array(characteristic),
     /** Whether the player also sets the size limits. The part's own limits are then only where they start. */
     sets_size: z.boolean().optional(),
-  }).refine((p) => p.tools.length > 0 || p.sets_size, 'The player needs a tool, or the size limits to set'),
+    /** The one thing the player can change, where the rest of the frame is agreed already. It then needs `starts_from`. */
+    only: z.literal('datums').optional(),
+  }).refine((p) => p.tools.length > 0 || p.sets_size, 'The player needs a tool, or the size limits to set')
+    .refine((p) => !p.only || (p.tools.length === 1 && !p.sets_size), 'Where only the datums can be changed, there is one tool and no size to set'),
   must_hold: z.array(requirement).min(1),
   machine: machine.optional(),
   batch,

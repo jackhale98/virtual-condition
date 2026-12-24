@@ -131,6 +131,7 @@ a { color: inherit; }
 .frame-editor .datums { display: flex; gap: 2px; }
 .frame-editor .cell { min-width: 46px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 0 5px; background: var(--white); }
 .frame-editor .cell.value { width: 78px; padding: 0; }
+.frame-editor .cell.fixed { padding: 0 12px; background: #e9e2d2; color: var(--ink); }
 .frame-editor button.cell:hover { background: #e4e8f3; }
 .frame-editor .off { color: rgb(107 74 54 / 0.95); background: var(--white) repeating-linear-gradient(-45deg, transparent 0 6px, rgb(107 74 54 / 0.1) 6px 7px); }
 .nothing { opacity: 0.8; }

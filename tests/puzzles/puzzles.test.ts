@@ -5,7 +5,8 @@ import { checkFolder, handbookPages, puzzleFolders } from '../../tools/files'
 describe('puzzles', () => {
   it.each(puzzleFolders())('%s has nothing to put right', (folder) => {
     expect(checkFolder(folder).problems).toEqual([])
-  })
+    // The robot wrist tries 106,623 answers, which takes 17 s alone and over 30 s on a busy computer.
+  }, 90_000)
 })
 
 describe('handbook pages', () => {

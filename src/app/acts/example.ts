@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, roundPart, tappedPart, turnedShaft, twoBores } from '../../handbook/load'
-import type { BoreExample, BoresExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, roundPart, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, HolesExample, OrderExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -17,6 +17,9 @@ import { builtExampleWords } from './built-words'
 import { edgeSliders, lettersOn, usualEdge } from './edge'
 import { edgeNotes } from './edge-words'
 import { boltedWords, exampleWords } from './holes-words'
+import { pushedPlan } from './mount'
+import { seatsOf, usualMount } from './mount-live'
+import { orderWords } from './mount-words'
 import { plugPlan, plugShapeFor, plugSliders, usualPlug } from './plug'
 import { plugExampleWords } from './plug-words'
 import { screwPlan, screwShapeFor, usualScrews } from './screws'
@@ -40,7 +43,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'pushed' in example ? orderOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -130,6 +133,24 @@ function boresOn(example: BoresExample): Example {
       return {
         part, slider: { kind: 'part', ...(slider as Slider) }, words: builtExampleWords(distance, foundBy(part, 'second', plan).how, plan.letters.axis ?? ''),
         scene: { kind: 'built', plan, shape, mode: 'live', part, feature: 'second', made, view: 'place', alone: true },
+      }
+    },
+  }
+}
+
+function orderOn(example: OrderExample): Example {
+  const whole = pushedPlate(example)
+  const plan = pushedPlan(whole, 'hole', example.pushed.size.min)
+  const written = (part: Part) => axisFrames(part, 'hole').position?.datums.map((d) => d.letter).join(', ') ?? ''
+  const ends = [written(whole), written(pushedPlate(example, true))] as const
+  return {
+    feature: 'hole', modifiers: false, start: { value: 0, modifier: undefined },
+    show(value) {
+      const part = pushedPlate(example, value > 0.5)
+      const readout = ends[value > 0.5 ? 1 : 0]
+      return {
+        part, slider: { kind: 'drawing', key: 'order', label: 'Datums in the frame', value, min: 0, max: 1, step: 1, ends, spoken: readout, readout }, words: orderWords(seatsOf(part, 'hole', plan), plan.letters),
+        scene: { kind: 'mount', plan, shape: plan.shape, mode: 'live', part, feature: 'hole', made: { ...usualMount(part, 'hole'), long: 0, reach: 0 }, view: 'measured' },
       }
     },
   }

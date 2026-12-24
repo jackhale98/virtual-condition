@@ -41,9 +41,10 @@ export type Control = {
 
 /**
  * `normal` is the axis the face looks along. z is square to the plate, or along the shaft. `length` is for
- * the sides of a plate, which is how much its errors turn a part that is measured from one of them first.
+ * the sides of a plate. It decides how much an error of the side turns a part that is measured from it first. Where the
+ * corner at its far end is rounded, only `flat` of it touches anything.
  */
-export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z'; length?: number }
+export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z'; length?: number; flat?: number }
 
 /** One or more equal, parallel cylinders at basic locations. A single hole is a pattern of one. */
 export type CylinderPattern = {
@@ -174,6 +175,8 @@ export type Requirement =
   | { type: 'max-offset'; part: string; feature: string; limit: number }
   /** How far the distance between two holes may be from what the drawing gives, at either face. */
   | { type: 'center-distance'; part: string; from: string; to: string; limit: number }
+  /** One straight pin of this size goes through this hole in three of the same part, mounted in a row. */
+  | { type: 'lines-up'; part: string; feature: string; pin: number }
   /** The thinnest wall allowed between a hole and the outside surface around it. */
   | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
   | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)

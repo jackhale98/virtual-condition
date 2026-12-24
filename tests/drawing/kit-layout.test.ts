@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { layoutKit } from '../../src/drawing/kit-layout'
 import type { Box } from '../../src/drawing/layout'
-import { bucketKit, discBrakeKit, reactorKit } from '../../src/parts/machines'
+import { aileronKit, bucketKit, discBrakeKit, reactorKit } from '../../src/parts/machines'
 
 const kits = {
   bucket: bucketKit({ pin: { size: 36, length: 105 }, bushing: { radius: 25, collar: 6, length: 62 }, play: 0.3 }),
   reactor: reactorKit({ tube: 14.2, length: 400 }),
+  wing: aileronKit({ outline: [[-16, 16], [-16, -18], [104, -30], [104, 16]], ledge: 16, spar: 104, straight: 104, high: 24, pin: 12, cut: [{ u: [-16, -6], z: [0, 24] }, { u: [6, 104], z: [0, 24] }] }),
   brake: discBrakeKit({ radius: 100, from: 11.9, to: 12.1, even: 0.03 }),
 }
 const SHEETS: [number, number][] = [[330, 250], [346, 330], [390, 260], [420, 300], [512, 400], [560, 420], [600, 560], [700, 400], [900, 640]]
@@ -31,4 +32,13 @@ describe.each(Object.entries(kits))('the sheet of a %s', (_name, kit) => {
     expect(notes.lines.join(' ')).toBe(kit.sheet.notes.join(' '))
     expect(front.mine).toHaveLength(kit.sheet.mine.length)
   })
+})
+
+it('keeps the view from above on a small sheet where that has names of its own', () => {
+  expect(layoutKit(kits.wing, 440, 340).above).toBeDefined()
+  expect(layoutKit(kits.wing, 440, 340).names.map((n) => n.lines.join(' '))).toEqual(expect.arrayContaining(['Ledge', 'Spar']))
+  // Too small to see anything in, so its names go with it.
+  const { above, names } = layoutKit(kits.wing, 330, 170)
+  expect(above).toBeUndefined()
+  expect(names.map((n) => n.lines.join(' '))).not.toContain('Ledge')
 })

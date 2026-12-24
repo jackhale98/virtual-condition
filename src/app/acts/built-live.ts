@@ -69,7 +69,7 @@ export function builtShapeFor(part: Part, feature: string, { body, from }: Built
 }
 
 /** The state of `exampleState` turns with its phase, so this one makes it point a given way. */
-const phaseToward = ([x, y]: Vec2) => (Math.atan2(y, x) - 0.6) / 0.35
+export const phaseToward = ([x, y]: Vec2) => (Math.atan2(y, x) - 0.6) / 0.35
 
 /** Where the zone of the player's bore is once the other bore has been made, on the part and as drawn. */
 export function zoneOf(part: Part, feature: string, { own, from }: BuiltPlan, shape: BuiltShape, how: Measured, size: number, first: CylinderState | undefined, by: Vec2 = [0, 0], short = false): BuiltZone | undefined {

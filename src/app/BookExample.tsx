@@ -10,6 +10,7 @@ import { edgeDirector } from './acts/edge-bench'
 import { exampleFor } from './acts/example'
 import { holesDirector } from './acts/holes-bench'
 import { pinDirector } from './acts/pin-bench'
+import { mountDirector } from './acts/mount-bench'
 import { plugDirector } from './acts/plug-bench'
 import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
@@ -46,6 +47,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         : scene.kind === 'edge' ? <Picture scene={scene} director={edgeDirector} calm={calm} />
         : scene.kind === 'bore' ? <Picture scene={scene} director={boreDirector} calm={calm} />
         : scene.kind === 'built' ? <Picture scene={scene} director={builtDirector} calm={calm} />
+        : scene.kind === 'mount' ? <Picture scene={scene} director={mountDirector} calm={calm} />
         : scene.kind === 'plug' ? <Picture scene={scene} director={plugDirector} calm={calm} />
         : scene.kind === 'slab' ? <Picture scene={scene} director={slabDirector} calm={calm} />
         : scene.kind === 'screws' ? <Picture scene={scene} director={screwDirector} calm={calm} />

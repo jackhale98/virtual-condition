@@ -11,6 +11,7 @@ import { apart, distanceClosedForm, type Gears, searchDistance, type WorstDistan
 import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
 import { axisControls, runoutFrames, slabFrames, threadDepth } from './inspect'
 import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './round'
+import { rowClosedForm, searchRow, type WorstRow } from './row'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
 import { searchScrews, screwsClosedForm, screwsPass, type Screwed, type WorstScrews } from './screws'
@@ -25,6 +26,7 @@ export type WorstCase =
   | ({ type: 'max-clearance' } & WorstPlay)
   | ({ type: 'max-offset' } & WorstOffset)
   | ({ type: 'center-distance' } & WorstDistance)
+  | ({ type: 'lines-up' } & WorstRow)
   | ({ type: 'min-wall' } & WorstWall)
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
@@ -140,6 +142,20 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         },
       }
     }
+    case 'lines-up': {
+      const { part: id, feature, pin } = requirement
+      const located = bore(id, feature)
+      if (located.frames.length !== 1) throw new Error(`Only a position frame on "${feature}" can be judged for a row of parts`)
+      const row = { bore: located, seat: mountedBy(part(id), feature), pin }
+      return {
+        closedForm: () => rowClosedForm(row),
+        search: () => ({ type: 'lines-up', ...searchRow(row) }),
+        // It has to leave the pin its room where that belongs, because the next part may be off the other way.
+        works: (state) => state.kind === 'cylinders'
+          ? state.cylinders.every(({ size, ends }) => ends.every((end) => size / 2 - Math.hypot(...end) >= pin / 2 - EPSILON))
+          : wrongState(state),
+      }
+    }
     case 'min-wall': {
       const { limit } = requirement
       const outer = requireFeature(part(requirement.part), requirement.outer, 'cylinders')
@@ -213,13 +229,18 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
   }
 }
 
-/** How a hole is measured when that is not in the order its part seats in. */
+/** How a hole is measured, on a part that seats on its face, a long side and an end. A face that its frame leaves out only stops what no longer matters, so it comes last. */
+function mountedBy(part: Part, featureId: string): Reseated {
+  const letters = onlySegment(part, featureId, 'position').datums.map((d) => d.letter)
+  const [sides, named, seated, center] = [sidesOf(part), axesOf(part, letters), axesOf(part, part.seating), requireFeature(part, featureId, 'cylinders').centers[0]]
+  if (!sides || !named || !seated || !center) throw new Error(`${part.id} cannot be measured from ${letters.join('|')} yet`)
+  return { sides, order: [...named, ...seated.filter((axis) => !named.includes(axis))], center }
+}
+
+/** The same, but nothing when that is the order it seats in. */
 function reseatedBy(part: Part, featureId: string): Reseated | undefined {
   const letters = onlySegment(part, featureId, 'position').datums.map((d) => d.letter)
-  if (letters.join() === part.seating.slice(0, letters.length).join()) return undefined
-  const [sides, order, center] = [sidesOf(part), axesOf(part, letters), requireFeature(part, featureId, 'cylinders').centers[0]]
-  if (!sides || !order || !center) throw new Error(`${part.id} cannot be measured from ${letters.join('|')} yet`)
-  return { sides, order, center }
+  return letters.join() === part.seating.slice(0, letters.length).join() ? undefined : mountedBy(part, featureId)
 }
 
 function patternOn(part: Part, material?: CylinderPattern['material']): CylinderPattern {

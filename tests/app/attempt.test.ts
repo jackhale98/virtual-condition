@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { change, type History, start } from '../../src/app/attempt'
+import { change, type History, start, swapped } from '../../src/app/attempt'
 
 const run = (...actions: Parameters<typeof change>[1][]): History => actions.reduce(change, start({}))
 
@@ -60,5 +60,19 @@ describe('editing the drawing', () => {
     const slide = (value: number) => ({ type: 'edit', frame: 'position', set: { value }, gesture: 'slide' }) as const
     const after = run({ type: 'place', frame: 'position', attach: 'size' }, slide(0.4), slide(0.3), { type: 'settle' }, slide(0.2), slide(0.1))
     expect(change(after, { type: 'undo' }).present.position?.value).toBe(0.3)
+  })
+})
+
+describe('datums that can only change places', () => {
+  const of = (...letters: string[]) => letters.map((letter) => ({ letter }))
+
+  it('swaps a letter with the box it was in, so that no letter is there twice', () => {
+    expect(swapped(of('A', 'B', 'C'), 1, 'C')).toEqual(of('A', 'C', 'B'))
+    expect(swapped(of('A', 'B', 'C'), 2, 'A')).toEqual(of('C', 'B', 'A'))
+  })
+
+  it('takes a letter that is not there yet as it is, and leaves one that is there already', () => {
+    expect(swapped(of('A', 'B'), 1, 'D')).toEqual(of('A', 'D'))
+    expect(swapped(of('A', 'B', 'C'), 0, 'A')).toEqual(of('A', 'B', 'C'))
   })
 })

@@ -56,6 +56,10 @@ export type ReleaseStep =
   | { kind: 'fit-gears' }
   /** They run, or fail to. Then the distance between them is measured. */
   | ({ kind: 'run' | 'distance' } & DistanceResult)
+  /** Three of the worst legal parts are put where they are used. */
+  | { kind: 'mount' }
+  /** One straight pin goes through all three, or stops at the second. Then all of it is cut open. */
+  | ({ kind: 'line-up' | 'line-section' } & RowResult)
   /** The worst legal hole, against the thinnest wall allowed around it. */
   | ({ kind: 'wall' | 'wall-section' } & WallResult)
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
@@ -89,6 +93,8 @@ export type SweepResult = { variation: number; limit: number; margin: number }
 export type ThicknessResult = { thick: number; from: number; to: number; margin: number }
 /** `distance` is between two axes that should be `basic` apart, within `limit` either way. */
 export type DistanceResult = { distance: number; basic: number; limit: number; margin: number }
+/** `fits` is the largest pin that goes through all three. */
+export type RowResult = { fits: number; pin: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
 /** How far the indicator moved, against the value in the frame. */
 export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
@@ -112,9 +118,12 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
     case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'center-distance': {
       const result: DistanceResult = { distance: worst.distance, basic: worst.basic, limit: worst.limit, margin }
-      const order = controlsOn(drawing, featureId).find((c) => c.characteristic === 'position')?.segments[0]?.datums.map((d) => d.letter)
       // Inspection holds the part by the datums in the player's own frame, and passes it. Then it has to work.
-      return [...seats(drawing, order), { kind: 'fit-gears' }, { kind: 'run', ...result }, { kind: 'distance', ...result }, ...scrap]
+      return [...seats(drawing, orderOf(drawing, featureId)), { kind: 'fit-gears' }, { kind: 'run', ...result }, { kind: 'distance', ...result }, ...scrap]
+    }
+    case 'lines-up': {
+      const result: RowResult = { fits: worst.pin + margin, pin: worst.pin, margin }
+      return [...seats(drawing, orderOf(drawing, featureId)), { kind: 'mount' }, { kind: 'line-up', ...result }, { kind: 'line-section', ...result }, ...scrap]
     }
     case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
     case 'max-gap': return [...seats(drawing).slice(0, 1), ...twice('gap', { gap: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
@@ -125,6 +134,8 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
   }
 }
 
+/** The datums in the player's own position frame, in its order. */
+const orderOf = (drawing: Part, id: string) => controlsOn(drawing, id).find((c) => c.characteristic === 'position')?.segments[0]?.datums.map((d) => d.letter)
 const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, id); return f?.kind === 'cylinders' && f.centers.length > 1 }
 const seats = (drawing: Part, order?: readonly string[]) => seatingSteps(drawing, order).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 

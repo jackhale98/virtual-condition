@@ -1,7 +1,7 @@
 import { parse } from 'yaml'
 import type { Part } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
-import { housingWithTwoBores } from '../parts/built'
+import { builtPart, housingWithTwoBores } from '../parts/built'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -9,7 +9,7 @@ import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type BoresExample, type EdgeExample, type HolesExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type HolesExample, type OrderExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -36,6 +36,17 @@ export function boredPart({ bore, callout }: BoreExample, change: { modifier?: '
 
 /** The housing with two bores on a page. The first one is datum D. */
 export const twoBores = ({ bores, callout }: BoresExample): Part => housingWithTwoBores({ id: 'housing', ...bores, controls: toControls(callout, 'second') })
+
+/** The plate on a page that is pushed against its stops, with the last two letters of its frame swapped or not. */
+export function pushedPlate({ pushed: { plate: [w, h], hole, size }, callout }: OrderExample, swapped = false): Part {
+  const { position, ...rest } = callout
+  const [first, ...others] = position?.datums ?? []
+  const datums = first && swapped ? [first, ...others.toReversed()] : position?.datums ?? []
+  return builtPart({
+    id: 'plate', thickness: { min: 21.8, max: 22.2 }, profile: 0.6, layers: [{ corners: [[0, 0, 0], [w, 0, 6], [w, h, 6], [0, h, 6]], from: 0, to: 22 }],
+    bores: [{ id: 'hole', at: hole, size, controls: toControls({ ...rest, ...(position && { position: { ...position, datums } }) }, 'hole') }],
+  })
+}
 
 /** The plate with tapped holes on a page, with another tolerance or another height for its zone. */
 export function tappedPart({ screws: { thread }, callout }: ScrewExample, change: { value?: number; projected?: number } = {}): Part {
@@ -88,6 +99,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
   'pin' in example ? { part: loosePin(example.pin.size), feature: 'pin' }
     : 'bore' in example ? { part: boredPart(example), feature: 'bore' }
     : 'bores' in example ? { part: twoBores(example), feature: 'second' }
+    : 'pushed' in example ? { part: pushedPlate(example), feature: 'hole' }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

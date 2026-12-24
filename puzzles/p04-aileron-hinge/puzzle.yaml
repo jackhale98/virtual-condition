@@ -1,0 +1,59 @@
+id: p04-aileron-hinge
+title: Aileron hinge
+standard: ASME-Y14.5-2018
+teaches: [datum-order, datum-reference-frame]
+brief: One long pin has to go through three of these brackets on a wing. Every bracket passes inspection, but the pin won't go in. The numbers are agreed. Only the datums can still change.
+
+parts:
+  hinge-bracket:
+    use: built
+    # Letters are only names. The bracket sits on face A first, then against its long side C, and then against its end B.
+    letters: { face: A, long: C, end: B }
+    thickness: [23.9, 24.1]
+    profile: 0.6
+    layers:
+      - { corners: [[0, 0, 0], [120, 0, 16], [120, 34, 16], [66, 46, 10], [0, 46, 3]] }
+    bores:
+      pin-hole: { at: [104, 16], size: [12.1, 12.15] }
+    openings:
+      # They only make it lighter.
+      - { at: [24, 23], size: 24 }
+      - { at: [54, 22], size: 18 }
+      - { at: [78, 20], size: 12 }
+
+player:
+  part: hinge-bracket
+  feature: pin-hole
+  tools: [position]
+  only: datums
+
+must_hold:
+  - lines_up: { part: hinge-bracket, feature: pin-hole, pin: 12 }
+machine: { use: aileron }
+
+# Simulated brackets used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 4, size: [12.1, 12.15], location_spread: 0.02, tilt_spread: 0.01 }
+
+# A colleague put the letters in the order of the alphabet.
+starts_from: { position: { value: 0.1, modifier: M, datums: [A, B, C] } }
+reference: { position: { value: 0.1, modifier: M, datums: [A, C, B] } }
+
+# margin is the largest pin that goes through three of the worst legal brackets, less the pin there is.
+expect:
+  # What the colleague drew. Each bracket takes the pin by itself, but its short end decided which way it points.
+  - { answer: { position: { value: 0.1, modifier: M, datums: [A, B, C] } }, outcome: jams, margin: -0.12235299 }
+  # The long side first. It points the right way, but the hole leans with that side.
+  - { answer: { position: { value: 0.1, modifier: M, datums: [C, A, B] } }, outcome: jams, margin: -0.05 }
+  - { answer: { position: { value: 0.1, modifier: M, datums: [C, B, A] } }, outcome: jams, margin: -0.07071068 }
+  # The short end first.
+  - { answer: { position: { value: 0.1, modifier: M, datums: [B, A, C] } }, outcome: jams, margin: -0.12640906 }
+  - { answer: { position: { value: 0.1, modifier: M, datums: [B, C, A] } }, outcome: jams, margin: -0.17378956 }
+  # Two sides are enough to hold the hole, but not the way that it is used.
+  - { answer: { position: { value: 0.1, modifier: M, datums: [C, B] } }, outcome: jams, margin: -0.07071068 }
+  - { answer: { position: { value: 0.1, modifier: M, datums: [A, C] } }, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Send the drawing as it is, and look at how the three brackets sit on the wing. Do they all point the same way?
+  - A short side can only point a long part roughly. Which of its two sides decides which way the bracket points on the wing?
+  - The first letter in the frame is the first thing that the bracket sits on when it is measured. The wing has an order too.

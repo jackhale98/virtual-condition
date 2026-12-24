@@ -17,7 +17,7 @@ export type DrawingProps = {
   sizable?: boolean
   /** Whether the player can put frames on it. Without that, the size is all there is to change. */
   framed?: boolean
-  onAttach?: (to: AttachPoint) => void
+  onAttach?: ((to: AttachPoint) => void) | undefined
   onSelect?: (control: string) => void
   /** Called when a locked frame is picked, to see on the part what it allows. */
   onLook?: (control: string) => void

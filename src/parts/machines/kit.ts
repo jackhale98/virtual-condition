@@ -44,6 +44,8 @@ export type Now = {
   face?: ((turn: number) => number) | undefined
   /** How thick something of this size is drawn, because errors are drawn larger than they are. */
   drawn?: ((size: number) => number) | undefined
+  /** Of a pin through several parts: where it has to go down, as drawn, how many of them it gets through where it does not fit, and how far into the next one, from 0 to 1. */
+  line?: { at: Vec2; through: number; deep?: number } | undefined
 }
 
 /** Where a group is, against where its pieces were drawn. `turn` is in radians. */
@@ -63,13 +65,13 @@ export type KitSheet = {
   about: string
   /** How much of it to draw: cut open from the front, and from above, looking down at one height. */
   front: { u: Vec2; z: Vec2 }
-  above?: { v: Vec2; z: number } | undefined
+  above?: { v: Vec2; z: number; /** The player's part in it, as outlines, where that is not just round. */ mine?: readonly (readonly Vec2[])[] } | undefined
   /** What the player's part goes into, where the machine itself does not draw it. */
   also?: readonly Piece[]
   /** The player's part, as boxes in the front view: from and to across, then up. */
   mine: readonly { u: Vec2; z: Vec2 }[]
-  /** What is what, in the front view, with any size of the machine itself. */
-  names: readonly { text: string; at: Vec2; mine?: boolean }[]
+  /** What is what, in the front view, with any size of the machine itself. With `above`, in the view from above, across and then away. */
+  names: readonly { text: string; at: Vec2; mine?: boolean; above?: boolean }[]
   /** Where long things are broken off, because they are drawn shorter than they are: at what height, and from where to where. */
   breaks?: readonly { z: number; u: Vec2 }[]
   /** What it needs. */
@@ -88,6 +90,8 @@ export type Kit = {
    * far above that it waits, and how long it is drawn. `wall` is how thick the opening's wall is, where that has no sheet.
    */
   holds: { foot: number; low: number; waits: number; long: number; wall?: number }
+  /** Where it takes more than one of the same part, how high the foot of each of them stands. */
+  feet?: readonly number[]
   /** How much of the bench it needs, across the view and in depth. */
   room: { wide: number; deep: number }
   /** Groups that come in from the left. The others come from the right. */

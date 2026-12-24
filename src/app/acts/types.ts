@@ -1,13 +1,15 @@
-import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstScrews, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
-import type { GearPair } from '../../parts/machines'
+import type { GearPair, Kit } from '../../parts/machines'
 import type { BuiltPose } from '../../stage/built-film'
 import type { BuiltZone } from '../../stage/built-scenery'
 import type { BuiltBody, BuiltShape } from '../../stage/built-shape'
 import type { EdgeLines, EdgePose } from '../../stage/edge-film'
 import type { EdgeShape } from '../../stage/edge-shape'
 import type { Exaggeration } from '../../stage/exaggerate'
+import type { MountPose } from '../../stage/mount-film'
+import type { MountShape } from '../../stage/mount-shape'
 import type { PlugPose } from '../../stage/plug-film'
 import type { PlugShape } from '../../stage/plug-shape'
 import type { ShaftPose } from '../../stage/shaft-film'
@@ -124,7 +126,11 @@ export type BuiltPlan = {
 }
 export type BuiltScene = { kind: 'built'; plan: BuiltPlan; shape: BuiltShape } & (Live | (Release<BuiltPose> & { worst: WorstDistance; /** The player's own zone, around the axis in it. */ zone: BuiltZone | undefined }))
 
-export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene
+/** One bracket of a row, the hole that one pin goes through in all of them, and what they are on. */
+export type MountPlan = { shape: MountShape; letters: PlateLetters; /** Left out in the handbook, where nothing is made. */ machine?: Kit | undefined }
+export type MountScene = { kind: 'mount'; plan: MountPlan; shape: MountShape } & (Live | (Release<MountPose> & { worst: WorstRow; zone: number }))
+
+export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

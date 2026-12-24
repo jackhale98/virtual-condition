@@ -106,6 +106,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     return control ? act.viewOf(control.characteristic, true, control.target.feature) : home
   }
   const tools = player.tools as readonly FrameName[]
+  /** Whether everything but the datums is agreed already. */
+  const agreed = player.only === 'datums'
   /** The size limits, where the player may set them, and where they started. */
   const thick = ofThickness(puzzle)
   const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, thick ? 'slab' : 'cylinders').size
@@ -231,6 +233,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const advice = placing.frame ? act.whereTo
     : placing.attach ? `Now pick a control for the ${act.placeName(placing.attach)}.`
     : sizing ? 'Type the size limits, or slide them. The drawing changes as you go.'
+    : agreed ? `${theirs ? 'A colleague drew this. ' : ''}You can only change the datums. Press one in the frame.`
     : !placed.length ? 'Pick a control below, then where it goes.'
     : `${theirs ? 'A colleague drew this. ' : ''}Change any box, or pick ${nameOf(current ?? placed[0] ?? 'position')} again to move it.`
 
@@ -252,7 +255,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const editor = (
     <div className="panel">
       {arrangement !== 'wide' && help}
-      <div className="tools" role="group" aria-label="Controls">
+      {!agreed && <div className="tools" role="group" aria-label="Controls">
         {size && (
           <button type="button" className="tool" aria-pressed={sizing && !placing.frame && !placing.attach} onClick={() => { setPlacing({}); setSheet('own'); setPicked('size') }}>
             {thick ? <ThicknessIcon /> : <span className="size-sign" aria-hidden="true">⌀</span>}{thick ? 'Thickness' : 'Size'}
@@ -265,13 +268,13 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         ))}
         {besideTool && count}
         {current && <button type="button" className="tool plain" onClick={() => { send({ type: 'remove', frame: current }) }}>Remove</button>}
-      </div>
+      </div>}
       <div className="editor-row">
         {!besideTool && count}
         {sizing && size
           ? <SizeEditor size={size} thick={thick} send={send} />
           : current && frame
-          ? <FrameEditor name={current} frame={frame} letters={letters} send={send} onRead={readPage} tapped={tapped} />
+          ? <FrameEditor name={current} frame={frame} letters={letters} send={send} onRead={readPage} tapped={tapped} agreed={agreed} />
           : <span className="frame-empty">No frame yet</span>}
       </div>
     </div>
@@ -282,7 +285,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const settle = (on: boolean) => { if (on) dispatch({ type: 'settle' }) }
   const rules = (
     <div className="rules">
-      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === problem.player.part))} thick={thick} small={small} send={send} /> : <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
+      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === problem.player.part))} thick={thick} small={small} send={send} /> : !agreed && <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
         disabled={!frame} spoken={`${formatMm(frame?.value ?? 0)} millimetres`}
         readout={frame && current ? <MmEntry className="readout" label={`${toleranceName ?? ''}, typed`} value={frame.value} onChange={(value) => { send({ type: 'edit', frame: current, set: { value }, gesture: 'type' }) }} /> : <span className="reading">–</span>}
         onChange={(value) => { if (current) send({ type: 'edit', frame: current, set: { value }, gesture: `slide-${heldMax === undefined ? 'key' : 'hold'}` }) }}
@@ -380,7 +383,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <main className={`table${film ? ' playing' : ''}`}>
         <div className="bench-side">{benchView}</div>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} machine={machine} feature={feature} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={attach}
+          <Sheet own={own} mate={mate} machine={machine} feature={feature} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={agreed ? undefined : attach}
             help={arrangement === 'wide' && help}
             onLook={(id) => { setLarge(false); setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
             onSelect={(id) => { const name = tools.find((t) => id === `${t}-${feature}`); setPicked(name); setView(name ? act.viewOf(name, false) : home); setPlacing({}) }}>

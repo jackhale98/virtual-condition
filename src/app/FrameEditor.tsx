@@ -1,5 +1,7 @@
+import { formatMm } from '../drawing/format'
 import { ModifierIcon, SymbolIcon } from '../drawing/symbols'
-import type { Change, FrameName, FrameSpec } from './attempt'
+import { usualForm } from '../puzzle/load'
+import { type Change, type FrameName, type FrameSpec, swapped } from './attempt'
 import { Choice, Option } from './Choice'
 import { MmEntry } from './Entry'
 
@@ -13,11 +15,12 @@ export const nameOf = (frame: FrameName): string => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void; onRead: (page: string) => void; /** Whether the frame is on tapped holes, where its zone can stand above the face. */ tapped?: boolean }
+type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (change: Change) => void; onRead: (page: string) => void; /** Whether the frame is on tapped holes, where its zone can stand above the face. */ tapped?: boolean; /** Whether everything but the datums is agreed already. */ agreed?: boolean }
 
 /** The feature control frame the player is working on, large enough to use with a finger. */
-export function FrameEditor({ name, frame, letters, send, onRead, tapped = false }: Props) {
-  const { value, modifier, datums, diameter = false, unequal, projected } = frame
+export function FrameEditor({ name, frame, letters, send, onRead, tapped = false, agreed = false }: Props) {
+  // A frame from a puzzle file says nothing of the ⌀ where it is as usual.
+  const { value, modifier, datums, diameter = usualForm(name).diameter, unequal, projected } = frame
   const moved = unequal !== undefined
   const raised = projected !== undefined
   const set = (changes: Extract<Change, { type: 'edit' }>['set'], gesture?: string) => { send({ type: 'edit', frame: name, set: changes, ...(gesture && { gesture }) }) }
@@ -27,6 +30,7 @@ export function FrameEditor({ name, frame, letters, send, onRead, tapped = false
   return (
     <div className="frame-editor" role="group" aria-label={`${nameOf(name)} frame`}>
       <button type="button" className="cell about" aria-label={`What is ${name}?`} title={`What is ${name}?`} onClick={() => { onRead(name) }}><SymbolIcon of={name} size={30} /></button>
+      {agreed ? <span className="cell fixed">{diameter && '⌀'}{formatMm(value)}{modifier && <ModifierIcon letter={modifier} />}</span> : <>
       <button type="button" className={`cell${diameter ? '' : ' off'}`} aria-pressed={diameter} aria-label="Diameter symbol" title="Diameter symbol" onClick={() => { set({ diameter: !diameter }) }}>⌀</button>
       <MmEntry className="cell value" label={`${nameOf(name)} tolerance in mm`} value={value} onChange={(v) => { set({ value: v }, 'type') }} />
       <Choice label={`Material condition: ${TOLERANCE.find(([m]) => m === modifier)?.[1] ?? ''}`} className={`cell${modifier ? '' : ' off'}`} face={icon(modifier)}>
@@ -43,14 +47,15 @@ export function FrameEditor({ name, frame, letters, send, onRead, tapped = false
       {moved && <MmEntry className="cell value" label="How much of the tolerance is outside the true profile, in mm" value={unequal} onChange={(v) => { set({ unequal: v }, 'type-unequal') }} />}
       {name === 'position' && (tapped || raised) && <button type="button" className={`cell${raised ? '' : ' off'}`} aria-pressed={raised} aria-label="Projected tolerance zone" title="Projected tolerance zone" onClick={() => { set({ projected: raised ? undefined : 5 }) }}><ModifierIcon letter="P" /></button>}
       {raised && <MmEntry className="cell value" label="How far the zone stands above the face, in mm" value={projected} onChange={(v) => { set({ projected: v }, 'type-projected') }} />}
+      </>}
       {/* They go on to a second row together. */}
       <span className="datums">
         {datums.map((datum, i) => (
           <Choice key={i} label={`Datum ${datum.letter}`} className="cell" face={<>{datum.letter}{datum.boundary && <ModifierIcon letter={datum.boundary} size={24} />}</>}>
             {(close) => (
               <>
-                <span className="option-row">{letters.map((letter) => <Option key={letter} on={letter === datum.letter} onPick={() => { setDatum(i, { ...datum, letter }) }}>{letter}</Option>)}</span>
-                {BOUNDARY.map(([m, words]) => (
+                <span className="option-row">{letters.map((letter) => <Option key={letter} on={letter === datum.letter} onPick={() => { if (agreed) { set({ datums: swapped(datums, i, letter) }); close() } else setDatum(i, { ...datum, letter }) }}>{letter}</Option>)}</span>
+                {!agreed && BOUNDARY.map(([m, words]) => (
                   <Option key={words} on={m === datum.boundary} onPick={() => { setDatum(i, { letter: datum.letter, ...(m && { boundary: m }) }); close() }}>{icon(m)}{words}</Option>
                 ))}
                 <Option onPick={() => { setDatum(i); close() }}>Remove datum</Option>
@@ -60,7 +65,7 @@ export function FrameEditor({ name, frame, letters, send, onRead, tapped = false
         ))}
         {datums.length < 3 && (
           <Choice label="Add a datum" className="cell off" face={<span className="add">+</span>}>
-            {(close) => <span className="option-row">{letters.map((letter) => <Option key={letter} onPick={() => { set({ datums: [...datums, { letter }] }); close() }}>{letter}</Option>)}</span>}
+            {(close) => <span className="option-row">{letters.filter((l) => !agreed || !datums.some((d) => d.letter === l)).map((letter) => <Option key={letter} onPick={() => { set({ datums: [...datums, { letter }] }); close() }}>{letter}</Option>)}</span>}
           </Choice>
         )}
       </span>

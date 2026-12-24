@@ -21,4 +21,4 @@ mixed_up:
     but: Real sides are never quite square. The one named first gets the better contact, so swapping two letters moves the zone.
   - with: The surface itself
     but: The real surface is the datum feature. The datum is the perfect plane that it rests against.
-see: [profile-of-a-surface, position]
+see: [datum-order, profile-of-a-surface, position]

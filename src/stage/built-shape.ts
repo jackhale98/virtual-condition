@@ -1,5 +1,5 @@
-import type { CylinderState, Layer, SizeLimits, Vec2 } from '../engine'
-import { outlineOf } from '../parts/built'
+import type { CylinderState, Layer, Opening, SizeLimits, Vec2 } from '../engine'
+import { openingsIn, outlineOf } from '../parts/built'
 import { ring } from './bore-shape'
 import { exaggerate, type ShownCylinder } from './exaggerate'
 
@@ -10,29 +10,36 @@ export type BuiltBody = {
   size: Vec2
   thickness: number
   bores: readonly { id: string; at: Vec2; size: SizeLimits }[]
+  /** Holes that are only drawn. */
+  openings?: readonly Opening[]
 }
 
 /** Heights on the stage in mm, measured from the bench mat. */
 export const BUILT_HEIGHTS = { base: 16, float: 42, stops: 34, crate: 4 } as const
 
 /** One piece of the part on the stage. `bores` go through it. A round one belongs to a bore and is drawn around it. */
-export type Piece = { from: number; to: number; outline: Vec2[]; bores: number[]; round?: { bore: number; radius: number } }
+export type Piece = { from: number; to: number; outline: Vec2[]; bores: number[]; round?: { bore: number; radius: number }; /** Other holes straight through it, which are only drawn. */ open?: ShownCylinder[] }
 
 export type BuiltShape = ReturnType<typeof builtShape>
 
-export function builtShape(body: BuiltBody, factor: number) {
+/** `reference` is the size that is drawn as it is, which is the largest bore itself unless something else has to go through it. */
+export function builtShape(body: BuiltBody, factor: number, reference?: number) {
   const [cx, cy] = [body.size[0] / 2, body.size[1] / 2]
   // Turned so that its two stops stand behind it, as every flat part on this bench is.
   const turn = ([x, y]: Vec2): Vec2 => [y, -x]
   const toStage = ([x, y]: Vec2): Vec2 => turn([x - cx, y - cy])
   const centers = body.bores.map((b) => toStage(b.at))
-  const shows = body.bores.map((b) => exaggerate(factor, b.size.max))
+  const shows = body.bores.map((b) => exaggerate(factor, reference ?? b.size.max))
 
   const pieces = body.layers.map((layer): Piece => {
     const outline = outlineOf(layer).map(toStage)
     const bores = body.bores.flatMap((b, i) => (inside(outlineOf(layer), b.at) ? [i] : []))
     const own = 'round' in layer ? body.bores.findIndex((b) => b.at.join() === layer.round.join()) : -1
-    return { from: layer.from, to: layer.to, outline, bores, ...('round' in layer && own >= 0 && { round: { bore: own, radius: layer.radius } }) }
+    const open = openingsIn(layer, body.openings ?? []).filter((o) => o.from < layer.to && o.to > layer.from).map((o): ShownCylinder => {
+      if (o.from > layer.from || o.to < layer.to) throw new Error(`The opening at ${o.at.join(', ')} ends inside a piece, which this bench cannot show. Split the piece there`)
+      return { top: toStage(o.at), bottom: toStage(o.at), radius: o.radius }
+    })
+    return { from: layer.from, to: layer.to, outline, bores, ...(open.length && { open }), ...('round' in layer && own >= 0 && { round: { bore: own, radius: layer.radius } }) }
   })
 
   /** A bore as drawn. `by` moves the whole of it, in mm on the stage. */

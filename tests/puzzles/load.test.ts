@@ -133,3 +133,68 @@ expect: [{ answer: {}, outcome: jams }]
     expect(openingsOf(answerToPart(loadPuzzle(change(change(HEAD, '[8, 8, 8], [152, 8, 8], [152, 84, 8], [8, 84, 8]', '[20, 8, 8], [152, 8, 8], [152, 84, 8], [20, 84, 8]'), 'openings:', 'openings:\n      - { at: [10, 46], size: 9 }')), {}))).toHaveLength(3)
   })
 })
+
+describe('a puzzle where only the datums can be changed', () => {
+  const hinge = read('p04-aileron-hinge')
+  const drawn = 'starts_from: { position: { value: 0.1, modifier: M, datums: [A, B, C] } }'
+
+  it('starts from a drawing with everything else on it already', () => {
+    const { player, startsFrom, reference } = loadPuzzle(hinge)
+    expect(player.only).toBe('datums')
+    expect(startsFrom?.position?.datums).toHaveLength(3)
+    expect(startsFrom?.position?.value).toBe(reference.position?.value)
+    expect(() => loadPuzzle(change(hinge, drawn, ''))).toThrow(/starts_from/)
+    expect(() => loadPuzzle(change(hinge, drawn, drawn.replace('0.1', '0.2')))).toThrow(/differ in something else/)
+    expect(() => loadPuzzle(change(hinge, drawn, drawn.replace('modifier: M, ', '')))).toThrow(/differ in something else/)
+  })
+
+  it('expects nothing of an answer that nobody can give', () => {
+    expect(() => loadPuzzle(change(hinge, /value: 0\.1, modifier: M, datums: \[C, A, B\]/, 'value: 0.05, modifier: M, datums: [C, A, B]'))).toThrow(/number 2 under expect/)
+  })
+
+  it('has one frame, and no size to set', () => {
+    expect(() => loadPuzzle(change(hinge, 'tools: [position]', 'tools: [position, perpendicularity]'))).toThrow()
+    expect(() => loadPuzzle(change(hinge, 'only: datums', 'only: datums\n  sets_size: true'))).toThrow()
+  })
+})
+
+describe('a part made from pieces with letters in an order of their own', () => {
+  const hinge = read('p04-aileron-hinge')
+  const { reference: part } = loadPuzzle(hinge).problem
+
+  it('seats in the order of its faces, whatever they are called', () => {
+    expect(part.seating).toEqual(['A', 'C', 'B'])
+    expect(part.datumFeatures.map((d) => [d.letter, d.feature])).toEqual([['A', 'face'], ['B', 'end-stop'], ['C', 'long-stop']])
+    const frames = (feature: string) => part.controls.filter((c) => c.target.feature === feature).map((c) => c.segments[0]?.datums.map((d) => d.letter).join(''))
+    expect([frames('long-stop'), frames('end-stop'), frames('edge')]).toEqual([['A'], ['AC'], ['ACB']])
+  })
+
+  it('says how much of a side is flat before it is rounded', () => {
+    const side = (id: string) => requireFeature(part, id, 'plane')
+    // The corner between the long side and the round end takes 16 of its 120.
+    expect(side('long-stop')).toMatchObject({ length: 120 })
+    expect(side('long-stop').flat).toBeCloseTo(104, 6)
+    const square = requireFeature(loadPuzzle(change(hinge, '[120, 0, 16]', '[120, 0, 0]')).problem.reference, 'long-stop', 'plane')
+    expect('flat' in square).toBe(false)
+  })
+
+  it('cannot give two of them the same letter', () => {
+    expect(() => loadPuzzle(change(hinge, '{ face: A, long: C, end: B }', '{ face: A, long: C, end: C }'))).toThrow(/same letter/)
+  })
+})
+
+describe('three of the same part in a row', () => {
+  const hinge = read('p04-aileron-hinge')
+
+  it('stand in a machine that knows their shape and the pin', () => {
+    const { machine } = loadPuzzle(hinge)
+    if (!machine || !isKit(machine)) throw new Error('No machine')
+    expect(machine.feet).toHaveLength(3)
+    expect(machine.sheet.notes.join(' ')).toContain('⌀12,')
+  })
+
+  it('need a part and a hole that are there', () => {
+    expect(() => loadPuzzle(change(hinge, 'lines_up: { part: hinge-bracket, feature: pin-hole', 'lines_up: { part: hinge-bracket, feature: other'))).toThrow()
+    expect(() => loadPuzzle(change(hinge, '- lines_up: { part: hinge-bracket, feature: pin-hole, pin: 12 }', '- passes_through: { part: hinge-bracket, feature: pin-hole, opening: 13, called: tube }'))).toThrow(/lines_up/)
+  })
+})

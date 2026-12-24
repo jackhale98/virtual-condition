@@ -35,7 +35,7 @@ export function sidesOf(part: Part): Sides | undefined {
     const [frame, ...more] = side ? controlsOn(part, side.id) : []
     if (!side?.length || !frame || more.length > 0 || frame.characteristic !== 'perpendicularity') return undefined
     const { value, datums } = firstSegment(frame)
-    return datums.map((d) => d.letter).join() === part.seating.slice(0, place).join() ? { length: side.length, within: value } : undefined
+    return datums.map((d) => d.letter).join() === part.seating.slice(0, place).join() ? { length: side.flat ?? side.length, within: value } : undefined
   })
   return long && end && { long, end, thickness: part.thickness.max }
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Vec2 } from '../../engine'
 import { circle, FATES, type Flat, isRound, type Kit, type Moves, type Piece, type Place } from '../../parts/machines/kit'
 import { wash } from '../ink'
 import { PartMesh, slideAside } from '../scenery'
@@ -20,7 +21,11 @@ export class KitProps {
   private readonly groups = new Map<string, { holder: THREE.Group; parts: { piece: Piece | Flat; mesh: PartMesh; order: number }[] }>()
   private readonly noise = new THREE.Group()
 
-  constructor(private readonly kit: Kit) {
+  /**
+   * `onto` turns what is to the right and away in the machine's own description onto the bench. Most machines stand
+   * square to the usual view. One whose player's part lies on the bench another way stands as that part does.
+   */
+  constructor(private readonly kit: Kit, private readonly onto: (p: Vec2) => Vec2 = onBench) {
     /** Pieces that move together and look the same are one body, so the lines across its cut face run on from one to the next. */
     const bodies = [...new Set(kit.pieces.map((p) => `${p.moves} ${p.color}`))]
     ;[...kit.pieces, ...(kit.flats ?? [])].forEach((piece, i) => {
@@ -51,8 +56,8 @@ export class KitProps {
     for (const [name, { holder, parts }] of this.groups) {
       const { turn = 0, shift = [0, 0, 0] as Place, color: tint, gone } = moves.groups[name] ?? {}
       const left = this.kit.fromLeft.includes(name)
-      const [px, py] = onBench(this.kit.about?.[name] ?? [0, 0])
-      const [sx, sy] = onBench([shift[0], shift[1]])
+      const [px, py] = this.onto(this.kit.about?.[name] ?? [0, 0])
+      const [sx, sy] = this.onto([shift[0], shift[1]])
       const [c, s] = [Math.cos(turn), Math.sin(turn)]
       slideAside(holder, left ? -aside : aside, shift[2], [px - px * c + py * s + sx, py - px * s - py * c + sy])
       holder.rotation.z = turn
@@ -61,7 +66,7 @@ export class KitProps {
       for (const { piece, mesh, order } of parts) {
         // Whatever is cut open stands still, so the cut is where it would be on the bench.
         if ('outline' in piece) mesh.update([], () => standing(piece))
-        else mesh.update([cut], () => solidOf(piece, cut && behind(cut, 0.02 * (order + 1))))
+        else mesh.update([cut], () => solidOf(piece, this.onto, cut && behind(cut, 0.02 * (order + 1))))
         mesh.paint(color(tint ?? piece.color))
       }
     }
@@ -69,7 +74,7 @@ export class KitProps {
       const bang = moves.bangs?.[i]
       burst.visible = bang !== undefined && bang.hard > 0.02 && aside < 0.01
       if (!bang) return
-      burst.position.set(...onBench([bang.at[0], bang.at[1]]), bang.at[2])
+      burst.position.set(...this.onto([bang.at[0], bang.at[1]]), bang.at[2])
       burst.scale.setScalar(0.7 + 0.6 * bang.hard)
     })
   }
@@ -88,7 +93,7 @@ function standing({ outline, v }: Flat): Solid {
   return { body: body.applyMatrix4(FACING) }
 }
 
-function solidOf({ shape, holes = [], from, to }: Piece, cut: Cut | undefined) {
-  const outline = (isRound(shape) ? circle(shape.at, shape.radius, 72) : shape).map(onBench)
-  return curvedPlate(outline, from, to - from, { holes: holes.map(({ at, radius }) => ({ top: onBench(at), bottom: onBench(at), radius })), cut })
+function solidOf({ shape, holes = [], from, to }: Piece, onto: (p: Vec2) => Vec2, cut: Cut | undefined) {
+  const outline = (isRound(shape) ? circle(shape.at, shape.radius, 72) : shape).map(onto)
+  return curvedPlate(outline, from, to - from, { holes: holes.map(({ at, radius }) => ({ top: onto(at), bottom: onto(at), radius })), cut })
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { entries } from '../../src/app/puzzles'
 import type { Vec2 } from '../../src/engine'
-import { bucketKit, discBrakeKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
-import { crossed, type Fate, FATES, hull, isRound, type Now } from '../../src/parts/machines/kit'
+import { aileronKit, bucketKit, discBrakeKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
+import { crossed, type Fate, FATES, hull, isRound, type Now, type Piece } from '../../src/parts/machines/kit'
 
 const engine = engineKit({
   size: [150, 88], high: 40, gap: 0.08, cylinders: [{ at: [-30, 0], radius: 24 }, { at: [30, 0], radius: 24 }],
@@ -14,15 +14,17 @@ const kits: [string, Kit][] = [
   ['a reactor', reactorKit({ tube: 14.2, length: 400 })],
   ['a brake', discBrakeKit({ radius: 100, from: 11.9, to: 12.1, even: 0.03 })],
   ['an engine', engine],
+  ['a wing', aileronKit({ outline: [[-12, 14], [-12, -20], [90, -20], [90, 14]], ledge: 14, spar: 90, straight: 90, high: 20, pin: 10, cut: [{ u: [-12, -5], z: [0, 20] }, { u: [5, 90], z: [0, 20] }] })],
   // Every machine that is in a puzzle now, with that puzzle's own numbers.
   ...entries.flatMap(({ puzzle }): [string, Kit][] => (puzzle.machine && isKit(puzzle.machine) ? [[puzzle.id, puzzle.machine]] : [])),
 ]
+const under = ([u, v]: Vec2, { shape }: Piece) => (isRound(shape) ? Math.hypot(u - shape.at[0], v - shape.at[1]) <= shape.radius : hull([...shape, [u, v]]).length <= hull(shape).length && hull([...shape, [u, v]]).every((p) => p[0] !== u || p[1] !== v))
 const moments = (fate: Fate): Now[] => Array.from({ length: 61 }, (_, i) => i / 60).flatMap((at) => [
   { start: at, run: 0, fate, top: 60, face: (turn: number) => 10 + Math.cos(turn), drawn: (size: number) => size },
   { start: 1, run: at, fate, top: 60, face: (turn: number) => 10 + Math.cos(turn), drawn: (size: number) => size },
 ])
 
-it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(6) })
+it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(7) })
 
 describe.each(kits)('the pieces of %s', (_name, kit) => {
   const groups = new Set([...kit.pieces, ...(kit.flats ?? [])].map((p) => p.moves))
@@ -81,7 +83,13 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     const { sheet } = kit
     const cut = [...kit.pieces, ...(sheet.also ?? [])].flatMap((p) => crossed(p).map((u) => ({ u, z: [p.from, p.to] as Vec2 })))
     const on = (at: Vec2, list: readonly { u: Vec2; z: Vec2 }[]) => list.some(({ u, z }) => at[0] >= u[0] - 1e-6 && at[0] <= u[1] + 1e-6 && at[1] >= z[0] - 1e-6 && at[1] <= z[1] + 1e-6)
-    for (const { text, at, mine } of sheet.names) {
+    for (const { text, at, mine, above } of sheet.names) {
+      if (above) {
+        // From above, what is under a place is whatever stands there, lower than where the view looks down from.
+        expect(kit.pieces.some((p) => p.from < (sheet.above?.z ?? 0) && under(at, p)), text).toBe(true)
+        expect(on(at, [{ u: sheet.front.u, z: sheet.above?.v ?? [0, 0] }]), text).toBe(true)
+        continue
+      }
       expect(on(at, mine ? sheet.mine : cut), text).toBe(true)
       expect(on(at, [{ u: sheet.front.u, z: sheet.front.z }]), text).toBe(true)
     }
@@ -167,6 +175,37 @@ describe('how an engine shows a gasket that blows', () => {
     for (const { moves, from, shape } of engine.pieces.filter((p) => p.moves.startsWith('bolt') && !isRound(p.shape))) {
       const u = (shape as readonly Vec2[]).reduce((sum, p) => sum + p[0] / 6, 0)
       expect(from + (groups[moves]?.shift?.[2] ?? NaN)).toBeCloseTo(over(u), 6)
+    }
+  })
+})
+
+describe('how a wing shows a pin that does not go in', () => {
+  const [, wing] = kits.find(([name]) => name === 'a wing') ?? []
+  if (!wing) throw new Error('No wing')
+  const tip = Math.min(...wing.pieces.filter((p) => p.moves === 'pin').map((p) => p.from))
+  const heights = (through: number) => Array.from({ length: 200 }, (_, i) => i / 199).flatMap((at) => [{ start: at, run: 0 }, { start: 1, run: at }])
+    .map((now) => tip + (wing.moves({ ...now, fate: 'tight', line: { at: [1, 2], through } }).groups['pin']?.shift?.[2] ?? NaN))
+
+  it('stops it on the bracket that is out of line, and never pushes it in', () => {
+    const tops = (wing.feet ?? []).map((foot) => foot + wing.holds.long).reverse()
+    expect(tops).toHaveLength(3)
+    for (const through of [0, 1]) expect(Math.min(...heights(through))).toBeCloseTo(tops[through] ?? NaN, 6)
+  })
+
+  it('goes down where it is told to, and all the way when it fits', () => {
+    const { groups } = wing.moves({ start: 1, run: 0, fate: 'works', line: { at: [1, 2], through: 3 } })
+    expect(groups['pin']?.shift).toEqual([1, 2, 0])
+  })
+
+  it('swings the aileron both ways, clear of the ribs and the skin', () => {
+    const turns = Array.from({ length: 200 }, (_, i) => wing.moves({ start: 1, run: i / 199, fate: 'works' }).groups['aileron']?.turn ?? 0)
+    expect([Math.min(...turns) < -0.3, Math.max(...turns) > 0.3]).toEqual([true, true])
+    const still = wing.pieces.filter((p) => p.moves === 'wing' || p.moves === 'skin')
+    const moving = wing.pieces.filter((p) => p.moves === 'aileron')
+    const corners = ({ shape }: Piece) => (isRound(shape) ? Array.from({ length: 24 }, (_, i): Vec2 => [shape.at[0] + shape.radius * Math.cos(i / 24 * 2 * Math.PI), shape.at[1] + shape.radius * Math.sin(i / 24 * 2 * Math.PI)]) : shape)
+    for (const turn of turns) for (const piece of moving) for (const [u, v] of corners(piece)) {
+      const at: Vec2 = [u * Math.cos(turn) - v * Math.sin(turn), u * Math.sin(turn) + v * Math.cos(turn)]
+      for (const other of still) if (other.from < piece.to && other.to > piece.from) expect(under(at, other)).toBe(false)
     }
   })
 })

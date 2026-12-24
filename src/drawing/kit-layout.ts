@@ -20,8 +20,8 @@ export type KitLayout = {
 }
 
 const [EDGE, ROW, GAP] = [14, 1.38, 16]
-/** With less than this many pixels for each mm, the view from above is left out so that the other can be larger. */
-const LEAST = 1.05
+/** With less than this many pixels for each mm, the view from above is left out so that the other can be larger. The second is for one that has names of its own in it. */
+const [LEAST, NAMED] = [1.05, 0.7]
 
 /** The sheet of a machine that is made from pieces: cut open from the front, with what each thing is called and what the machine needs. */
 export function layoutKit({ pieces, sheet }: Kit, width: number, height: number): KitLayout {
@@ -34,8 +34,8 @@ export function layoutKit({ pieces, sheet }: Kit, width: number, height: number)
   // Names stand beside the view, on the side that they are nearer to.
   const most = Math.min(text * 8.6, width * 0.26)
   const centre = (front.u[0] + front.u[1]) / 2
-  const named = sheet.names.map((n) => { const lines = wrap(n.text, most, text); return { ...n, mine: n.mine ?? false, lines, wide: Math.max(...lines.map((l) => textWidth(l, text))), left: n.at[0] < centre } })
-  const column = (left: boolean) => Math.max(0, ...named.filter((n) => n.left === left).map((n) => n.wide + GAP))
+  const words = sheet.names.map((n) => { const lines = wrap(n.text, most, text); return { ...n, mine: n.mine ?? false, above: n.above ?? false, lines, wide: Math.max(...lines.map((l) => textWidth(l, text))), left: n.at[0] < centre } })
+  const column = (left: boolean) => Math.max(0, ...words.filter((n) => n.left === left).map((n) => n.wide + GAP))
   const [before, after] = [column(true), column(false)]
 
   // The notes go under the views, or beside them where the machine is tall. Whichever leaves it larger.
@@ -50,7 +50,7 @@ export function layoutKit({ pieces, sheet }: Kit, width: number, height: number)
   })).filter((t) => t.fits)
   const best = (list: typeof tries) => [...list].sort((a, b) => b.scale - a.scale)[0]
   const full = best(tries.filter((t) => t.both))
-  const chosen = full && full.scale >= LEAST ? full : best(tries.filter((t) => !t.both))
+  const chosen = full && full.scale >= (words.some((n) => n.above) ? NAMED : LEAST) ? full : best(tries.filter((t) => !t.both))
   if (!chosen) throw new Error('This machine has no sheet')
   const { scale, both, beside, notes, rows, room } = chosen
 
@@ -73,23 +73,27 @@ export function layoutKit({ pieces, sheet }: Kit, width: number, height: number)
     window: high, ends: [],
     // What is higher covers what is lower.
     groups: inside.filter((p) => p.from < above.z).sort((a, b) => a.to - b.to).map((p) => ({ name: p.moves, shapes: [(isRound(p.shape) ? circle(p.shape.at, p.shape.radius, 72) : p.shape).map(([u, v]): Vec2 => [at(u), back(v)])] })),
-    mine: sheet.mine.slice(-1).map(({ u }) => circle([0, 0], (u[1] - u[0]) / 2, 72).map(([x, y]): Vec2 => [at(x), back(y)])),
+    mine: (above.mine ?? sheet.mine.slice(-1).map(({ u }) => circle([0, 0], (u[1] - u[0]) / 2, 72))).map((outline) => outline.map(([x, y]): Vec2 => [at(x), back(y)])),
   } : undefined
 
   // Names keep the order of what they point at, from the top down, and never touch.
   const names: KitName[] = []
+  const heightOf = ({ at: [, k], above: over }: (typeof words)[number]) => (over ? back(k) : up(k))
+  // Without the view from above there is nothing for its names to point at.
+  const named = words.filter((n) => both || !n.above)
+  const first = named.some((n) => n.above) ? high : low
   for (const side of [true, false]) {
-    const list = named.filter((n) => n.left === side).sort((a, b) => b.at[1] - a.at[1])
+    const list = named.filter((n) => n.left === side).sort((a, b) => heightOf(a) - heightOf(b))
     const total = list.reduce((sum, n) => sum + n.lines.length * row + 8, -8)
     // On a small sheet the names can be taller than the view. Then they start above it, and stay off the notes.
-    let next = Math.max(EDGE / 2, low.y - Math.max(0, total - low.height))
+    let next = Math.max(EDGE / 2, first.y - Math.max(0, total - (low.y + low.height - first.y)))
     let rest = total
     for (const n of list) {
       const own = n.lines.length * row
-      const wanted = up(n.at[1]) - own / 2
+      const wanted = heightOf(n) - own / 2
       const y = Math.max(next, Math.min(wanted, low.y + low.height - rest))
       const x = side ? low.x - GAP : low.x + low.width + GAP
-      names.push({ lines: n.lines, x, y: y + text, anchor: side ? 'end' : 'start', leader: [[side ? x + 5 : x - 5, y + own / 2], [at(n.at[0]), up(n.at[1])]], mine: n.mine })
+      names.push({ lines: n.lines, x, y: y + text, anchor: side ? 'end' : 'start', leader: [[side ? x + 5 : x - 5, y + own / 2], [at(n.at[0]), heightOf(n)]], mine: n.mine })
       next = y + own + 8
       rest -= own + 8
     }

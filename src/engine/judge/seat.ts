@@ -35,21 +35,24 @@ export function poseFor({ long, end, thickness }: Sides, skew: Skew, order: read
   }
 }
 
-/** The most that the way it is measured can add to how far off a hole is where the plate seats. */
-export function skewMost({ sides, order, center: [x, y] }: Reseated): number {
-  const { long, end, thickness } = sides
-  // How far off it is bends only where one of the errors is zero, so the worst is always at one of these.
-  const skews = [-long.within, 0, long.within].flatMap((lean) =>
-    ([[0, 0], [end.within, 0], [-end.within, 0], [0, end.within], [0, -end.within]] as const).map(([tip, turn]): Skew => ({ long: lean, end: tip, turn })))
+/** The errors that can be the worst. How far off a hole is bends only where one of them is zero, so the worst is always at one of these. */
+export const cornerSkews = ({ long, end }: Sides): Skew[] => [-long.within, 0, long.within].flatMap((lean) =>
+  ([[0, 0], [end.within, 0], [-end.within, 0], [0, end.within], [0, -end.within]] as const).map(([tip, turn]): Skew => ({ long: lean, end: tip, turn })))
+
+/** Where the ends of an axis are when the plate seats, for one that is measured to be exactly at true position. This is the formula. */
+export function shiftBy({ sides, order, center: [x, y] }: Reseated, skew: Skew): readonly [Vec2, Vec2] {
+  const [measured, seated] = [poseFor(sides, skew, order), poseFor(sides, skew, SEATED)]
   const at = ({ turn: [u, v, w], shift }: Pose, z: number): Vec2 => [shift[0] + v * z - w * y, shift[1] + w * x - u * z]
-  return Math.max(...skews.flatMap((skew) => {
-    const [measured, seated] = [poseFor(sides, skew, order), poseFor(sides, skew, SEATED)]
-    return [0, thickness].map((z) => {
-      const [a, b] = [at(measured, z), at(seated, z)]
-      return Math.hypot(a[0] - b[0], a[1] - b[1])
-    })
-  }))
+  const end = (z: number): Vec2 => {
+    const [a, b] = [at(measured, z), at(seated, z)]
+    return [b[0] - a[0], b[1] - a[1]]
+  }
+  return [end(0), end(sides.thickness)]
 }
+
+/** The most that the way it is measured can add to how far off a hole is where the plate seats. */
+export const skewMost = (seat: Reseated): number =>
+  Math.max(...cornerSkews(seat.sides).flatMap((skew) => shiftBy(seat, skew).map((end) => Math.hypot(...end))))
 
 type Vec3 = readonly [number, number, number]
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -125,46 +128,48 @@ function accepted(sides: Sides, skew: Skew): boolean {
 export type SkewSearch = { starts?: 'corners' | 'random'; count?: number; seed?: number }
 export type WorstSkew = { skew: Skew; ends: readonly [Vec2, Vec2]; shift: number }
 
-/** The errors of the sides that move the hole the most. It asks the frames what they accept, and knows nothing of the formula. */
+/** As far as the frames let the sides go in these directions. It asks the frames what they accept, and knows nothing of the formula. */
+function furthest(sides: Sides, lean: number, angle: number | undefined): Skew {
+  const push = (at: (by: number) => Skew) => {
+    let [low, high] = [0, 1]
+    while (accepted(sides, at(high))) high *= 2
+    for (let i = 0; i < 45; i++) {
+      const middle = (low + high) / 2
+      if (accepted(sides, at(middle))) low = middle
+      else high = middle
+    }
+    return low
+  }
+  const long = lean === 0 ? 0 : lean * push((by) => ({ long: by, end: 0, turn: 0 }))
+  if (angle === undefined) return { long, end: 0, turn: 0 }
+  const off = push((by) => ({ long: 0, end: by * Math.cos(angle), turn: by * Math.sin(angle) }))
+  return { long, end: off * Math.cos(angle), turn: off * Math.sin(angle) }
+}
+
+const WAYS = [undefined, ...Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)]
+/** Sides as far off as their frames let them be, every way that is worth a look, found by asking those frames. */
+export const furthestSkews = (sides: Sides): Skew[] => [0, 1, -1].flatMap((lean) => WAYS.map((way) => furthest(sides, lean, way)))
+
+/** The errors of the sides that move the hole the most. */
 export function searchSkew(seat: Reseated, { starts = 'corners', count = 6, seed = 1 }: SkewSearch = {}): WorstSkew {
   const { sides } = seat
-  /** As far as the frames let the sides go in these directions. */
-  const furthest = (lean: number, angle: number | undefined): Skew => {
-    const push = (at: (by: number) => Skew) => {
-      let [low, high] = [0, 1]
-      while (accepted(sides, at(high))) high *= 2
-      for (let i = 0; i < 45; i++) {
-        const middle = (low + high) / 2
-        if (accepted(sides, at(middle))) low = middle
-        else high = middle
-      }
-      return low
-    }
-    const long = lean === 0 ? 0 : lean * push((by) => ({ long: by, end: 0, turn: 0 }))
-    if (angle === undefined) return { long, end: 0, turn: 0 }
-    const off = push((by) => ({ long: 0, end: by * Math.cos(angle), turn: by * Math.sin(angle) }))
-    return { long, end: off * Math.cos(angle), turn: off * Math.sin(angle) }
-  }
   const look = (skew: Skew): WorstSkew => {
     const ends = skewShift(seat, skew)
     return { skew, ends, shift: Math.max(...ends.map((e) => Math.hypot(...e))) }
   }
   const better = (a: WorstSkew, b: WorstSkew) => (b.shift > a.shift + 1e-9 ? b : a)
 
-  if (starts === 'corners') {
-    const ways = [undefined, ...Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)]
-    return [0, 1, -1].flatMap((lean) => ways.map((way) => look(furthest(lean, way)))).reduce(better)
-  }
+  if (starts === 'corners') return furthestSkews(sides).map(look).reduce(better)
   const random = createRandom(seed)
   return Array.from({ length: count }, () => {
     let [lean, angle] = [2 * random() - 1, 2 * Math.PI * random()]
-    let best = look(furthest(lean, angle))
+    let best = look(furthest(sides, lean, angle))
     for (let step = 0.5; step > 1e-4; step /= 2) {
       for (let moved = true; moved;) {
         moved = false
         for (const [a, b] of [[step, 0], [-step, 0], [0, step], [0, -step]] as const) {
           const next = [Math.max(-1, Math.min(1, lean + a)), angle + b] as const
-          const found = look(furthest(...next))
+          const found = look(furthest(sides, ...next))
           if (found.shift > best.shift + 1e-9) [best, lean, angle, moved] = [found, ...next, true]
         }
       }

@@ -1,8 +1,8 @@
 import { parse } from 'yaml'
-import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
+import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
-import { builtPart, cutAcross, openingsOf } from '../parts/built'
-import { bucketKit, discBrakeKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
+import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
+import { aileronKit, bucketKit, discBrakeKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -47,10 +47,10 @@ export function toControls(answer: Answer, feature: string): Control[] {
 function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
   switch (spec.use) {
     case 'built': {
-      const { thickness, layers, profile, openings, face } = spec
+      const { thickness, letters, layers, profile, openings, face } = spec
       const top = (thickness.min + thickness.max) / 2
       return builtPart({
-        id, thickness, profile, layers: layers.map((l) => ({ ...l, to: l.to ?? top })),
+        id, thickness, letters, profile, layers: layers.map((l) => ({ ...l, to: l.to ?? top })),
         bores: Object.entries(spec.bores).map(([bore, { at, size, datum, controls }]) => ({ id: bore, at, size, datum, controls: toControls(controls ?? {}, bore) })),
         openings: openings?.map(({ size, to = top, ...o }) => ({ ...o, radius: size / 2, to })), face: face && toControls(face.controls ?? {}, 'face'),
       })
@@ -94,6 +94,7 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
 }
 
 function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
+  if ('lines_up' in spec) return { type: 'lines-up', ...spec.lines_up }
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
   if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
   if ('screws_through' in spec) return { type: 'screws-through', parts: spec.screws_through }
@@ -192,6 +193,26 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
         cut: cutAcross(head, h / 2).map(({ x, z }) => ({ u: [x[0] - w / 2, x[1] - w / 2], z })),
       })
     }
+    case 'aileron': {
+      const row = needs.flatMap((r) => ('lines_up' in r ? [r.lines_up] : []))[0]
+      const bracket = parts.find((p) => p.id === row?.part)
+      const bore = bracket?.features.find((f): f is CylinderPattern => f.id === row?.feature && f.kind === 'cylinders')
+      const [base] = bracket ? layersOf(bracket) ?? [] : []
+      const side = bracket?.features.find((f): f is PlanarFace => f.kind === 'plane' && f.normal === 'y')
+      if (!row || !bracket?.thickness || !bore?.centers[0] || !base || side?.length === undefined) throw new Error('An aileron needs lines_up for a bore in a built part')
+      const [[x, y], high] = [bore.centers[0], 2 * half(bracket.thickness)]
+      // On the wing its sides are behind it, so it is seen the other way round.
+      const across = ([a, b]: Vec2): Vec2 => [x - b, x - a]
+      const through: Vec2 = [-row.pin / 2, row.pin / 2]
+      return aileronKit({
+        outline: outlineOf(base).map(([a, b]): Vec2 => [x - a, y - b]), ledge: y, spar: x, straight: side.flat ?? side.length, high, pin: row.pin,
+        cut: cutAcross(bracket, y).flatMap(({ x: span, z }) => {
+          const [a, b] = across(span)
+          const left: Vec2[] = a < through[0] && b > through[1] ? [[a, through[0]], [through[1], b]] : [[a, b]]
+          return left.map((u) => ({ u, z }))
+        }),
+      })
+    }
   }
 }
 
@@ -223,15 +244,28 @@ function couldDraw(drawn: Answer, player: PuzzleFile['player']): void {
   if (drawn.size && !player.sets_size) throw new Error('starts_from has a size on it, which the player cannot set')
 }
 
+/** Whether two drawings are the same but for the datums in their frames. */
+const datumsAside = (answer: Answer): string => JSON.stringify([answer.count, answer.size, framesOf(answer).map(([name, frame]) => [name, frame.value, frame.modifier, frame.unequal, frame.projected, frame.diameter, frame.attach])])
+
+/** Where only the datums can be changed, whatever else the best drawing has must be on it from the start. */
+function onlyDatums({ starts_from: drawn, reference, expect }: PuzzleFile): void {
+  if (!drawn) throw new Error('The player can only change the datums, so the puzzle needs a starts_from with everything else on it')
+  if (datumsAside(drawn) !== datumsAside(reference)) throw new Error('The player can only change the datums, but starts_from and the reference differ in something else')
+  const strange = expect.findIndex(({ answer }) => datumsAside(answer) !== datumsAside(reference))
+  if (strange >= 0) throw new Error(`The player can only change the datums, so they can never draw number ${strange + 1} under expect`)
+}
+
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
-  const { machine: runs, starts_from: startsFrom, ...file } = puzzleFile.parse(parse(text))
+  const whole = puzzleFile.parse(parse(text))
+  const { machine: runs, starts_from: startsFrom, ...file } = whole
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
   if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
     throw new Error('The player can only set the size limits of something round, or a thickness')
   }
   if (startsFrom) couldDraw(startsFrom, file.player)
+  if (file.player.only) onlyDatums(whole)
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
@@ -264,7 +298,7 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
 
 /** Whether the size on the player's callout is a thickness and not a diameter. */
 export const ofThickness = ({ problem: { reference, player } }: Pick<Puzzle, 'problem'>): boolean =>

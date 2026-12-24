@@ -15,7 +15,7 @@ export type WorstOffset = { margin: number; state: CylinderState; offset: number
 /** `wall` is the thinnest place between the bore and the outside surface that it is measured from. */
 export type WorstWall = { margin: number; state: CylinderState; outer: number; wall: number; limit: number }
 
-function positionOf({ feature, frames }: LocatedBore) {
+export function positionOf({ feature, frames }: LocatedBore) {
   const position = frames.find((f) => f.characteristic === 'position')
   if (feature.centers.length !== 1 || !position?.fixed) throw new Error('This needs one hole that its datums hold in place')
   return position.segment
@@ -36,23 +36,27 @@ const [SIZES, WAYS] = [5, 12]
 
 const ALL_WAYS = Array.from({ length: WAYS }, (_, w) => Math.PI / 4 + (w / WAYS) * 2 * Math.PI)
 
-/** For several sizes and directions, how far inspection lets the axis go. It knows nothing of the formulas above. */
-function furthest({ feature, frames }: LocatedBore, ways: readonly number[] = ALL_WAYS): { state: CylinderState; offset: number }[] {
-  const { min, max } = feature.size
+/** How far inspection lets the whole axis of a hole of this size go this way. It knows nothing of the formulas above. */
+export function pushed({ feature, frames }: LocatedBore, size: number, way: number): Vec2 {
+  const at = (offset: number): Vec2 => [offset * Math.cos(way), offset * Math.sin(way)]
+  const passes = (offset: number) => conforms(feature, frames, [{ size, ends: [at(offset), at(offset)] }])
+  let [low, high] = [0, 1]
+  while (passes(high)) high *= 2
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2
+    if (passes(middle)) low = middle
+    else high = middle
+  }
+  return at(low)
+}
+
+/** The same for several sizes and directions. */
+function furthest(bore: LocatedBore, ways: readonly number[] = ALL_WAYS): { state: CylinderState; offset: number }[] {
+  const { min, max } = bore.feature.size
   return Array.from({ length: SIZES }, (_, i) => (i === SIZES - 1 ? max : min + ((max - min) * i) / (SIZES - 1))).flatMap((size) =>
-    ways.map((angle) => {
-      const at = (offset: number): CylinderState => {
-        const end: Vec2 = [offset * Math.cos(angle), offset * Math.sin(angle)]
-        return { size, ends: [end, end] }
-      }
-      let [low, high] = [0, 1]
-      while (conforms(feature, frames, [at(high)])) high *= 2
-      for (let i = 0; i < 40; i++) {
-        const middle = (low + high) / 2
-        if (conforms(feature, frames, [at(middle)])) low = middle
-        else high = middle
-      }
-      return { state: at(low), offset: low }
+    ways.map((way) => {
+      const end = pushed(bore, size, way)
+      return { state: { size, ends: [end, end] as const }, offset: Math.hypot(...end) }
     }))
 }
 

@@ -92,7 +92,7 @@ export function plateSliders(view: PlateView, part: Part, made: PlateMade, lette
       ...thicknessSlider(part, made.thick, made.face * limits.face, name('Thickness'), small),
     ]
   }
-  if (view === 'sides') return (['long', 'end'] as const).map((key) => shareSlider(key, name(`Side ${letters[key] ?? ''}`), made[key], limits[key], ['square', most], 'from square'))
+  if (view === 'sides') return (['long', 'end'] as const).toSorted((a, b) => (letters[a] ?? '').localeCompare(letters[b] ?? '')).map((key) => shareSlider(key, name(`Side ${letters[key] ?? ''}`), made[key], limits[key], ['square', most], 'from square'))
   const out = made.outline * (made.outline > 0 ? limits.outside : limits.inside)
   const words = Math.abs(out) < 5e-3 ? 'as drawn' : `${Math.abs(out).toFixed(2)} ${out > 0 ? 'out' : 'in'}`
   return [{ key: 'outline', label: name('Outline'), value: made.outline, min: -1, max: 1, step: 0.02, ends: ['smallest', 'largest'], spoken: words, readout: words }]
@@ -120,7 +120,7 @@ export function plateCloseUps(view: PlateView, [w, h]: Vec2, { face = '', long =
 }
 
 /** The tabs for these views, and which of them a locked frame is about. */
-export const plateViews = ({ face = '', long = '', end = '' }: PlateLetters): [PlateView, string][] => [['face', `Face ${face}`], ['sides', `Sides ${long}, ${end}`], ['outline', 'Outline']]
+export const plateViews = ({ face = '', long = '', end = '' }: PlateLetters): [PlateView, string][] => [['face', `Face ${face}`], ['sides', `Sides ${[long, end].sort().join(', ')}`], ['outline', 'Outline']]
 export const plateViewOf = (frame: string): PlateView => (frame === 'flatness' ? 'face' : frame === 'perpendicularity' ? 'sides' : 'outline')
 
 export function plateScale(part: Part, view: PlateView): string {

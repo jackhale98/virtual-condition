@@ -24,7 +24,8 @@ type Props = {
   /** Whether there are any controls to put on the part. */
   framed: boolean
   rings: readonly string[]
-  onAttach: (to: AttachPoint) => void
+  /** Left out where the player cannot put anything else on it. */
+  onAttach: ((to: AttachPoint) => void) | undefined
   onSelect: (control: string) => void
   onLook: (control: string) => void
   /** Whether the sheet has the whole screen, or more of it than it can show at once. */

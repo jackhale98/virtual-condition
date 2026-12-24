@@ -1,8 +1,9 @@
 import { controlsOn, findFeature, isRunout } from '../../model/lookup'
 import { measuredFrom } from '../../model/measured'
+import { axesOf, sidesOf } from '../../model/sides'
 import type { Control, Part } from '../../model/types'
 import { bossPlate, curvedPlate, frame, gearHousing, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
-import { type Rule, unconfirmed } from '../types'
+import { type Able, type Rule, unconfirmed } from '../types'
 
 const threaded = (options: Parameters<typeof frame>[1] = {}) => frame('position', { datums: ['A', 'B', 'C'].map((letter) => ({ letter })), ...options })
 
@@ -12,7 +13,7 @@ const isFlat = (part: Part, letter: string | undefined) => {
   return kind === 'plane' || kind === 'slab'
 }
 
-function canJudge(part: Part, control: Control): boolean {
+function canJudge(part: Part, control: Control, { anyOrder = false }: Able): boolean {
   const { characteristic, segments, composite, target } = control
   const [segment] = segments
   const feature = findFeature(part, target.feature)
@@ -38,7 +39,7 @@ function canJudge(part: Part, control: Control): boolean {
       }
       if (target.attach !== 'size' || !plain || letters.length === 0) return false
       // Datums that the part seats on later may be left out here. The audit has already asked for those that matter.
-      return (characteristic === 'position' ? measuredFrom(part, feature.id, segment) !== undefined : letters.join() === part.seating.slice(0, letters.length).join())
+      return (characteristic === 'position' ? measuredFrom(part, feature.id, segment) !== undefined || (anyOrder && sidesOf(part) !== undefined && axesOf(part, letters) !== undefined) : letters.join() === part.seating.slice(0, letters.length).join())
         && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter && letters.length === 1 && isFlat(part, letters[0])))
     case 'slab':
       if (characteristic === 'flatness') return target.attach === 'surface' || segment.modifier !== 'L'
@@ -55,7 +56,7 @@ export const judgedYet: Rule = {
   kind: 'unsupported',
   message: 'The game cannot judge this callout yet.',
   clause: unconfirmed,
-  find: (part) => part.controls.filter((c) => !canJudge(part, c)).map((c) => ({ control: c.id })),
+  find: (part, able) => part.controls.filter((c) => !canJudge(part, c, able)).map((c) => ({ control: c.id })),
   examples: {
     valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), gearHousing([locatedFrom('A', 'D', 'B')]), gearHousing([locatedFrom('D', 'A', 'B')]), spigot([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })])],
     invalid: [
