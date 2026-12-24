@@ -47,8 +47,8 @@ function stopped({ id, size: [w, h], thickness, controls }: Pick<Housing, 'id' |
     id,
     features: [
       { kind: 'plane', id: 'face', normal: 'z' },
-      { kind: 'plane', id: 'long-stop', normal: 'y' },
-      { kind: 'plane', id: 'end-stop', normal: 'x' },
+      { kind: 'plane', id: 'long-stop', normal: 'y', length: w },
+      { kind: 'plane', id: 'end-stop', normal: 'x', length: h },
       holes,
       { kind: 'edge', id: 'edge', stations: [[w, 0], [w, h], [0, h]], squareTo: 'face', between: ['D', 'E'] },
     ],

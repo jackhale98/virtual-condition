@@ -1,5 +1,6 @@
 import { featureBounds } from '../bounds/bounds'
 import { onlySegment, requireFeature } from '../model/lookup'
+import { axesOf, type Reseated, sidesOf } from '../model/sides'
 import type { CylinderPattern, FeatureState, Part, Requirement } from '../model/types'
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
@@ -107,7 +108,9 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
     }
     case 'max-offset': {
       const { limit } = requirement
-      const located = bore(requirement.part, requirement.feature)
+      // The hole matters where the part is used, so an order other than the one it seats in counts against it.
+      const reseated = reseatedBy(part(requirement.part), requirement.feature)
+      const located = { ...bore(requirement.part, requirement.feature), ...(reseated && { reseated }) }
       return {
         closedForm: () => offsetClosedForm(located, limit),
         search: () => ({ type: 'max-offset', ...searchOffset(located, limit) }),
@@ -177,6 +180,15 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
       }
     }
   }
+}
+
+/** How a hole is measured when that is not in the order its part seats in. */
+function reseatedBy(part: Part, featureId: string): Reseated | undefined {
+  const letters = onlySegment(part, featureId, 'position').datums.map((d) => d.letter)
+  if (letters.join() === part.seating.slice(0, letters.length).join()) return undefined
+  const [sides, order, center] = [sidesOf(part), axesOf(part, letters), requireFeature(part, featureId, 'cylinders').centers[0]]
+  if (!sides || !order || !center) throw new Error(`${part.id} cannot be measured from ${letters.join('|')} yet`)
+  return { sides, order, center }
 }
 
 function patternOn(part: Part, material?: CylinderPattern['material']): CylinderPattern {

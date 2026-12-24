@@ -39,8 +39,11 @@ export type Control = {
   composite: boolean
 }
 
-/** `normal` is the axis the face looks along. z is square to the plate, or along the shaft. */
-export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z' }
+/**
+ * `normal` is the axis the face looks along. z is square to the plate, or along the shaft. `length` is for
+ * the sides of a plate, which is how much its errors turn a part that is measured from one of them first.
+ */
+export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z'; length?: number }
 
 /** One or more equal, parallel cylinders at basic locations. A single hole is a pattern of one. */
 export type CylinderPattern = {

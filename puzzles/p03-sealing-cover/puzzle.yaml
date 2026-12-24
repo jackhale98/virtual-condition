@@ -2,7 +2,7 @@ id: p03-sealing-cover
 title: Sealing cover
 standard: ASME-Y14.5-2018
 teaches: [flatness, envelope-rule]
-brief: A flat housing rests on this cover. With no screws in yet, no gap may be wider than 0.05.
+brief: A flat housing is held level on this cover, with no screws in yet. No gap between them may be wider than 0.05.
 
 parts:
   cover:

@@ -365,7 +365,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
 | Slots, tabs and thicknesses (width features) | The thickness of a cover or a spacer can be held. A plate with holes has limits on its thickness, but no frame can be attached to it | Flatness and parallelism work on a round cover or spacer since puzzles 3 and 6. **Slots and tabs are in no package yet** |
 | Holes in a side face, or at an angle | Hole centers lie in the seating face only | **In no package yet** |
-| Tolerances that add up through several parts | Not modelled | Package 6 |
+| Tolerances that add up through several parts | Not modelled | Package 1, puzzles 15 and 16 |
 | Freeform and flexible parts | Not modelled | Out of scope |
 
 ### Authoring commands
@@ -425,9 +425,69 @@ Each page fits one screen on a desktop: the symbol, what it says, a live plate w
 
 Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
-### Package 1: first 16 puzzles
+### Package 1: sixteen real parts (proposed 24 December 2026, waiting for the owner)
 
-All but puzzle 4 can be played. Puzzle 8 is approved, and the others are drafts that need the owner's review. Where a puzzle has a pattern, the reference answer includes its count.
+The first drafts were 15 lessons on about seven plain shapes. The owner found them too alike, and so did an independent review. What the owner asked for:
+
+- It is a puzzle game first. Each part feels unique and exciting, and is taken from a real industry.
+- A control may come back as often as needed. What may not come back is the same part, situation and decision.
+- Early puzzles teach one idea each. Later ones apply those ideas to parts that have to work, with several mating parts held through their mates or an overall dimension.
+- Nobody needs to be an expert to start, and everybody should feel like one at the end.
+
+**What every puzzle now has to do**
+
+1. Name a part that people recognize, say what it does, and what goes wrong in service.
+2. State the job in service terms. The numbers are on the drawings of the parts it meets, so the player has to look for them. The brief never contains the answer.
+3. Ask for a decision that no other puzzle asks for in the same way.
+4. End with the machine at work, or failing loudly. The section view comes after that, as the explanation.
+5. Keep the live zones, tags and sliders. The owner asked for those, and they show what a frame allows, not whether it is the right one.
+
+`puzzle:check` should warn when a brief contains the reference value, and when two puzzles use the same shape.
+
+**Learn**
+
+| # | Part | What goes wrong | The decision | From |
+|---|---|---|---|---|
+| 1 | Excavator bucket pin | It won't go in, or the bucket rattles | Two size limits, each set by the other end of the bushing's size. Straightness is offered and not needed | Draft 1 |
+| 2 | Reactor control rod | It sticks halfway down its guide tube | Straightness of the surface or of the axis, and at MMC | Draft 2 |
+| 3 | Cylinder head | The gasket blows | *Correct a colleague's drawing.* The frame points at the thickness, so no value is small enough | Draft 3 |
+| 4 | Brake disc | The pedal shakes | Flat, parallel, or a tighter thickness | Draft 6 |
+| 5 | Dental crown on its implant post | The crown rocks and leaves a gap | Square to the shoulder, round zone, at MMC | Draft 5 |
+| 6 | Dowel cover | It doesn't drop on | Unchanged, approved as puzzle 8 | Puzzle 8 |
+| 7 | Aileron hinge bracket | The hinge line is out, and the aileron binds | *Only the datums can be changed*, and their order must be the order it seats in | Planned as 4 |
+| 8 | Laser printer drum | Streaks on the page | One section at a time, or the whole surface | Draft 15 |
+| 9 | Wing access panel | It stands up into the airflow | *Correct a colleague's drawing.* Move the zone, don't shrink it | Drafts 13 and 14 |
+
+**Apply**
+
+| # | Part | What goes wrong | The decision | From |
+|---|---|---|---|---|
+| 10 | Diesel fuel rail | The thin side bursts | *Choose between three quotes*, and say which one bursts and which one wastes parts | Draft 12 |
+| 11 | Pipeline flanges, both to one drawing | The bolts don't go in | *Empty the reject pallet:* trade hole size against position until good flanges are no longer scrapped | Drafts 9 and 11 |
+| 12 | Reactor vessel head on its studs | It hangs up on leaning studs | A projected zone, and its height, read from the head's drawing | Draft 10 |
+| 13 | Gearbox in a robot's wrist | The gears bind, or the gripper twitches | Which datum. Measured from the edges, no value is small enough. It has to be the other bore | Draft 7 |
+| 14 | Boiler feed pump shaft | The seal drips, or the sleeve rubs | Two surfaces with different needs on one shaft | Draft 16 |
+| 15 | Battery module | The lid doesn't close, or the cells rattle | Share one overall length between twelve cells and two plates | New |
+| 16 | Turbocharger | The blades touch, or there is no boost | Three frames on three parts, with one gap to share | New |
+
+**Drafts 7, 9, 13 and 16 are dropped as they stand.** Their judging is kept and used above. Draft 7 also taught the wrong lesson: gears depend on the distance to the other gear, and its drawing never showed one.
+
+**What it needs, in building order**
+
+| Step | Piece | Puzzles it opens |
+|---|---|---|
+| 1 | **Parts made from pieces.** A puzzle file lists blocks, discs, bosses, bores, bolt circles and shaft steps with their places. One description gives the engine its features, the sheet its views and dimensions, and the bench its solid. Pieces that are only for show are marked so. Proved on the gearbox, with two bores and the distance between them | 3, 7, 11 to 16 |
+| 2 | **Machines apart from acts.** A puzzle names what stands around the part (gears, pads, a crane, a page) and how it runs or fails. The act and the judge don't change | 1 to 5 and 7 to 16 |
+| 3 | **Kinds of puzzle.** A drawing to start from, boxes that can't be changed, a choice between drawings, a reject pallet | 3, 7, 9, 10, 11 |
+| 4 | **Several features for the player**, on one part or on several. Answers, made parts and simulated batches are kept per part and feature | 14, 16, and a harder 12 |
+| 5 | **Sums along a chain of parts.** A formula, a search that must agree, and each part's share for the player to see | 15, 16 |
+| 6 | **Assembly in a stated order**, which stops at whatever fails | 12, 15, 16 |
+
+After steps 1 and 2 the drafts can be moved to their new parts in groups of three. Steps 1 and 4 replace the present limit of one act for one surface on one part. Without them each new part costs about another thousand lines.
+
+### The first drafts, as built
+
+They stay on the drafts page until their replacement is there. Only puzzle 8 is approved.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -448,7 +508,9 @@ All but puzzle 4 can be played. Puzzle 8 is approved, and the others are drafts 
 | 15 | A blade wipes a whole Ø29.9–30.0 roller, which may move 0.05 | Total runout 0.05 to A-B | Circular runout lets taper reach 0.10 |
 | 16 | A seal lip touches the same shaft at one ring, which may move 0.05 | Circular runout 0.05 to A-B | Total runout works but scraps tapered shafts |
 
-Notes for the reviewer:
+Notes on them:
+- **Puzzle 3** takes the housing as held level. One that is free to rock on a bowed face can open much wider at one side.
+- **Puzzle 4** was not built. The engine can judge a bore whose frame names its datums in another order than the part seats in (`src/engine/judge/seat.ts`), but `judged-yet` still sends such a drawing back, because the bench can't show it yet.
 - **Puzzle 10** assumes 16 mm thread engagement and uses the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`.
 - **Puzzle 12** has the boss as datum A by itself. The first plan had the flange face as A and the boss as B, but then a boss that is not square to the face takes a little from the wall. LMB on the boss would keep the wall and accept more good parts than the reference. The engine cannot judge that yet, and the game says so.
 - **Puzzle 11** limits play to 0.7 on diameter, so that the largest hole has a reason. Its simulated shop drills close to ⌀10.2, which is why opening the size up saves parts.
@@ -466,7 +528,7 @@ Notes for the reviewer:
 | 3 | Features of size as datums, datum shift, hole patterns as datums, simultaneous requirements | Extra shift freedom in the worst-part search |
 | 4 | Composite frames compared with separate single segments | Different freedoms per segment |
 | 5 | Datum targets, movable targets, customized datum reference frames | Point, line and area contact; chosen degrees of freedom |
-| 6 | Multi-part stacks | Chained parts and contributor breakdown |
+| 6 | More multi-part stacks | The chain check from package 1, with more kinds of contributors |
 
 Build each capability with tests and closed-form cross-checks before writing its puzzles.
 
@@ -545,7 +607,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** Profile and runout puzzles through the full interface, then the remaining 11 puzzles, delivered for review in groups of three or four.
+**M4. Package 1.** The first drafts of 15 puzzles are built. The set of real parts in section 8 replaces them once the owner agrees to it, delivered for review in groups of three.
 *Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
@@ -594,12 +656,14 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 1. Licence. Suggested: MIT for code, CC BY 4.0 for puzzles and text.
 2. Domain purchase.
 3. The reviewer name to credit in the game, if any.
+4. The set of real parts in section 8.
+5. Whether the rule `position-on-size` is worded too strictly. It says that position goes on a size dimension and never on a surface.
 
 ## 16. Starting the next session
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `src/app/acts/bore.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of the draft puzzles: ___. Fix that first, then go on with M4: puzzle 4.
+> Read PLAN.md, section 8 above all. Here is what I think of the set of real parts: ___. Go on with step 1 of what it needs, proved on the gearbox.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

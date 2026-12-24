@@ -50,8 +50,8 @@ export function curvedPlate(controls: Control[]): Part {
     id: 'curved plate',
     features: [
       { kind: 'plane', id: 'face', normal: 'z' },
-      { kind: 'plane', id: 'long-stop', normal: 'y' },
-      { kind: 'plane', id: 'end-stop', normal: 'x' },
+      { kind: 'plane', id: 'long-stop', normal: 'y', length: 100 },
+      { kind: 'plane', id: 'end-stop', normal: 'x', length: 80 },
       { kind: 'edge', id: 'tested', stations: [[100, 0], [85, 65], [0, 80]], squareTo: 'face' },
     ],
     datumFeatures: [

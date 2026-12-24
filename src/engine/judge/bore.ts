@@ -1,11 +1,17 @@
 import { featureBounds, zoneDiameter } from '../bounds/bounds'
 import type { CylinderPattern, CylinderState, Vec2 } from '../model/types'
+import type { Reseated } from '../model/sides'
 import { type CheckedControl, conforms } from './conform'
+import { searchSkew, type Skew, skewMost } from './seat'
 
-/** One hole whose place is measured from datums that stop it moving. */
-export type LocatedBore = { feature: CylinderPattern; frames: readonly CheckedControl[] }
-/** `offset` is how far one end of the axis is from true position. */
-export type WorstOffset = { margin: number; state: CylinderState; offset: number; limit: number }
+/** One hole whose place is measured from datums that stop it moving. `reseated` is there when that is not in the order the part seats in. */
+export type LocatedBore = { feature: CylinderPattern; frames: readonly CheckedControl[]; reseated?: Reseated }
+/**
+ * `offset` is how far one end of the axis is from true position where the part is used. `state` is what the
+ * drawing measures. When that is in another order, `reseated` has the errors of the sides, and where the
+ * two ends of the axis then are.
+ */
+export type WorstOffset = { margin: number; state: CylinderState; offset: number; limit: number; reseated?: { skew: Skew; ends: readonly [Vec2, Vec2] } }
 /** `wall` is the thinnest place between the bore and the outside surface that it is measured from. */
 export type WorstWall = { margin: number; state: CylinderState; outer: number; wall: number; limit: number }
 
@@ -19,7 +25,7 @@ function positionOf({ feature, frames }: LocatedBore) {
 export function offsetClosedForm(bore: LocatedBore, limit: number): number {
   const segment = positionOf(bore)
   const { min, max } = bore.feature.size
-  return limit - Math.max(...[min, max].map((size) => zoneDiameter(bore.feature, segment, size))) / 2
+  return limit - Math.max(...[min, max].map((size) => zoneDiameter(bore.feature, segment, size))) / 2 - (bore.reseated ? skewMost(bore.reseated) : 0)
 }
 
 export function wallClosedForm(bore: LocatedBore & { outer: CylinderPattern }, limit: number): number {
@@ -28,12 +34,13 @@ export function wallClosedForm(bore: LocatedBore & { outer: CylinderPattern }, l
 
 const [SIZES, WAYS] = [5, 12]
 
+const ALL_WAYS = Array.from({ length: WAYS }, (_, w) => Math.PI / 4 + (w / WAYS) * 2 * Math.PI)
+
 /** For several sizes and directions, how far inspection lets the axis go. It knows nothing of the formulas above. */
-function furthest({ feature, frames }: LocatedBore): { state: CylinderState; offset: number }[] {
+function furthest({ feature, frames }: LocatedBore, ways: readonly number[] = ALL_WAYS): { state: CylinderState; offset: number }[] {
   const { min, max } = feature.size
   return Array.from({ length: SIZES }, (_, i) => (i === SIZES - 1 ? max : min + ((max - min) * i) / (SIZES - 1))).flatMap((size) =>
-    Array.from({ length: WAYS }, (_, w) => {
-      const angle = Math.PI / 4 + (w / WAYS) * 2 * Math.PI
+    ways.map((angle) => {
       const at = (offset: number): CylinderState => {
         const end: Vec2 = [offset * Math.cos(angle), offset * Math.sin(angle)]
         return { size, ends: [end, end] }
@@ -53,7 +60,16 @@ const least = <T extends { margin: number }>(all: readonly T[]): T => all.reduce
 
 export function searchOffset(bore: LocatedBore, limit: number): WorstOffset {
   positionOf(bore)
-  return least(furthest(bore).map(({ state, offset }) => ({ margin: limit - offset, state, offset, limit })))
+  if (!bore.reseated) return least(furthest(bore).map(({ state, offset }) => ({ margin: limit - offset, state, offset, limit })))
+
+  // Wherever the sides take the hole, the drawing may already have let it go that way.
+  const { skew, ends } = searchSkew(bore.reseated)
+  const far = Math.hypot(...ends[0]) > Math.hypot(...ends[1]) + 1e-9 ? ends[0] : ends[1]
+  return least(furthest(bore, [Math.atan2(far[1], far[0])]).map(({ state }) => {
+    const used = ([0, 1] as const).map((k): Vec2 => [state.ends[k][0] + ends[k][0], state.ends[k][1] + ends[k][1]]) as [Vec2, Vec2]
+    const offset = Math.max(...used.map((e) => Math.hypot(...e)))
+    return { margin: limit - offset, state, offset, limit, reseated: { skew, ends: used } }
+  }))
 }
 
 /** The thinnest wall between a manufactured bore and an outside surface of this size about its datum axis. */

@@ -103,7 +103,7 @@ export function boreVerdict(verdict: Verdict, { part }: Names): ShopNote {
   return {
     title: 'They all work', tone: 'good',
     lines: walled
-      ? [`We made the worst ${part} you allow: the smallest boss, and a ⌀${mm(size)} bore that is ${off} off.`, exact ? `Its wall is ${mm(worst.limit)}, exactly what is needed, and no good ${part} is wasted.` : `Its wall is ${mm(worst.limit + margin)}, so there is ${mm(margin)} to spare.`]
+      ? [`We made the worst ${part} you allow: the smallest boss, and a ⌀${mm(size)} bore that is ${off} off.`, exact ? `Its wall is ${mm(worst.limit)}, exactly what is needed.` : `Its wall is ${mm(worst.limit + margin)}, so there is ${mm(margin)} to spare.`]
       : [`We made the worst ${part} you allow. Its axis is ${mm(worst.limit - margin)} off.`, exact ? `That is all that is allowed, and no good ${part} is wasted.` : `That leaves ${mm(margin)} to spare.`],
   }
 }
