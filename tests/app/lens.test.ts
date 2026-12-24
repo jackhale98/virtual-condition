@@ -8,6 +8,7 @@ import { edgeDirector } from '../../src/app/acts/edge-bench'
 import { holesDirector } from '../../src/app/acts/holes-bench'
 import { mountDirector } from '../../src/app/acts/mount-bench'
 import { plugDirector } from '../../src/app/acts/plug-bench'
+import { railDirector } from '../../src/app/acts/rail-bench'
 import { screwDirector } from '../../src/app/acts/screws-bench'
 import { shaftDirector } from '../../src/app/acts/shaft-bench'
 import { shellsDirector } from '../../src/app/acts/shells-bench'
@@ -18,7 +19,7 @@ import { entries } from '../../src/app/puzzles'
 import { answerToPart } from '../../src/puzzle/load'
 import { RIGHT } from '../../src/stage/view'
 
-const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, mount: mountDirector, plug: plugDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector }
+const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector }
 const momentOf = (scene: Scene): Moment<unknown> => (DIRECTORS[scene.kind] as unknown as Director<Scene, unknown>).moment(scene, 0)
 
 const views = entries.flatMap(({ puzzle }) => {

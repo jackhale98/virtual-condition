@@ -131,6 +131,15 @@ export function spigot(controls: Control[], options: { size?: SizeLimits; boss?:
   }
 }
 
+/** The same boss lying on its side, with a foot that keeps it from turning. That one is placed by a frame on its face. */
+export function footed(controls: Control[], foot: Control[] = [frame('profile-of-a-surface', { feature: 'foot', datums: letters('A') })]): Part {
+  const part = spigot(controls)
+  return {
+    ...part, id: 'footed', features: [...part.features, { kind: 'plane', id: 'foot', normal: 'y' }],
+    datumFeatures: [...part.datumFeatures, { letter: 'C', feature: 'foot', attach: 'surface' }], seating: ['A', 'B', 'C'], controls: [...part.controls, ...foot],
+  }
+}
+
 /** A rod by itself. Its two ends are square to its own axis, which is all there is to measure from. */
 export function rod(controls: Control[], size: SizeLimits = { min: 9.9, max: 10 }): Part {
   const length = { min: 79.5, max: 80.5 }

@@ -27,7 +27,7 @@ function shopWords({ verdict, broken }: Shop): string {
   return [outcome, margin !== undefined && `margin ${Number(margin.toFixed(4))}`, score !== undefined && `score ${Number(score.toFixed(3))}`, ...new Set(rules.map((r) => r.rule))].filter(Boolean).join(', ')
 }
 
-type Shop = { verdict?: Verdict | undefined; broken?: string | undefined }
+type Shop = { verdict?: Verdict | undefined; broken?: string | undefined; /** What the player said of each quote, where there are any. */ order?: string }
 
 /** Where to report a mistake in a puzzle, with the drawing as it is now and what the shop said about it. */
 export function reportLink(entry: Entry | undefined, answer: Answer, shop: Shop): string {
@@ -36,7 +36,7 @@ export function reportLink(entry: Entry | undefined, answer: Answer, shop: Shop)
   return issue('puzzle.yml', {
     title: `${puzzle.title}: `,
     puzzle: `${puzzle.id} (${approved ? 'approved' : 'draft'})`,
-    drawing: `${answerWords(puzzle, answer)}\n${asWritten(answer)}`,
+    drawing: [answerWords(puzzle, answer), asWritten(answer), ...(shop.order ? [shop.order] : [])].join('\n'),
     shop: shopWords(shop),
     build: BUILD,
   })

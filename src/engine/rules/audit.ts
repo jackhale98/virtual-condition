@@ -156,6 +156,7 @@ export function findLoose(part: Part): Loose[] {
 function looseLooks({ looks, ...part }: Part): Loose[] {
   if (!looks || !('general' in looks)) return []
   const held = stoppedBy(part, part.datumFeatures.map((d) => d.letter))
-  if (held.has('x') && held.has('y')) return []
-  return [{ feature: 'holes' in looks ? 'holes' : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
+  // The ends of a round part are round themselves, but what stands on one side of it must not turn about its axis.
+  if (held.has('x') && held.has('y') && (!('rail' in looks) || held.has('w'))) return []
+  return [{ feature: 'rail' in looks ? 'outlets' : 'holes' in looks ? 'holes' : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
 }

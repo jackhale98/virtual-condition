@@ -131,15 +131,20 @@ export function sweep(puzzle: Puzzle): Sweep {
     return { tried, forms, sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better }
   }
   const { tools, only } = puzzle.player
+  /** One answer as it stands, with no value in it to follow. */
+  const alone = (answer: Answer, value = main) => {
+    const { outcome, score = 0 } = attempt(answer)
+    if (outcome === 'solved' || outcome === 'wasteful') forms.push({ words: describeAnswer(answer, thick), example: answer, exact: true, [outcome]: { min: value, max: value }, bestScore: score })
+  }
   const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...(size && { size }), ...frames })
   // Where only the datums can be changed, there is nothing else to try.
   if (only) {
-    for (const [name, frame] of framesOf(reference)) for (const datums of plain) {
-      const answer = withCount(count, { [name]: { ...frame, datums } })
-      const { outcome, score = 0 } = attempt(answer)
-      const at = { min: frame.value, max: frame.value }
-      if (outcome === 'solved' || outcome === 'wasteful') forms.push({ words: describeAnswer(answer, thick), example: answer, exact: true, [outcome]: at, bestScore: score })
-    }
+    for (const [name, frame] of framesOf(reference)) for (const datums of plain) alone(withCount(count, { [name]: { ...frame, datums } }), frame.value)
+    return sorted()
+  }
+  // Where everything is drawn already, there is only the choice.
+  if (puzzle.quotes) {
+    for (const { answer } of puzzle.quotes) alone(answer, framesOf(answer)[0]?.[1].value)
     return sorted()
   }
   attempt({})

@@ -1,0 +1,25 @@
+id: comparing-callouts
+title: Comparing two callouts
+order: 30
+symbol: { text: "< >" }
+short: Why the smaller number is not always the tighter drawing
+says: >-
+  Two numbers can only be compared if everything else in their frames is the same. A modifier decides at which size the
+  stated number applies, and a hole of any other size may be given more. So compare what each drawing lets through
+  instead: the worst part that still passes, and the good parts that do not.
+example:
+  bore: { part: boss, size: [8, 8.4], boss: [20, 20.2] }
+  callout: { position: { value: 0.3, modifier: M, datums: [A] } }
+  slide: size
+  modifiers: true
+  try: Slide the bore to its largest size and change only the modifier. The number stays the same, but with Ⓜ the bore reaches further out and leaves less wall.
+use:
+  - Work out the worst part first, at the largest and at the smallest size, with the zone that each of them gets.
+  - Then look for good parts that would be turned down. A drawing that accepts more of those costs less.
+  - If you say that a drawing is wrong, show one part that proves it.
+mixed_up:
+  - with: The tightest number
+    but: ⌀0.2 Ⓜ can let a hole go further off than ⌀0.3 without a modifier, if the hole is large enough.
+  - with: A better shop
+    but: The drawing only says what has to be accepted. How well a shop really works does not change that.
+see: [bonus, choosing-the-looser-control]

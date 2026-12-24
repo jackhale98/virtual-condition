@@ -4,6 +4,7 @@ import { Broken, Guard } from './Guard'
 import { Drafts, Home } from './Home'
 import { PuzzleScreen } from './PuzzleScreen'
 import { type Entry, entries } from './puzzles'
+import { QuoteScreen } from './QuoteScreen'
 import { reportLink } from './report'
 import { loadProgress } from './save'
 
@@ -33,5 +34,7 @@ function Page({ id, entry }: { id: string; entry: Entry | undefined }) {
     )
   }
   if (id === 'drafts') return <Drafts />
-  return entry ? <PuzzleScreen key={id} entry={entry} /> : <Home />
+  if (!entry) return <Home />
+  const [first, ...others] = entry.puzzle.quotes ?? []
+  return first ? <QuoteScreen key={id} entry={entry} quotes={[first, ...others]} /> : <PuzzleScreen key={id} entry={entry} />
 }

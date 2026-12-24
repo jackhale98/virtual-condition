@@ -1,44 +1,31 @@
-import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { type Part, requireFeature, type Verdict } from '../engine'
 import { formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PartDrawing'
 import { SymbolIcon } from '../drawing/symbols'
 import { isKit } from '../parts/machines'
-import { answerToPart, ofThickness, topicsOf } from '../puzzle/load'
+import { answerToPart, ofThickness } from '../puzzle/load'
 import { actFor } from './acts'
 import { answerWords } from './answer-words'
-import type { Act, Chosen } from './acts/types'
+import type { Chosen } from './acts/types'
 import { type Change, change, type FrameName, same, start } from './attempt'
 import { CountEntry, MmEntry } from './Entry'
 import { FrameEditor, nameOf } from './FrameEditor'
-import { Guard } from './Guard'
 import { useArrangement, useCalm, useSize } from './hooks'
-import { BookDialog, PageSymbol } from './Book'
 import { pageFor, RULE_PAGES } from './handbook'
 import type { Entry } from './puzzles'
-import { ReleaseBar, ShopSlip, usePlayer } from './Release'
 import { reportLink } from './report'
 import { Rule } from './Rule'
 import { drawingMax } from './rule-scale'
-import { loadProgress, loadRead, storeProgress, type Try } from './save'
+import { loadProgress, storeProgress, type Try } from './save'
+import { DESK, type Shop, useHandbook, useJudge, useShow, useSlip } from './screen-hooks'
+import { BenchSide, HandbookDialog, type PhoneView, PhoneSwitch, PuzzleHeader, Result, SendBox, Show, TryLine } from './screen-parts'
 import { Sheet, type SheetName } from './Sheet'
 import { SizeEditor, SizeRules, sizesInOrder, ThicknessIcon } from './Size'
-import { openShop } from './shop'
-import type { ShopNote } from './words'
-
-const Bench = lazy(() => import('./Bench'))
-
-type Shop =
-  | { at: 'desk' }
-  | { at: 'judging' }
-  | { at: 'back'; drawing: Part; verdict: Verdict }
-  | { at: 'broken'; message: string }
-
-const DESK: Shop = { at: 'desk' }
 
 export function PuzzleScreen({ entry }: { entry: Entry }) {
   const { puzzle, approved } = entry
-  const { problem, player, hints, names } = puzzle
+  const { problem, player, names } = puzzle
   const feature = problem.player.feature
   /** Everything that depends on what kind of feature the player controls. */
   const act = useMemo(() => actFor(puzzle), [puzzle])
@@ -58,27 +45,11 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   /** The locked frame last picked on the drawing, while the rules show what it allows. */
   const [looked, setLooked] = useState<string>()
   // ---- the handbook ----
-  const inPuzzle = useMemo(() => topicsOf(puzzle).flatMap((id) => pageFor(id) ?? []), [puzzle])
-  const [read, setRead] = useState(loadRead)
-  const fresh = inPuzzle.filter(({ page }) => !read.includes(page.id)).length
-  /** The page the book is open at, or its list of pages when there is no `id`. */
-  const [book, setBook] = useState<{ id?: string | undefined }>()
-  const firstVisit = arrangement !== 'phone' && fresh === inPuzzle.length && !saved.tries.length && same(saved.draft, puzzle.startsFrom ?? {})
-  const [slip, setSlip] = useState<'hint' | 'tries' | 'book' | undefined>(firstVisit ? 'book' : undefined)
-  // The list of pages opens by itself, so it also puts itself away once the player starts on something else.
-  useEffect(() => {
-    if (slip !== 'book') return
-    const away = (e: Event) => { if (e.target instanceof Element && !e.target.closest('.rail.top')) setSlip(undefined) }
-    document.addEventListener('pointerdown', away)
-    document.addEventListener('focusin', away)
-    return () => {
-      document.removeEventListener('pointerdown', away)
-      document.removeEventListener('focusin', away)
-    }
-  }, [slip])
-  const readPage = (id?: string) => { setSlip(undefined); setBook({ id }) }
-  const [hintCount, setHintCount] = useState(1)
-  const [phoneView, setPhoneView] = useState<'bench' | 'sheet'>('sheet')
+  const handbook = useHandbook(puzzle)
+  const firstVisit = arrangement !== 'phone' && handbook.fresh === handbook.pages.length && !saved.tries.length && same(saved.draft, puzzle.startsFrom ?? {})
+  const [slip, setSlip] = useSlip(firstVisit ? 'book' : undefined)
+  const readPage = (id?: string) => { setSlip(undefined); handbook.open(id) }
+  const [phoneView, setPhoneView] = useState<PhoneView>('sheet')
   const answer = history.present
   /** What a colleague drew, and whether it is still as they left it. */
   const { startsFrom } = puzzle
@@ -143,7 +114,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   }
 
   /** On a phone the two views take turns, and the one that matters scrolls into sight. */
-  const turnTo = (view: 'bench' | 'sheet') => {
+  const turnTo = (view: PhoneView) => {
     setPhoneView(view)
     document.querySelector('.switch')?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   }
@@ -161,45 +132,26 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const desk = useMemo(() => act.desk(sizesInOrder(own), view, chosen, small), [act, own, view, chosen, small])
 
   // ---- the shop ----
-  const worker = useRef<ReturnType<typeof openShop>>(undefined)
-  useEffect(() => {
-    const opened = openShop(problem)
-    worker.current = opened
-    return () => { opened.close() }
-  }, [problem])
+  const judge = useJudge(problem)
   const release = () => {
     setPlacing({})
     setSlip(undefined)
     setShop({ at: 'judging' })
-    worker.current?.judge(own).then((verdict) => {
+    judge(own, (verdict) => {
       const { outcome, margin, score } = verdict
       setShop({ at: 'back', drawing: own, verdict })
       setTries((old) => [...old.filter((t) => !same(t.answer, answer)), { answer, outcome, ...(margin !== undefined && { margin }), ...(score !== undefined && { score }) }].slice(-20))
       if (outcome === 'solved') setSolved(true)
       if (outcome === 'sent-back') setSheet('own')
       if (arrangement === 'phone') turnTo(outcome === 'sent-back' ? 'sheet' : 'bench')
-    }, (error: unknown) => { setShop({ at: 'broken', message: error instanceof Error ? error.message : String(error) }) })
+    }, (message) => { setShop({ at: 'broken', message }) })
   }
 
-  const result = shop.at === 'back' ? shop : undefined
-  const film = useMemo(() => result && act.film(result.drawing, result.verdict), [result, act])
-  const play = usePlayer(film, calm)
-
-  const note: ShopNote | undefined = useMemo(() => {
-    if (shop.at === 'broken') return { title: 'The game made a mistake', tone: 'fair', lines: ['This is our fault, not yours. Your drawing is safe.', shop.message] }
-    return result && act.verdict(result.verdict, result.drawing)
-  }, [shop, result, act])
-  // The note waits until the picture has shown what it says.
-  const [told, setTold] = useState<Shop>()
-  const reached = !film || (film.tells !== undefined && play.time >= film.tells.at - 0.6)
-  useEffect(() => { if (reached) setTold(shop) }, [reached, shop])
-  const noteShown = note && (reached || told === shop)
+  const noteOf = useCallback(({ drawing, verdict }: { drawing: Part; verdict: Verdict }) => act.verdict(verdict, drawing), [act])
+  const show = useShow(act, shop, desk, calm, noteOf)
+  const { result, film, note } = show
 
   const report = useMemo(() => reportLink(entry, answer, { verdict: result?.verdict, broken: shop.at === 'broken' ? shop.message : undefined }), [entry, answer, result, shop])
-
-  const step = film?.stops.find((s) => play.time <= s.at + 1e-6) ?? film?.stops.at(-1)
-  const scrapping = step?.step.kind === 'scrap'
-  const scene = useMemo(() => film?.sceneAt(play.time, play.playing, scrapping) ?? desk.scene, [film, desk, play.time, play.playing, scrapping])
 
   const rings = useMemo(() => {
     if (result?.verdict.outcome !== 'sent-back') return []
@@ -207,8 +159,6 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     const callout = !frames.length || result.verdict.rules.some((hit) => hit.rule === 'count-matches')
     return [...new Set([...frames, ...(callout ? ['callout'] : [])])]
   }, [result])
-
-  const notes = useMemo(() => (shop.at === 'desk' || shop.at === 'judging' ? desk.notes : []), [shop.at, desk])
 
   // ---- keys ----
   useEffect(() => {
@@ -227,7 +177,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     }
     addEventListener('keydown', keys)
     return () => { removeEventListener('keydown', keys) }
-  }, [send, placing, slip])
+  }, [send, placing, slip, setSlip])
 
   // ---- parts of the page ----
   const advice = placing.frame ? act.whereTo
@@ -280,6 +230,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     </div>
   )
 
+  const wordsOf = (drawn: Try['answer']) => answerWords(puzzle, drawn, act.counted, act.placeName)
+  const restore = (to: Try['answer']) => { send({ type: 'replace', answer: to }); setSlip(undefined) }
+
   const [heldMax, setHeldMax] = useState<number>()
   const max = heldMax ?? drawingMax(frame?.value ?? 0)
   const settle = (on: boolean) => { if (on) dispatch({ type: 'settle' }) }
@@ -314,74 +267,28 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     </div>
   )
 
-  // The share accepted says nothing about a drawing that lets a bad cover through, so it is left out then.
-  const { score, outcome } = result?.verdict ?? {}
-  const reasons = outcome === 'sent-back' ? [...new Set(result?.verdict.rules.slice(0, 2).flatMap((hit) => pageFor(RULE_PAGES[hit.rule]) ?? []))] : []
-  const shopSlip = noteShown && (
-    <ShopSlip note={note} left={covered + (small ? 12 : 24)}
-      small={score === undefined || outcome === 'jams' ? undefined : `Good parts accepted: ${Math.min(100, Math.round(score * 100))} of 100, from 2,000 random ones. How much they vary is our assumption, not factory data.`}>
+  const reasons = result?.verdict.outcome === 'sent-back' ? [...new Set(result.verdict.rules.slice(0, 2).flatMap((hit) => pageFor(RULE_PAGES[hit.rule]) ?? []))] : []
+  const shopSlip = note && (
+    <Result note={note} verdict={result?.verdict} left={covered + (small ? 12 : 24)} report={report}>
       {reasons.map(({ page }) => <button key={page.id} type="button" className="read-more" onClick={() => { readPage(page.id) }}>Read about {/^[A-Z]{2}/.test(page.title) ? page.title : page.title.toLowerCase()}</button>)}
-      <a className="slip-report" href={report} target="_blank" rel="noreferrer">Is this wrong? Tell us</a>
-    </ShopSlip>
+    </Result>
   )
 
   const readings = Object.fromEntries(desk.sliders.map(({ key, readout }) => [key, readout]))
-  const benchView = (
-    <Guard instead={() => <div className="bench"><p className="slip-note">The bench did not load. The drawing and the shop still work. <button type="button" className="paper-button" onClick={() => { location.reload() }}>Try again</button></p></div>}>
-    <Suspense fallback={<div className="bench waiting" />}>
-      <Bench scene={scene} part={names.part} notes={notes} readings={readings} covered={covered} small={small} calm={calm}>
-        {!film && arrangement !== 'phone' && shopSlip}
-      </Bench>
-    </Suspense>
-    </Guard>
-  )
-
   return (
     <div className={`puzzle ${arrangement}${arrangement === 'phone' ? ` show-${phoneView}` : ''}${large ? ' large' : ''}`}>
-      <header className="rail top">
-        <h1>{puzzle.title}</h1>
-        <p className="brief">{puzzle.brief}</p>
-        <nav aria-label="Puzzle">
-          <button type="button" disabled={!history.past.length} onClick={() => { send({ type: 'undo' }) }}>Undo</button>
-          <button type="button" disabled={!history.future.length} onClick={() => { send({ type: 'redo' }) }}>Redo</button>
-          <button type="button" aria-expanded={slip === 'tries'} disabled={!tries.length && !startsFrom} onClick={() => { setSlip(slip === 'tries' ? undefined : 'tries') }}>Tries{tries.length ? ` (${tries.length})` : ''}</button>
-          <button type="button" aria-expanded={slip === 'hint'} onClick={() => { setSlip(slip === 'hint' ? undefined : 'hint') }}>Hint</button>
-          <button type="button" aria-expanded={slip === 'book'} onClick={() => { setSlip(slip === 'book' ? undefined : 'book') }}>Handbook{fresh > 0 && <span className="fresh">{fresh}<span> new</span></span>}</button>
-          <a href="#/">{arrangement === 'phone' ? 'Puzzles' : 'All puzzles'}</a>
-        </nav>
-        {slip === 'book' && (
-          <div className="header-slip book-slip" role="region" aria-label="In this puzzle">
-            <h2>{fresh ? 'New in this puzzle' : 'In this puzzle'}</h2>
-            <ul>
-              {inPuzzle.map(({ page }) => <li key={page.id}><button type="button" onClick={() => { readPage(page.id) }}><PageSymbol symbol={page.symbol} size={28} />{page.title}{!read.includes(page.id) && <small>new</small>}</button></li>)}
-            </ul>
-            <button type="button" className="paper-button" onClick={() => { readPage() }}>Whole handbook</button>
-            <button type="button" className="paper-button plain" onClick={() => { setSlip(undefined) }}>Close</button>
-          </div>
-        )}
-        {slip === 'hint' && (
-          <div className="header-slip" role="region" aria-label="Hints">
-            <ol>{hints.slice(0, hintCount).map((h) => <li key={h}>{h}</li>)}</ol>
-            {hintCount < hints.length && <button type="button" className="paper-button" onClick={() => { setHintCount(hintCount + 1) }}>Another hint</button>}
-          </div>
-        )}
-        {slip === 'tries' && (
-          <div className="header-slip" role="region" aria-label="Earlier tries">
-            <ul className="tries">
-              {[...tries].reverse().map((t, i) => <TryLine key={i} item={t} puzzle={entry} act={act} onRestore={() => { send({ type: 'replace', answer: t.answer }); setSlip(undefined) }} />)}
-              {startsFrom && <TryLine item={{ answer: startsFrom }} puzzle={entry} act={act} onRestore={() => { send({ type: 'replace', answer: startsFrom }); setSlip(undefined) }} />}
-            </ul>
-          </div>
-        )}
-      </header>
-      {arrangement === 'phone' && (
-        <div className="switch" role="group" aria-label="View">
-          <button type="button" aria-pressed={phoneView === 'sheet'} onClick={() => { setPhoneView('sheet') }}>Drawing</button>
-          <button type="button" aria-pressed={phoneView === 'bench'} onClick={() => { setPhoneView('bench') }}>Bench</button>
-        </div>
-      )}
+      <PuzzleHeader entry={entry} arrangement={arrangement} slip={slip} onSlip={setSlip} handbook={handbook} tries={{ count: tries.length, lines: (tries.length > 0 || startsFrom) && <>
+        {[...tries].reverse().map((t, i) => <TryLine key={i} title={RESULT[t.outcome](t)} words={wordsOf(t.answer)} onRestore={() => { restore(t.answer) }} />)}
+        {startsFrom && <TryLine title="As a colleague drew it" words={wordsOf(startsFrom)} onRestore={() => { restore(startsFrom) }} />}
+      </> }}>
+        <button type="button" disabled={!history.past.length} onClick={() => { send({ type: 'undo' }) }}>Undo</button>
+        <button type="button" disabled={!history.future.length} onClick={() => { send({ type: 'redo' }) }}>Redo</button>
+      </PuzzleHeader>
+      {arrangement === 'phone' && <PhoneSwitch view={phoneView} onView={setPhoneView} />}
       <main className={`table${film ? ' playing' : ''}`}>
-        <div className="bench-side">{benchView}</div>
+        <BenchSide scene={show.scene} part={names.part} notes={show.notes} readings={readings} covered={covered} small={small} calm={calm}>
+          {!film && arrangement !== 'phone' && shopSlip}
+        </BenchSide>
         <div className="paper" ref={paper}>
           <Sheet own={own} mate={mate} machine={machine} feature={feature} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={agreed ? undefined : attach}
             help={arrangement === 'wide' && help}
@@ -392,15 +299,11 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           {film && !large && arrangement !== 'phone' && shopSlip}
         </div>
       </main>
-      {book && <BookDialog id={book.id} onOpen={(id) => { setBook({ id }) }} onClose={() => { setBook(undefined); setRead(loadRead()) }} />}
+      <HandbookDialog handbook={handbook} />
       <footer className="rail bottom">
         {arrangement === 'phone' && <>{shopSlip}{!film && editor}</>}
-        {film ? <ReleaseBar words={act.step} timeline={film} time={play.time} playing={play.playing} left={scrapping ? undefined : film.leftAt(play.time)} onSeek={play.seek} onToggle={play.toggle} onStep={play.step} /> : rules}
-        <div className="send">
-          {sendButton}
-          <p>{(film ?? desk).scale}{approved ? '' : ' Draft puzzle, not yet reviewed.'}</p>
-          <a className="report" href={report} target="_blank" rel="noreferrer" title="Opens a form on GitHub in a new tab, with your drawing filled in">Report a problem</a>
-        </div>
+        {film ? <Show act={act} show={show} /> : rules}
+        <SendBox scale={(film ?? desk).scale} approved={approved} report={report}>{sendButton}</SendBox>
       </footer>
     </div>
   )
@@ -411,15 +314,4 @@ const RESULT: Record<Try['outcome'], (t: Try) => string> = {
   jams: (t) => `Failed by ${formatMm(-(t.margin ?? 0))}`,
   wasteful: (t) => `Fits, ${Math.round((t.score ?? 0) * 100)} of 100 accepted`,
   solved: () => 'Solved',
-}
-
-/** An earlier try, or the drawing that a colleague made, which nobody has sent yet. */
-function TryLine({ item, puzzle, act, onRestore }: { item: Try | { answer: Try['answer'] }; puzzle: Entry; act: Act; onRestore: () => void }) {
-  return (
-    <li>
-      <b>{'outcome' in item ? RESULT[item.outcome](item) : 'As a colleague drew it'}</b>
-      <span>{answerWords(puzzle.puzzle, item.answer, act.counted, act.placeName)}</span>
-      <button type="button" className="paper-button" onClick={onRestore}>Put it back</button>
-    </li>
-  )
 }

@@ -5,15 +5,22 @@ import { answer as answerInFile } from '../puzzle/schema'
 /** A puzzle file writes a size as [min, max], but an answer in play holds it by name. */
 const answer = answerInFile.extend({ size: z.object({ min: z.number(), max: z.number() }).optional() })
 
+/** What the player says of each shop's drawing, by its name, and the part on the bench that shows it. */
+const order = z.record(z.string(), z.object({ claim: z.enum(['order', 'unsafe', 'wasteful']), made: z.record(z.string(), z.number()).optional() }))
+
 const attempt = z.object({
   answer,
   outcome: z.enum(['sent-back', 'jams', 'wasteful', 'solved']),
   margin: z.number().optional(),
   score: z.number().optional(),
+  order: order.optional().catch(undefined),
+  /** Whether what was said about the other shops was right as well. */
+  proven: z.boolean().optional(),
 })
-const progress = z.object({ draft: answer, tries: z.array(attempt), solved: z.boolean() })
+const progress = z.object({ draft: answer, tries: z.array(attempt), solved: z.boolean(), order: order.optional().catch(undefined) })
 
 /** One drawing the player released, and what came of it. */
+export type Order = z.output<typeof order>
 export type Try = z.output<typeof attempt>
 export type Progress = z.output<typeof progress>
 /** `read` lists the handbook pages the player has opened. */

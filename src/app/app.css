@@ -152,6 +152,35 @@ a { color: inherit; }
 }
 .playing .panel { visibility: hidden; }
 
+/* ---- a choice between drawings ---- */
+.quotes { --order: #35603a; --wasteful: #83500f; }
+.stamps { display: grid; grid-template-columns: auto 1.25fr 1fr; gap: 8px; }
+.stamp { min-height: 48px; padding: 4px 10px; border: 1.6px solid var(--pencil); border-radius: 4px; font: 1.12rem/1.1 var(--drawn); text-align: center; }
+.stamp:hover { background: var(--white); }
+/* Pressed, it is what a rubber stamp leaves on the paper. */
+.stamp[aria-pressed='true'] { color: var(--ink-of); border: 2px solid var(--ink-of); box-shadow: inset 0 0 0 2.5px var(--paper), inset 0 0 0 4px var(--ink-of); background: color-mix(in srgb, var(--ink-of) 9%, var(--paper)); transform: rotate(-1.6deg); }
+.order { --ink-of: var(--order); }
+.unsafe { --ink-of: var(--red); }
+.wasteful { --ink-of: var(--wasteful); }
+.order-form { flex: 1; min-width: 0; list-style: none; padding: 0; display: grid; gap: 5px; color: var(--ink); }
+.order-form li { margin: 0; }
+.order-form button { width: 100%; min-height: 48px; padding: 3px 12px; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--tag); border-left: 5px solid transparent; }
+.order-form button:hover { background: var(--white); }
+.order-form [aria-current] { border-color: var(--brass-dark); }
+.order-form b { flex: none; width: 66px; font: 400 1.15rem/1 var(--drawn); }
+.said { color: var(--ink-of); font-weight: 600; line-height: 1.15; }
+.said small { display: block; color: var(--ink); font-weight: 400; font-size: 0.92rem; }
+@media (max-width: 1239px) {
+  .wide .order-form { flex: 1.25; }
+  .wide .order-form button { padding: 3px 9px; gap: 8px; }
+  .wide .order-form b { width: 62px; }
+  .wide .said { font-size: 0.97rem; }
+}
+.said.none { color: var(--pencil); font-weight: 400; }
+.quotes .panel .order-form { border: 1.4px solid var(--pencil); gap: 0; }
+.quotes .panel .order-form li + li { border-top: 1.4px solid rgb(107 74 54 / 0.4); }
+.brass:disabled { opacity: 0.62; cursor: default; }
+
 /* ---- rules ---- */
 .rules { flex: 1; display: flex; align-items: flex-end; gap: clamp(20px, 3.4vw, 52px); min-width: 0; }
 .rule { flex: 1; min-width: 0; }
@@ -313,6 +342,7 @@ a { color: inherit; }
 .tall .rail.top .brief { order: 3; flex-basis: 100%; }
 .tall .header-slip { top: 52px; }
 .tall .release { gap: 14px; }
+@media (max-width: 1100px) { .wide .step, .wide .step[aria-current] { white-space: normal; line-height: 1.05; font-size: 0.92rem; padding: 0 2px; } }
 /* On a narrow bar a step's name may take two lines. */
 .tall .step, .phone .step { white-space: normal; line-height: 1.05; }
 .tall .step, .tall .step[aria-current] { font-size: 0.9rem; padding: 0 2px; }
@@ -352,6 +382,8 @@ a { color: inherit; }
 /* Three in a row, so that none is cut off. */
 .phone .made-views { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; }
 .phone .made-views button { min-width: 0; text-align: center; }
+.phone .stamps { grid-template-columns: 74px 1.2fr 1fr; gap: 7px; }
+.phone .stamp { padding: 4px 5px; }
 .phone .tool { padding: 0 9px 0 6px; }
 .phone .tools { gap: 6px; flex-wrap: nowrap; }
 .phone .tools:has(> .tool:not(.plain):nth-child(3)) { flex-wrap: wrap; }
@@ -384,10 +416,10 @@ a { color: inherit; }
 .slip-report { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font: 0.95rem/1.2 'Cabin', sans-serif; color: var(--pencil); text-underline-offset: 3px; }
 .read-more { display: block; min-height: 40px; margin-top: 4px; font: 600 1rem/1.2 'Cabin', sans-serif; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
 
-.book-dialog { border: 0; padding: 0; background: none; color: inherit; width: min(1180px, calc(100vw - 48px)); height: min(760px, calc(100dvh - 48px)); max-width: none; max-height: none; }
+.book-dialog { border: 0; padding: 0; background: none; color: inherit; width: min(1180px, calc(100vw - 48px)); height: min(830px, calc(100dvh - 48px)); max-width: none; max-height: none; }
 .book-dialog::backdrop { background: rgb(35 22 14 / 0.62); }
 .book-room { min-height: 100dvh; padding: clamp(0px, 3vh, 40px) clamp(0px, 3vw, 40px); background: #d29b5a url('/art/bench.webp') center / cover; display: grid; place-items: center; }
-.book-room .book { width: min(1180px, 100%); height: min(760px, 94dvh); }
+.book-room .book { width: min(1180px, 100%); height: min(830px, 94dvh); }
 .book { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); background: var(--tag); border: 9px solid #4b6d4b; border-radius: 7px; box-shadow: 0 0 0 2px var(--ink), 8px 10px 0 rgb(43 30 22 / 0.35); }
 .book-bar { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; background: #4b6d4b; color: var(--white); padding: 0 6px 7px; }
 .book-bar b { font: 400 1.25rem/1 var(--drawn); }

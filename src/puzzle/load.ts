@@ -4,9 +4,10 @@ import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
-import { aileronKit, bucketKit, discBrakeKit, elevatorKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
+import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
+import { pressureRail, railOf } from '../parts/rails'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings } from '../parts/shafts'
 import { type Answer, framesOf, puzzleFile, type PuzzleFile } from './schema'
@@ -20,7 +21,12 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
   startsFrom?: Answer
   /** Halves that were turned down by that drawing: how far the groove of each is outside its true profile, or inside when negative. */
   rejects?: readonly number[]
+  /** Finished drawings to choose from, where the player draws nothing. One of them is the reference. */
+  quotes?: readonly Quote[]
 }
+
+/** A callout that a shop offers to work to, and the name of that shop. */
+export type Quote = { from: string; answer: Answer }
 
 /** What to call things when talking about this puzzle: the player's part, and the pin it goes over, the part it must match or what it turns against. */
 export type Names = { part: string; mate: string }
@@ -95,6 +101,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
     case 'molded-half': {
       const { thickness, profile, barrel, grip, holes, cradle: { controls = {}, ...cradle } } = spec
       return moldedHalf({ id, thickness, profile, half: { barrel, grip }, cradle, holes, controls: toControls(controls, 'cradle') })
+    }
+    case 'pressure-rail': {
+      const { outside, length, profile, feet, outlets, bore } = spec
+      return pressureRail({ id, outside, length, profile, feet, outlets, bore: bore.size, controls: toControls(bore.controls ?? {}, 'bore') })
     }
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
@@ -203,6 +213,14 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
         cut: cutAcross(head, h / 2).map(({ x, z }) => ({ u: [x[0] - w / 2, x[1] - w / 2], z })),
       })
     }
+    case 'diesel-engine': {
+      const thick = needs.flatMap((r) => ('min_wall' in r ? [r.min_wall] : []))[0]
+      const part = parts.find((p) => p.id === thick?.part)
+      const rail = part && railOf(part)
+      if (!thick || !rail || thick.outer !== rail.outside.id || thick.feature !== rail.bore.id) throw new Error('A diesel engine needs min_wall between the bore and the outside of a pressure-rail')
+      const { feet, outlets, long, outside, bore } = rail
+      return dieselKit({ rail: { radius: half(outside.size), long, bore: 2 * half(bore.size), feet, outlets }, wall: thick.limit, pressure: spec.pressure })
+    }
     case 'cordless-drill': {
       const shut = needs.flatMap((r) => ('closes_on' in r ? [r.closes_on] : []))[0]
       const part = parts.find((p) => p.id === shut?.part)
@@ -274,6 +292,20 @@ function couldDraw(drawn: Answer, player: PuzzleFile['player']): void {
   if (drawn.size && !player.sets_size) throw new Error('starts_from has a size on it, which the player cannot set')
 }
 
+/** What a drawing says, however it was written down. */
+const meant = (answer: Answer): string => JSON.stringify([answer.count, answer.size, toControls(answer, '').map(({ characteristic, target, segments }) => [characteristic, target.attach, segments.map((s) => [s.value, s.diameter, s.modifier, s.unequal, s.projected, s.datums.map((d) => [d.letter, d.boundary])])]).sort()])
+
+/** Three finished drawings leave nothing to draw, and no two of them may come to the same. */
+function choices(quotes: readonly Quote[], { player, starts_from, reference }: PuzzleFile): void {
+  if (player.tools.length || player.sets_size || starts_from) throw new Error('With quotes to choose from the player draws nothing, so there can be no tools, no size to set and no starts_from')
+  const names = quotes.map((q) => q.from)
+  const twice = names.find((name, i) => names.indexOf(name) !== i)
+  if (twice) throw new Error(`Two of the quotes are from ${twice}`)
+  const all = quotes.map((q) => meant(q.answer))
+  if (new Set(all).size < all.length) throw new Error('Two of the quotes say the same')
+  if (!all.includes(meant(reference))) throw new Error('One of the quotes has to be the reference')
+}
+
 /** Whether two drawings are the same but for the datums in their frames. */
 const datumsAside = (answer: Answer): string => JSON.stringify([answer.count, answer.size, framesOf(answer).map(([name, frame]) => [name, frame.value, frame.modifier, frame.unequal, frame.projected, frame.diameter, frame.attach])])
 
@@ -305,12 +337,13 @@ function sortable(rejects: readonly number[], drawn: Answer | undefined, parts: 
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
   const whole = puzzleFile.parse(parse(text))
-  const { machine: runs, starts_from: startsFrom, rejects, ...file } = whole
+  const { machine: runs, starts_from: startsFrom, rejects, quotes, ...file } = whole
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
   if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
     throw new Error('The player can only set the size limits of something round, or a thickness')
   }
+  if (quotes) choices(quotes, whole)
   if (startsFrom) couldDraw(startsFrom, file.player)
   if (file.player.only) onlyDatums(whole)
   if (rejects) sortable(rejects, startsFrom, parts, whole)
@@ -326,6 +359,7 @@ export function loadPuzzle(text: string): Puzzle {
     ...(machine && { machine }),
     ...(startsFrom && { startsFrom }),
     ...(rejects && { rejects }),
+    ...(quotes && { quotes }),
     problem: {
       parts,
       player,

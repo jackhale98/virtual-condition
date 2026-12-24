@@ -50,8 +50,8 @@ export type Now = {
   miss?: Vec2 | undefined
 }
 
-/** Where a group is, against where its pieces were drawn. `turn` is in radians. */
-export type Placement = { turn?: number; shift?: Place; color?: string; gone?: boolean }
+/** Where a group is, against where its pieces were drawn. `turn` is about something upright and `roll` in the picture, about its hinge. Both are in radians. */
+export type Placement = { turn?: number; roll?: number; shift?: Place; color?: string; gone?: boolean }
 
 export type Moves = {
   groups: Readonly<Record<string, Placement>>
@@ -89,6 +89,8 @@ export type Kit = {
   flats?: readonly Flat[]
   /** What each group turns about, where that is not the axis of the player's part. */
   about?: Readonly<Record<string, Vec2>>
+  /** What each group that can roll does that about, such as the needle of a gauge: across the view, and up. */
+  hinges?: Readonly<Record<string, Vec2>>
   /**
    * How the player's part is drawn in it: how high its foot stands, how high the opening starts that it goes into, how
    * far above that it waits, and how long it is drawn. `wall` is how thick the opening's wall is, where that has no sheet.

@@ -243,3 +243,39 @@ describe('a bore with a beam along it', () => {
     expect(() => loadPuzzle(change(laser, /^ {2}- aims_at.*\n/m, '  - passes_through: { part: laser-mount, feature: laser-bore, opening: 29 }\n'))).toThrow(/aims_at/)
   })
 })
+
+describe('a puzzle where the player chooses between finished drawings', () => {
+  const rail = read('p12-fuel-rail')
+  const quote = (from: string) => new RegExp(`^ {2}- \\{ from: ${from}.*\\n`, 'm')
+
+  it('has three of them, and the best one is among them', () => {
+    const { quotes, reference, player, startsFrom } = loadPuzzle(rail)
+    expect(quotes?.map((q) => q.from)).toHaveLength(3)
+    expect(quotes?.filter((q) => JSON.stringify(q.answer) === JSON.stringify(reference))).toHaveLength(1)
+    expect([player.tools, startsFrom]).toEqual([[], undefined])
+    expect(() => loadPuzzle(change(rail, quote('North'), ''))).toThrow()
+    expect(() => loadPuzzle(change(rail, /^reference: .*$/m, 'reference: { position: { value: 0.61, modifier: L, datums: [A] } }'))).toThrow(/reference/)
+  })
+
+  it('has drawings that differ, each from a shop with a name of its own', () => {
+    const first = quote('North').exec(rail)?.[0] ?? ''
+    const second = quote('Harbor').exec(rail)?.[0] ?? ''
+    expect(() => loadPuzzle(change(rail, second, first.replace('North', 'Harbor')))).toThrow(/same/)
+    expect(() => loadPuzzle(change(rail, second, second.replace('Harbor', 'North')))).toThrow(/North/)
+  })
+
+  it('leaves nothing for the player to draw', () => {
+    expect(() => loadPuzzle(change(rail, 'tools: []', 'tools: [position]'))).toThrow(/quotes/)
+    expect(() => loadPuzzle(change(rail, 'tools: []', 'tools: []\n  sets_size: true'))).toThrow(/quotes/)
+    expect(() => loadPuzzle(change(rail, /^reference:/m, 'starts_from: { position: { value: 0.4, datums: [A] } }\nreference:'))).toThrow(/quotes/)
+    // Without the quotes there would be nothing to do at all.
+    expect(() => loadPuzzle(change(rail, /^quotes:\n(?: {2}- .*\n)+/m, ''))).toThrow(/tool/)
+  })
+
+  it('stands the rail in an engine that knows its shape and the wall it needs', () => {
+    const { machine } = loadPuzzle(rail)
+    if (!machine || !isKit(machine)) throw new Error('No machine')
+    expect(machine.sheet.notes.join(' ')).toContain('8.5')
+    expect(() => loadPuzzle(change(rail, /^ {2}- min_wall.*\n/m, '  - max_offset: { part: fuel-rail, feature: bore, limit: 0.3 }\n'))).toThrow(/min_wall/)
+  })
+})

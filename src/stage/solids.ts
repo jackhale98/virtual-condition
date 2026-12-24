@@ -238,6 +238,40 @@ export function shaft(lengths: readonly Round[], along: Vec2, side: Vec2, cut = 
   return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
 }
 
+/** A tube that lies along the bench. `up` is how far each end of its bore is above its axis, and `tilt` how much further out the top of its first end is than the bottom. */
+export type Tube = { u: readonly [number, number]; radius: number; bore: number; up: readonly [number, number]; tilt?: number }
+
+/** A tube, with the wall of its bore by itself, so that this can have a darker color. The cut takes away everything on the side that `side` points to. */
+export function tube({ u, radius, bore, up, tilt = 0 }: Tube, along: Vec2, side: Vec2, cut = false): Solid & { lining: THREE.BufferGeometry } {
+  type P = [number, number, number]
+  const place = (a: number, s: number, z: number): P => [along[0] * a + side[0] * s, along[1] * a + side[1] * s, z]
+  const [from, sweep] = cut ? [Math.PI, Math.PI] : [0, 2 * Math.PI]
+  const [body, section, lining] = [new Mesher(), new Mesher(), new Mesher()]
+  const turn = (i: number): Vec2 => { const a = from + (sweep * i) / SEGMENTS; return [Math.sin(a), Math.cos(a)] }
+  const on = (end: 0 | 1, r: number, middle: number, i: number): P => { const [s, c] = turn(i); const z = middle + r * c; return place(u[end] - (end ? 0 : (tilt / 2) * (z / radius)), r * s, z) }
+  const outer = (end: 0 | 1, i: number) => on(end, radius, 0, i)
+  const inner = (end: 0 | 1, i: number) => on(end, bore, up[end], i)
+  const out = (i: number, way: 1 | -1): P => { const [s, c] = turn(i); return place(0, way * s, way * c) }
+  for (let i = 0; i < SEGMENTS; i++) {
+    for (const [mesh, ring, way] of [[body, outer, 1], [lining, inner, -1]] as const) {
+      const [n, m] = [out(i, way), out(i + 1, way)]
+      mesh.triangle([ring(0, i), ring(0, i + 1), ring(1, i + 1)], [n, m, m])
+      mesh.triangle([ring(0, i), ring(1, i + 1), ring(1, i)], [n, m, n])
+    }
+    for (const end of [0, 1] as const) {
+      const face = place(end ? 1 : -1, 0, 0)
+      body.triangle([outer(end, i), outer(end, i + 1), inner(end, i + 1)], [face, face, face])
+      body.triangle([outer(end, i), inner(end, i + 1), inner(end, i)], [face, face, face])
+    }
+  }
+  if (cut) for (const i of [0, SEGMENTS]) {
+    const face = place(0, 1, 0)
+    section.triangle([outer(0, i), outer(1, i), inner(1, i)], [face, face, face])
+    section.triangle([outer(0, i), inner(1, i), inner(0, i)], [face, face, face])
+  }
+  return { body: body.geometry(), lining: lining.geometry(), ...(cut && { section: section.geometry() }) }
+}
+
 /** One height of an upright round part. `tilt` is how much higher its right side is than its left. */
 export type Ring = { z: number; at: Vec2; radius: number; tilt?: number }
 

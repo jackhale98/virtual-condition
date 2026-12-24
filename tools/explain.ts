@@ -307,7 +307,7 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
         const reach = worst.size + worst.zone
         const wall = (outer.size.min - reach) / 2
         return {
-          asks: `The wall between the ${need.feature} and the outside of the ${need.outer} must be at least ${mm(need.limit)}.`,
+          asks: `The wall between the ${need.feature} and the outside${need.outer === 'outside' ? '' : ` of the ${need.outer}`} must be at least ${mm(need.limit)}.`,
           steps: [
             { says: `The furthest the ${need.feature} can reach: a ⌀${mm(worst.size)} ${need.feature}, plus ${zoneWords(frame, worst.zone)}. This is its ${featureBounds(inner, frame).outer.name}.`, sum: sum(worst.size, '+', worst.zone) },
             { says: `What the smallest ${need.outer} leaves on one side.`, sum: `(${mm(outer.size.min)} − ${mm(reach)}) ÷ 2 = ${mm(wall)}` },

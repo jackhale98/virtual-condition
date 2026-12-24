@@ -54,13 +54,21 @@ export class KitProps {
 
   pose({ moves, aside, cut }: KitNow): void {
     for (const [name, { holder, parts }] of this.groups) {
-      const { turn = 0, shift = [0, 0, 0] as Place, color: tint, gone } = moves.groups[name] ?? {}
+      const { turn = 0, roll = 0, shift = [0, 0, 0] as Place, color: tint, gone } = moves.groups[name] ?? {}
       const left = this.kit.fromLeft.includes(name)
       const [px, py] = this.onto(this.kit.about?.[name] ?? [0, 0])
       const [sx, sy] = this.onto([shift[0], shift[1]])
       const [c, s] = [Math.cos(turn), Math.sin(turn)]
       slideAside(holder, left ? -aside : aside, shift[2], [px - px * c + py * s + sx, py - px * s - py * c + sy])
-      holder.rotation.z = turn
+      holder.rotation.set(0, 0, turn)
+      if (roll) {
+        // Turned about its hinge, which itself stays where it is.
+        const [u, z] = this.kit.hinges?.[name] ?? [0, 0]
+        const hinge = new THREE.Vector3(...this.onto([u, 0]), z)
+        const by = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...this.onto([0, -1]), 0), roll)
+        holder.position.add(hinge).sub(hinge.clone().applyQuaternion(by))
+        holder.quaternion.premultiply(by)
+      }
       holder.visible &&= !gone
       if (!holder.visible) continue
       for (const { piece, mesh, order } of parts) {

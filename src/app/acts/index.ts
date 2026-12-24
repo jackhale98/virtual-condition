@@ -1,5 +1,6 @@
 import type { Puzzle } from '../../puzzle/load'
 import { isBuilt } from '../../parts/built'
+import { railOf } from '../../parts/rails'
 import { aimAct } from './aim'
 import { boreAct } from './bore'
 import { builtAct } from './built'
@@ -7,6 +8,7 @@ import { edgeAct } from './edge'
 import { holesAct } from './holes'
 import { mountAct } from './mount'
 import { plugAct } from './plug'
+import { railAct } from './rail'
 import { screwsAct } from './screws'
 import { shaftAct } from './shaft'
 import { shellsAct } from './shells'
@@ -20,6 +22,7 @@ export function actFor(puzzle: Puzzle): Act {
   const kind = own?.kind
   if (puzzle.problem.requirements.some((r) => r.type === 'lines-up')) return mountAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'aims-at')) return aimAct(puzzle)
+  if (railOf(reference)) return railAct(puzzle)
   if (isBuilt(reference) && kind === 'cylinders') return builtAct(puzzle)
   switch (kind) {
     // Screws go into tapped holes. One hole is measured from the rest of its part. A pattern only has to fit whatever goes through it.

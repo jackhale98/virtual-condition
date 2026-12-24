@@ -1,6 +1,7 @@
 import type { Part } from '../engine'
 import { isBuilt } from '../parts/built'
 import { halfOf } from '../parts/halves'
+import { railOf } from '../parts/rails'
 import { BoreDrawing } from './BoreDrawing'
 import { BuiltDrawing } from './BuiltDrawing'
 import { EdgeDrawing } from './EdgeDrawing'
@@ -9,6 +10,7 @@ import { FacedDrawing } from './FacedDrawing'
 import { HalfDrawing } from './HalfDrawing'
 import { PlateDrawing } from './PlateDrawing'
 import type { DrawingProps } from './props'
+import { RailDrawing } from './RailDrawing'
 import { loneRod } from './rod-layout'
 import { RodDrawing } from './RodDrawing'
 import { ShaftDrawing } from './ShaftDrawing'
@@ -17,7 +19,7 @@ import { SlabDrawing } from './SlabDrawing'
 
 export type { AttachPoint } from './props'
 
-type Shape = 'built' | 'half' | 'faced' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
+type Shape = 'built' | 'half' | 'rail' | 'faced' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
 
 /** Which drawing fits a part, or none if this version cannot draw it. */
 export function shapeOf(part: Part): Shape | undefined {
@@ -27,6 +29,7 @@ export function shapeOf(part: Part): Shape | undefined {
   if (facedOf(part)) return 'faced'
   if (isBuilt(part)) return 'built'
   if (halfOf(part)) return 'half'
+  if (railOf(part)) return 'rail'
   if (slabOf(part)) return 'slab'
   if (loneRod(part)) return 'rod'
   if (round.some((f) => f.material === 'internal' && f.centers.length === 1)) return 'bore'
@@ -43,6 +46,7 @@ export function PartDrawing(props: DrawingProps) {
   switch (shapeOf(props.part)) {
     case 'built': return <BuiltDrawing {...props} />
     case 'half': return <HalfDrawing {...props} />
+    case 'rail': return <RailDrawing {...props} />
     case 'faced': return <FacedDrawing {...props} />
     case 'bore':
     case 'boss': return <BoreDrawing {...props} />

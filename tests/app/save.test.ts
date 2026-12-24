@@ -38,6 +38,16 @@ describe('saved progress', () => {
     expect(readSave(JSON.stringify(old)).save).toEqual({ ...save, read: [] })
   })
 
+  it('reads back what the player said about three quotes, and opens a puzzle from before it had any', () => {
+    const order = { Hill: { claim: 'order' as const }, North: { claim: 'wasteful' as const, made: { size: 10, off: 0.3 } } }
+    const quoted: Save = { ...save, puzzles: { p12: { draft: {}, tries: [{ answer: {}, outcome: 'solved', order, proven: false }], solved: false, order } } }
+    expect(readSave(writeSave(quoted)).save).toEqual(quoted)
+    const before = { draft: {}, tries: [{ answer: {}, outcome: 'jams' as const, margin: -0.1 }], solved: true }
+    expect(readSave(writeSave({ ...save, puzzles: { p12: before } })).save.puzzles).toEqual({ p12: before })
+    // What cannot be read of it is left out, without losing the rest.
+    expect(readSave(JSON.stringify({ ...save, puzzles: { p12: { ...before, order: { Hill: 'best' } } } })).save.puzzles.p12).toMatchObject(before)
+  })
+
   it('leaves progress from a newer version of the game alone', () => {
     expect(readSave('{"version":2,"puzzles":{}}')).toEqual({ save: emptySave, keep: true })
   })

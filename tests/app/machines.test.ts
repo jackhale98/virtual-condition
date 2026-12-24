@@ -9,9 +9,13 @@ import type { Fate } from '../../src/parts/machines/kit'
 import type { AimPose } from '../../src/stage/aim-film'
 import type { MountPose } from '../../src/stage/mount-film'
 import type { PlugPose } from '../../src/stage/plug-film'
+import type { RailPose } from '../../src/stage/rail-film'
+import type { Drilled } from '../../src/stage/rail-shape'
 import type { SlabPose } from '../../src/stage/slab-film'
 
-type Pose = PlugPose | SlabPose | MountPose | AimPose
+type Pose = PlugPose | SlabPose | MountPose | AimPose | (RailPose & { part: { state: Drilled; lift: number; aside: number } })
+/** A rail is on its side, so its film says how high its feet are instead of how far it is lifted. */
+const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose, foot: number): Pose => ('rail' in pose ? { ...pose, part: { state: pose.rail.bore, lift: pose.rail.foot - foot, aside: pose.rail.aside } } : pose)
 
 /*
  * Every puzzle whose part works in a machine that is made from pieces, with every answer that its file
@@ -34,9 +38,9 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   const film = act.film(drawing, verdict)
   if (!film) throw new Error('Nothing to show')
   const scene = film.sceneAt(0, false, false)
-  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim') || scene.mode !== 'release') throw new Error('This act has no machine')
+  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail') || scene.mode !== 'release') throw new Error('This act has no machine')
   const { timeline } = scene
-  const poses: Pose[] = Array.from({ length: 901 }, (_, i) => timeline.poseAt((i / 900) * timeline.duration))
+  const poses: Pose[] = Array.from({ length: 901 }, (_, i) => poseOf(timeline.poseAt((i / 900) * timeline.duration), machine.holds.foot))
   const jams = verdict.outcome === 'jams'
 
   it('shows the machine at work before anything is measured, or shows why it cannot', () => {

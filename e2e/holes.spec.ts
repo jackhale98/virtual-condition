@@ -108,15 +108,6 @@ test.describe('puzzle 10, screws that go where the threads point', () => {
   ])
 })
 
-test.describe('puzzle 12, a wall that must stay thick enough', () => {
-  tries('p12-thin-wall', 'Thin wall', [
-    ['LMC protects the wall and wastes nothing', { value: '0.6', modifier: 'L' }, 'They all work', /exactly what is needed/],
-    ['MMC gives the bonus where the wall is thinnest', { value: '0.6', modifier: 'M' }, 'Fails by 0.1', /That leaves a wall of 3\.5/],
-    ['a fixed zone works, but scraps good nozzles', { value: '0.6' }, 'Good, but wasteful', /of every 100/],
-    ['the shoulder alone does not place it', { value: '0.6', modifier: 'L', datums: ['B'] }, 'Sent back', /not fully controlled/],
-  ])
-})
-
 test.describe('with the 3D bench', () => {
   test.use({ solid: true })
 
@@ -171,23 +162,6 @@ test.describe('with the 3D bench', () => {
     await expect(page.locator('.lens-caption')).toHaveText('Side C: 0.050')
     await page.getByRole('button', { name: 'Place', exact: true }).click()
     await expect(glass).toHaveCount(0)
-  })
-
-  test('a bore can be looked at from every side, released and fixed', async ({ page }) => {
-    await open(page, 'p12-thin-wall', 'Thin wall')
-    await toBench(page)
-    await expect(page.getByText('Loose bore')).toBeVisible()
-    await draw(page, { value: '0.6', modifier: 'L' })
-    await toBench(page)
-    await page.getByRole('slider', { name: 'Bore size' }).press('End')
-    await expect(page.getByText('Never past ⌀14.8')).toBeVisible()
-    for (const [view, slider] of [['Lean', 'Bore lean'], ['Boss', 'Boss size'], ['Flange', 'Flange size']] as const) {
-      await page.getByRole('button', { name: view, exact: true }).click()
-      await expect(page.getByRole('slider', { name: slider })).toBeVisible()
-    }
-    await send(page)
-    await expect(note(page)).toContainText('They all work')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
 
   test('a projected zone can be raised and seen, and every row of the drawing stays in sight', async ({ page }) => {

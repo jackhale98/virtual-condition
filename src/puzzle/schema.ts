@@ -107,6 +107,16 @@ const part = z.discriminatedUnion('use', [
     holes: z.strictObject({ at: z.tuple([place, place]), size: range, square: z.number().positive(), apart: z.number().positive() }),
     cradle: z.strictObject({ from: z.number(), to: z.number(), at: z.number(), radius: z.number().positive(), controls: controls.optional() }),
   }),
+  /**
+   * A thick tube with a long bore, called `bore`, that lies on feet with outlets along its top. See `src/parts/rails.ts`.
+   * Its round outside is datum A, its first end B and its feet C. Each `at` is how far from that end the middle of one is.
+   * The feet reach `down` from the axis and the outlets stand `up` from it. `profile` is for every surface without a frame of its own.
+   */
+  z.strictObject({
+    use: z.literal('pressure-rail'), outside: range, length: range, profile: z.number().positive(), bore: pattern.omit({ count: true }),
+    feet: z.strictObject({ at: z.array(z.number()).min(1), long: z.number().positive(), wide: z.number().positive(), down: z.number().positive(), thick: z.number().positive(), hole: z.number().positive() }),
+    outlets: z.strictObject({ at: z.array(z.number()).min(1), size: z.number().positive(), up: z.number().positive(), hole: z.number().positive() }),
+  }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
 
@@ -128,6 +138,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('aileron') }),
   /** For a `built` mount with `aims_at`. It stands at the foot of a shaft, and an elevator runs on rails that follow the beam. */
   z.strictObject({ use: z.literal('elevator-shaft') }),
+  /** For a `pressure-rail` with `min_wall`. It feeds the injectors, and `pressure` is in bar. */
+  z.strictObject({ use: z.literal('diesel-engine'), pressure: z.number().positive() }),
   /** For a `molded-half` with `closes_on`. Two of them close around the motor of a drill, and it drives a screw. */
   z.strictObject({ use: z.literal('cordless-drill') }),
 ])
@@ -195,8 +207,7 @@ export const puzzleFile = z.strictObject({
     sets_size: z.boolean().optional(),
     /** The one thing the player can change, where the rest of the frame is agreed already. It then needs `starts_from`. */
     only: z.literal('datums').optional(),
-  }).refine((p) => p.tools.length > 0 || p.sets_size, 'The player needs a tool, or the size limits to set')
-    .refine((p) => !p.only || (p.tools.length === 1 && !p.sets_size), 'Where only the datums can be changed, there is one tool and no size to set'),
+  }).refine((p) => !p.only || (p.tools.length === 1 && !p.sets_size), 'Where only the datums can be changed, there is one tool and no size to set'),
   must_hold: z.array(requirement).min(1),
   machine: machine.optional(),
   batch,
@@ -208,6 +219,11 @@ export const puzzleFile = z.strictObject({
    * groove of each half is outside its true profile, or inside it when negative. Some of them really are no good.
    */
   rejects: z.array(z.number()).min(3).max(12).optional(),
+  /**
+   * Finished drawings to choose from, each from a shop with a name of its own. The player draws nothing. One of them is
+   * the reference. One of the others lets through parts that fail, and one turns down parts that would have worked.
+   */
+  quotes: z.array(z.strictObject({ from: z.string().regex(/^[A-Z][a-z]{2,9}$/, 'One word that is a name, such as Harbor'), answer })).length(3, 'There are three quotes: the best one, one that is unsafe, and one that is wasteful').optional(),
   reference: answer,
   expect: z.array(z.strictObject({
     answer,
@@ -216,7 +232,7 @@ export const puzzleFile = z.strictObject({
     rule: z.string().optional(),
   })).min(1),
   hints: z.array(z.string()).default([]),
-})
+}).refine(({ player, quotes }) => player.tools.length > 0 || player.sets_size || quotes, 'The player needs a tool, the size limits to set, or quotes to choose from')
 
 export type PuzzleFile = z.output<typeof puzzleFile>
 export type Answer = z.output<typeof answer>

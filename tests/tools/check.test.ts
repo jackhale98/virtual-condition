@@ -155,3 +155,22 @@ describe('the drawing that a puzzle starts from', () => {
     expect(check(drill.replace(/^rejects: .*$/m, ''))).toMatch(/starts from.*works/)
   })
 })
+
+describe('a choice between quotes', () => {
+  const rail = read('puzzles/p12-fuel-rail/puzzle.yaml')
+  const check = (text: string) => checkPuzzle({ folder: 'p12-fuel-rail', text, review: 'status: draft\n', topics, needed: false }).problems.join('\n')
+  const swap = (from: string, to: string) => { if (!rail.includes(from)) throw new Error(`No ${from}`); return rail.replaceAll(from, to) }
+
+  it('has one that is right, one that bursts and one that is wasteful', () => {
+    expect(check(rail)).toBe('')
+    // A tighter Harbor never bursts, and then there are two that only waste.
+    const safe = swap('value: 0.4, modifier: M, datums: [A] } }, outcome: jams, margin: -0.05', 'value: 0.3, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0').replace('from: Harbor, answer: { position: { value: 0.4,', 'from: Harbor, answer: { position: { value: 0.3,')
+    expect(check(safe)).toMatch(/No quote lets through a part that fails/)
+    const wide = swap('value: 0.5, datums: [A] } }, outcome: wasteful, margin: 0.05', 'value: 0.7, datums: [A] } }, outcome: jams, margin: -0.05').replace('from: North, answer: { position: { value: 0.5,', 'from: North, answer: { position: { value: 0.7,')
+    expect(check(wide)).toMatch(/No quote turns down/)
+  })
+
+  it('says under expect what becomes of each of them', () => {
+    expect(check(rail.replace(/^ {2}- \{ answer: \{ position: \{ value: 0\.5, datums: \[A\] \} \}, outcome: wasteful.*\n/m, ''))).toMatch(/North.*should be under expect/)
+  })
+})

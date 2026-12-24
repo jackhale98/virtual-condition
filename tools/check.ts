@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { parse } from 'yaml'
 import { z } from 'zod'
-import { checkDrawing, createJudge, findLoose, rules, type Verdict } from '../src/engine'
+import { checkDrawing, createJudge, createTrial, type FeatureState, findLoose, rules, shows, type Verdict } from '../src/engine'
 import { formatLimits, formatMm } from '../src/drawing/format'
 import { answerToPart, loadPuzzle, ofThickness, type Puzzle } from '../src/puzzle/load'
 import { type Answer, framesOf, puzzleFile } from '../src/puzzle/schema'
@@ -64,6 +64,9 @@ const canonical = (value: unknown): string => JSON.stringify(value, (_key, v: un
  * the code leave it alone, so an approval lasts until something the reviewer approved is different.
  */
 export const fingerprint = (facts: object): string => createHash('sha256').update(canonical(facts)).digest('hex').slice(0, 12)
+
+/** The player's part that fails, for those kinds of work that a single one can be tried for. */
+const madeAs = ({ worst }: Verdict): FeatureState | undefined => (worst?.type === 'min-wall' ? { kind: 'cylinders', cylinders: [worst.state] } : undefined)
 
 const works = (v: Verdict) => v.outcome === 'solved' || v.outcome === 'wasteful'
 const said = (v: Verdict) => (v.outcome === 'sent-back' ? `is sent back for ${v.rules.map((r) => r.rule).join(', ')}` : { jams: 'jams', wasteful: 'is wasteful', solved: 'solves the puzzle' }[v.outcome])
@@ -153,6 +156,21 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
     // With a pallet of rejects to get back, the drawing works and only wastes good parts.
     if (verdict.outcome === 'solved' || (works(verdict) && !puzzle.rejects)) problems.push(`The drawing it starts from, ${drawn}, already ${verdict.outcome === 'solved' ? 'solves the puzzle' : 'works'}, so there is nothing to find.`)
     else if (!puzzle.expect.some((e) => describeAnswer(e.answer, bySize) === drawn)) problems.push(`The drawing it starts from, ${drawn}, should be under expect, with what happens to it.`)
+  }
+  if (puzzle.quotes) {
+    const [trial, all] = [createTrial(problem), puzzle.quotes.map((q) => ({ ...q, drawn: describeAnswer(q.answer, bySize), verdict: judged(q.answer) }))]
+    const some = (outcome: Verdict['outcome'], says: string) => { if (!all.some((q) => q.verdict.outcome === outcome)) problems.push(says) }
+    some('jams', 'No quote lets through a part that fails, so there is nothing to prove about it.')
+    some('wasteful', 'No quote turns down parts that work, so there is nothing to prove about it.')
+    for (const { from, answer, drawn, verdict } of all) {
+      if (verdict.outcome === 'sent-back') problems.push(`The quote from ${from}, ${drawn}, ${said(verdict)}.`)
+      if (!puzzle.expect.some((e) => describeAnswer(e.answer, bySize) === drawn)) problems.push(`The quote from ${from}, ${drawn}, should be under expect, with what happens to it.`)
+      // The part that the judge gives as its reason has to be one that the player can be shown, and that proves it.
+      const proof = verdict.outcome === 'wasteful' ? verdict.rejected : verdict.outcome === 'jams' ? madeAs(verdict) : undefined
+      if (verdict.outcome === 'solved' || verdict.outcome === 'sent-back') continue
+      const fault = verdict.outcome === 'jams' ? 'unsafe' : 'wasteful'
+      if (!proof || !shows(trial(answerToPart(puzzle, answer), proof), fault)) problems.push(`Nothing proves that the quote from ${from} is ${fault}.`)
+    }
   }
   const { size } = reference
   for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {

@@ -1,4 +1,4 @@
-import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Fault, FeatureState, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { AimPose } from '../../stage/aim-film'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
@@ -12,6 +12,9 @@ import type { Exaggeration } from '../../stage/exaggerate'
 import type { MountPose } from '../../stage/mount-film'
 import type { MountShape } from '../../stage/mount-shape'
 import type { HalfBody } from '../../parts/halves'
+import type { RailBody } from '../../parts/rails'
+import type { RailPose, RailSeat } from '../../stage/rail-film'
+import type { RailShape } from '../../stage/rail-shape'
 import type { ShellsPose } from '../../stage/shells-film'
 import type { ShellsShape } from '../../stage/shells-shape'
 import type { PlugPose } from '../../stage/plug-film'
@@ -88,6 +91,13 @@ export type Act = {
   film: (drawing: Part, verdict: Verdict) => Film | undefined
   verdict: (verdict: Verdict, drawing: Part) => ShopNote
   step: (step: ReleaseStep) => string
+  /** For puzzles where the player chooses between finished drawings, and shows what is wrong with one by making a part. */
+  proves?: {
+    /** The part that the sliders describe, as the judge knows it, and in a few words. */
+    made: (chosen: Chosen) => { state: FeatureState; words: string }
+    /** Why such a part does not show that this shop's drawing has that fault. */
+    not: (shop: string, fault: Fault, trial: Trial, chosen: Chosen) => string
+  }
 }
 
 /** One part the drawing allows, held above what it goes on. `alone` leaves everything else off the bench. */
@@ -145,7 +155,12 @@ export type MountScene = { kind: 'mount'; plan: MountPlan; shape: MountShape } &
 export type ShellsPlan = { body: HalfBody; letters: Readonly<Record<'face' | 'first' | 'second', string>>; motor?: SizeLimits | undefined; play?: number | undefined; rejects?: readonly number[] | undefined }
 export type ShellsScene = { kind: 'shells'; plan: ShellsPlan; shape: ShellsShape } & (Live | (Release<ShellsPose> & { worst: WorstShells; zone: { outside: number; inside: number }; passes: readonly boolean[] }))
 
-export type Scene = ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/** A rail with a bore along it, the letters of what it is measured from, the thinnest wall that holds, and what it feeds. */
+export type RailPlan = { body: RailBody; letters: Readonly<Record<RailSeat, string>>; limit: number; machine: Kit }
+/** `zone` is how wide the zone of the bore on the bench is, as drawn, by its size. */
+export type RailScene = { kind: 'rail'; plan: RailPlan; shape: RailShape } & ((Live & { /** Whether inspection passes it, where the drawing holds the bore at all. */ passes: boolean | undefined }) | (Release<RailPose> & { worst: WorstWall; drawing: Part }))
+
+export type Scene = RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

@@ -121,11 +121,22 @@ export type Turned = readonly Vec2[]
 export type Half = { barrel: { from: number; to: number; wide: number; round: number }; grip: readonly (readonly [number, number, number])[] }
 
 /**
+ * What stands on a thick tube that lies on its side. `at` is how far along its axis the middle of each is. The feet reach
+ * `down` from the axis and are plates that are `thick`, `wide` and `long`, with a hole through each side of them. The
+ * outlets are round and stand `up` from the axis, and `hole` goes down each of them into the bore.
+ */
+export type Rail = {
+  feet: { at: readonly number[]; long: number; wide: number; down: number; thick: number; hole: number }
+  outlets: { at: readonly number[]; size: number; up: number; hole: number }
+}
+
+/**
  * What a part looks like where its features do not say, for the drawing and the bench. `ends` are steps at the two
  * ends of a round part, and `holes` go through a flat one. `general` is the profile tolerance on all of that.
  */
 export type Looks =
   | { general: number; half: Half }
+  | { general: number; rail: Rail }
   | { layers: readonly Layer[]; openings?: readonly Opening[] }
   | { general: number; ends: { top: Turned; foot: Turned } }
   | { general: number; holes: readonly { at: Vec2; radius: number }[] }

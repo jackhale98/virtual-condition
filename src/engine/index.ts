@@ -28,5 +28,6 @@ export { type Halves, largestInside, openBy, roomFor, searchShells, type Shells,
 export { searchScrews, type Screwed, screwsClosedForm, screwsPass, type WorstScrews } from './judge/screws'
 export { axisControls, inspect, runoutFrames, slabFrames, threadDepth } from './judge/inspect'
 export type { WorstCase } from './judge/requirements'
+export { createTrial, type Fault, shows, type Trial } from './judge/trial'
 export { createJudge, JudgeDisagreement, requireAgreement, type Outcome, type Verdict } from './judge/judge'
 export { type AimResult, type EntryResult, type GapResult, type IndicatorReading, type OffsetResult, type PlayResult, releaseSteps, type DistanceResult, type ReleaseStep, type RowResult, seatingSteps, type SeatingStep, sectionLine, type SectionLine, type StepResult, type SweepResult, type TurnResult, type WallResult } from './motion/motion'

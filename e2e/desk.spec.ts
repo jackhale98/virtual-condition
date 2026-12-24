@@ -1,5 +1,6 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { parse } from 'yaml'
 import { without3D } from './without-3d'
 
 test.skip(({ viewport }) => viewport?.width !== 1440, 'Mouse, keyboard and start-up checks need only one size')
@@ -186,4 +187,17 @@ test('what each puzzle asks for can be read on a small desk', async ({ page }) =
     const [words, rail] = [await brief.boundingBox(), await page.locator('.rail.top').boundingBox()]
     expect(words && rail && words.y >= rail.y && words.y + words.height <= rail.y + rail.height, `${id}: ${await brief.textContent()}`).toBe(true)
   }
+})
+
+test('every page of the handbook can be read without scrolling', async ({ page }) => {
+  const spills: string[] = []
+  for (const id of readdirSync('handbook')) {
+    await page.goto(`./#/handbook/${id}`)
+    const { title } = parse(readFileSync(`handbook/${id}/page.yaml`, 'utf8')) as { title: string }
+    await expect(page.locator('.leaf h2')).toHaveText(title)
+    await expect(page.locator('.example-words')).toBeVisible()
+    const spill = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.leaf')].map((e) => e.scrollHeight - e.clientHeight)))
+    if (spill > 1) spills.push(`${id} by ${spill}`)
+  }
+  expect(spills).toEqual([])
 })

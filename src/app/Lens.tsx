@@ -6,12 +6,14 @@ import { RIGHT } from '../stage/view'
 /**
  * What the lens shows, drawn like the stage. Everything is in mm on the stage. It is seen from straight above and
  * turns with the bench, so that whatever moves to the right there does so here. Only a ring is seen along its axis,
- * and an edge with `front` from the front. A close-up is the bench itself, drawn larger.
+ * and an edge or a hole with `front` from the front. A close-up is the bench itself, drawn larger.
  */
 export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | MarkView | PairView | { kind: 'close' })
 
 type HoleView = {
   kind: 'hole'
+  /** For a hole that does not stand upright: looking straight into it, with up at the top. */
+  front?: true
   hole: Circle
   /** The far end of the hole, when it leans. */
   far?: Circle
@@ -106,7 +108,7 @@ type Props = {
 /** Puts what is seen from above the way round that the bench is seen. `right` is the way that runs to the right on the screen. */
 export const turnedTo = ([x, y]: Vec2): string => `rotate(${((Math.atan2(y, x) * 180) / Math.PI).toFixed(2)})`
 const AT_HOME = turnedTo(RIGHT)
-const fromAbove = (view: LensView): boolean => view.kind === 'hole' || view.kind === 'plug' || view.kind === 'mark' || (view.kind === 'edge' && !view.front)
+const fromAbove = (view: LensView): boolean => view.kind === 'plug' || view.kind === 'mark' || ((view.kind === 'edge' || view.kind === 'hole') && !view.front)
 
 const REACH = 13.5
 const path = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}`

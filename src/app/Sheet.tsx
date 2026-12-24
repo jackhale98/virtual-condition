@@ -6,10 +6,14 @@ import type { Machine } from '../parts/machines'
 import { Guard } from './Guard'
 import { useSize } from './hooks'
 
-export type SheetName = 'own' | 'mate' | 'machine'
+/** A quote is one of several drawings of the same part. Each goes by the name of the shop that sent it. */
+export type SheetName = 'own' | 'mate' | 'machine' | `quote-${string}`
 
 type Props = {
+  /** The drawing in play, which with quotes is the one whose tab is open. */
   own: Part
+  /** The names of the shops, where there are drawings to choose from. */
+  quotes?: readonly string[]
   /** The part it must fit. A part that only has to work by itself has none. */
   mate: Part | undefined
   /** What it works in, if that has a sheet of its own. */
@@ -26,7 +30,8 @@ type Props = {
   rings: readonly string[]
   /** Left out where the player cannot put anything else on it. */
   onAttach: ((to: AttachPoint) => void) | undefined
-  onSelect: (control: string) => void
+  /** Left out where every frame is locked. */
+  onSelect?: (control: string) => void
   onLook: (control: string) => void
   /** Whether the sheet has the whole screen, or more of it than it can show at once. */
   large: false | 'fits' | 'scrolls'
@@ -58,21 +63,21 @@ export function sheetSize(width: number, height: number, large: false | 'fits' |
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
+export function Sheet({ own, quotes = [], mate, machine, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const paper = sheetSize(width, height, large)
-  const shown: SheetName = (sheet === 'mate' && !mate) || (sheet === 'machine' && !machine) ? 'own' : sheet
-  const tab = (name: SheetName, called: string, note: string) => (
-    <button type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
-      {title(called.replaceAll('-', ' '))} <small>{note}</small>
+  const shown = sheet === 'mate' && mate ? 'mate' : sheet === 'machine' && machine ? 'machine' : 'own'
+  const tab = (name: SheetName, called: string, note?: string) => (
+    <button key={name} type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
+      {title(called.replaceAll('-', ' '))}{note && <> <small>{note}</small></>}
     </button>
   )
   return (
     <div className="page">
-      <div className={`page-top${mate && machine ? ' three' : ''}`}>
+      <div className={`page-top${(mate && machine) || quotes.length ? ' three' : ''}`}>
         <div className="tabs" role="tablist" aria-label="Drawings">
-          {tab('own', own.id, 'yours')}
+          {quotes.length ? quotes.map((shop) => tab(`quote-${shop}`, shop)) : tab('own', own.id, 'yours')}
           {mate && tab('mate', mate.id, 'locked')}
           {machine && tab('machine', machine.name, 'locked')}
         </div>
@@ -83,8 +88,8 @@ export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, se
         </button>
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
-        {width > 200 && height > 60 && <Guard watch={`${shown} ${width} ${height}`} instead={() => <p className="undrawn">This drawing did not fit here. Try it larger, with the button above.</p>}><div className="page-zoom" style={paper.zoom !== 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
-          ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
+        {width > 200 && height > 60 && <Guard watch={`${sheet} ${width} ${height}`} instead={() => <p className="undrawn">This drawing did not fit here. Try it larger, with the button above.</p>}><div className="page-zoom" style={paper.zoom !== 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
+          ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} {...(onSelect && { onSelect })} onLook={onLook} rings={rings} />
           : shown === 'mate' && mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />
           : machine && <MachineDrawing machine={machine.runs} width={paper.width} height={paper.height} />}</div></Guard>}
       </div>

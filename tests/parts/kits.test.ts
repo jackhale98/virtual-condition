@@ -58,7 +58,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
   })
 
   it('only move, come in and turn in groups that are there', () => {
-    const named = [...kit.fromLeft, ...(kit.spins ?? []), ...Object.keys(kit.about ?? {}), ...FATES.flatMap((fate) => moments(fate).flatMap((now) => Object.keys(kit.moves(now).groups)))]
+    const named = [...kit.fromLeft, ...(kit.spins ?? []), ...Object.keys(kit.about ?? {}), ...Object.keys(kit.hinges ?? {}), ...FATES.flatMap((fate) => moments(fate).flatMap((now) => Object.keys(kit.moves(now).groups)))]
     expect([...new Set(named)].filter((name) => !groups.has(name))).toEqual([])
   })
 
@@ -66,7 +66,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     for (const now of moments(fate)) {
       const { groups: placed, slide = 0, turn = 0, bangs = [], presses } = kit.moves(now)
       expect(kit.moves(now)).toEqual({ groups: placed, ...(kit.moves(now).slide !== undefined && { slide }), ...(kit.moves(now).turn !== undefined && { turn }), ...(kit.moves(now).bangs && { bangs }), ...(presses && { presses }) })
-      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
+      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, p.roll ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
       expect(numbers.every(Number.isFinite)).toBe(true)
       expect(Math.abs(slide)).toBeLessThanOrEqual(1 + 1e-9)
       for (const { hard } of bangs) { expect(hard).toBeGreaterThanOrEqual(0); expect(hard).toBeLessThanOrEqual(1) }
@@ -79,6 +79,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     for (const name of groups) {
       const [a, b] = [before?.groups[name], after?.groups[name]]
       expect(b?.shift ?? [0, 0, 0]).toEqual((a?.shift ?? [0, 0, 0]).map((n) => expect.closeTo(n, 6) as number))
+      expect(b?.roll ?? 0).toBeCloseTo(a?.roll ?? 0, 6)
     }
     // Whole turns only, or the next step would start with a jump.
     expect(Math.abs(Math.sin(((after?.turn ?? 0) - (before?.turn ?? 0)) / 2))).toBeLessThan(1e-6)
@@ -244,5 +245,32 @@ describe('how an elevator shows a beam that misses its mark', () => {
   it('lights the floors that the car stops at', () => {
     const lit = (run: number) => [0, 1, 2].filter((i) => shaft.moves({ start: 1, run, fate: 'works' }).groups[`lamp${i}`]?.color === '#ffd75e')
     expect([lit(0), lit(0.5), lit(1)]).toEqual([[0], [2], [0]])
+  })
+})
+
+describe('how a diesel engine shows a rail that bursts', () => {
+  const diesel = kits.find(([name]) => name === 'p12-fuel-rail')?.[1]
+  if (!diesel) throw new Error('No diesel engine')
+  const at = (fate: Fate, run: number) => diesel.moves({ start: 1, run, fate }).groups
+  const runs = Array.from({ length: 401 }, (_, i) => i / 400)
+  /** How much of the way to the red mark the needle has come. */
+  const needle = (fate: Fate) => { const all = runs.map((r) => -(at(fate, r)['needle']?.roll ?? 0)); return all.map((a) => a / (1.25 * Math.PI)) }
+
+  it('has the needle climb to the red mark, stay there while the rail holds, and drop when it does not', () => {
+    const [holds, bursts] = [needle('works'), needle('leaks')]
+    for (const share of holds.filter((_, i) => i / 400 > 0.32 && i / 400 < 0.88)) expect(Math.abs(share - 1)).toBeLessThan(0.03)
+    expect(Math.max(...bursts)).toBeGreaterThan(0.95)
+    for (const share of bursts.filter((_, i) => i / 400 > 0.6)) expect(share).toBeLessThan(0.01)
+    // Counterclockwise only ever means less pressure.
+    for (const share of [...holds, ...bursts]) expect(share).toBeGreaterThan(-1e-9)
+  })
+
+  it('splits and spurts only when it bursts, and then for good', () => {
+    const seen = (fate: Fate, name: string) => runs.filter((r) => at(fate, r)[name]?.gone !== true)
+    expect(['split', 'jet0', 'jet1'].flatMap((name) => seen('works', name))).toEqual([])
+    const split = seen('leaks', 'split')
+    expect(split.at(-1)).toBe(1)
+    for (const name of ['jet0', 'jet1']) { const lit = seen('leaks', name); expect(lit.length).toBeGreaterThan(20); expect(Math.min(...lit)).toBeGreaterThanOrEqual(split[0] ?? NaN) }
+    expect(runs.filter((r) => at('leaks', r)['jet0']?.gone === false && at('leaks', r)['jet1']?.gone === false)).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { answerToPart, ofThickness, type Puzzle } from '../src/puzzle/load'
+import { answerToPart, ofThickness, type Puzzle, type Quote } from '../src/puzzle/load'
 import type { Page } from '../src/handbook/schema'
 import type { Answer } from '../src/puzzle/schema'
 import { controlsOn, createJudge, type Part, rules, type Verdict } from '../src/engine'
@@ -22,7 +22,7 @@ function Drawings({ puzzle }: { puzzle: Puzzle }) {
   const { problem, player } = puzzle
   const parts = [problem.reference, ...problem.parts.filter((p) => p.id !== player.part)]
   if (parts.every(shapeOf)) {
-    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.feature })} /><figcaption>The {part.id}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
+    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.feature })} /><figcaption>The {part.id.replaceAll('-', ' ')}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
   }
   return (
     <>
@@ -152,6 +152,28 @@ function Pallet({ puzzle: { problem }, rejects }: { puzzle: Puzzle; rejects: rea
   )
 }
 
+/** What each shop offers, what becomes of it, and a part that proves what is wrong with it. */
+function Quotes({ puzzle, quotes, judged }: { puzzle: Puzzle; quotes: readonly Quote[]; judged: (answer: Answer) => Verdict }) {
+  const role = { solved: 'The one to order from', jams: 'Lets through parts that fail', wasteful: 'Turns down parts that would have worked', 'sent-back': 'Sent back' }
+  const made = ({ worst, rejected }: Verdict) => {
+    const state = worst?.type === 'min-wall' && !rejected ? worst.state : rejected?.kind === 'cylinders' ? rejected.cylinders[0] : undefined
+    return state && `⌀${formatMm(state.size)}, ${formatMm(Math.max(...state.ends.map((e) => Math.hypot(...e))))} off`
+  }
+  return (
+    <>
+      <p>The player orders from one shop, and has to show a part that proves what is wrong with each of the other two. A wrong reason does not solve it.</p>
+      <table>
+        <thead><tr><th>Shop</th><th>Its callout</th><th>What it is</th><th>For example</th></tr></thead>
+        <tbody>{quotes.map(({ from, answer }) => {
+          const verdict = judged(answer)
+          return <tr key={from} className={verdict.outcome === 'solved' ? 'solves' : ''}><td>{from}</td><td>{describeAnswer(answer, ofThickness(puzzle))}</td><td>{role[verdict.outcome]}</td><td>{verdict.outcome === 'solved' ? '' : made(verdict)}</td></tr>
+        })}</tbody>
+      </table>
+      {quotes.map(({ from, answer }) => <details key={from}><summary>The sum for {from}</summary><Worked puzzle={puzzle} answer={answer} verdict={judged(answer)} /></details>)}
+    </>
+  )
+}
+
 export type PacketProps = { puzzle: Puzzle; sweep: Sweep; content: string; status: string; questions: readonly string[]; pages: readonly ReviewedPage[]; missing: readonly string[] }
 
 /** Everything the reviewer needs to approve a puzzle or send it back, on one page. */
@@ -167,12 +189,14 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
         <p>Review packet, {status.replace('-', ' ')}</p>
         <h1>{puzzle.title}</h1>
         <p className="brief">{puzzle.brief}</p>
-        <p className="aside">{puzzle.id}. The player {puzzle.player.tools.length ? `may use ${puzzle.player.tools.map((t) => t.replaceAll('-', ' ')).join(', ')}${puzzle.player.sets_size ? ', and sets the size limits' : ''}` : 'only sets the size limits'}.</p>
+        <p className="aside">{puzzle.id}. The player {puzzle.player.tools.length ? `may use ${puzzle.player.tools.map((t) => t.replaceAll('-', ' ')).join(', ')}${puzzle.player.sets_size ? ', and sets the size limits' : ''}` : puzzle.quotes ? 'draws nothing, and chooses between three quotes' : 'only sets the size limits'}.</p>
       </header>
 
       {questions.length > 0 && <Section title="For you to decide"><ol>{questions.map((q) => <li key={q}>{q}</li>)}</ol></Section>}
 
       <Section title="The drawing, with the answer on it"><Drawings puzzle={puzzle} /></Section>
+
+      {puzzle.quotes && <Section title="The three quotes"><Quotes puzzle={puzzle} quotes={puzzle.quotes} judged={judged} /></Section>}
 
       {puzzle.startsFrom && (
         <Section title="The drawing it starts from">
@@ -190,7 +214,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
       {puzzle.rejects && <Section title="The pallet of rejects"><Pallet puzzle={puzzle} rejects={puzzle.rejects} /></Section>}
 
       <Section title="Every answer found that always works">
-        <p>The sweep tried {sweep.tried.toLocaleString('en')} answers: {puzzle.player.only ? 'no datum, one, two or three of them, in every order' : 'different values, modifiers, datums, counts and places to attach the frame'}. An answer that solves the puzzle always works and accepts at least {percent(puzzle.problem.solvedAt)} of the good parts that the reference answer does.</p>
+        <p>The sweep tried {sweep.tried.toLocaleString('en')} answers: {puzzle.quotes ? 'the quotes, because the player cannot draw anything else' : puzzle.player.only ? 'no datum, one, two or three of them, in every order' : 'different values, modifiers, datums, counts and places to attach the frame'}. An answer that solves the puzzle always works and accepts at least {percent(puzzle.problem.solvedAt)} of the good parts that the reference answer does.</p>
         <Forms forms={single} />
         {double.length > 0 && (
           <details>
@@ -212,13 +236,12 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
       </Section>
 
       <Section title="What the shop says when it sends a drawing back">
-        <p>These are the rules that came up in the sweep. Please check each one against your copy of the standard.</p>
-        <table>
+        {puzzle.quotes ? <p>None. The player chooses a finished drawing, and all of them are complete.</p> : <><p>These are the rules that came up in the sweep. Please check each one against your copy of the standard.</p><table>
           <thead><tr><th>What the player reads</th><th>Kind</th><th>For example</th><th>Clause</th></tr></thead>
           <tbody>{rules.filter((r) => used.has(r.id)).map((r) => (
             <tr key={r.id}><td>{r.message}<br /><code>{r.id}</code></td><td>{KIND[r.kind]}</td><td>{sweep.sentBack.find((s) => s.rule === r.id)?.example}</td><td>{r.clause.status === 'confirmed' ? r.clause.number : 'Not confirmed'}</td></tr>
           ))}</tbody>
-        </table>
+        </table></>}
       </Section>
 
       <Section title="Hints, in order"><ol>{puzzle.hints.map((h) => <li key={h}>{h}</li>)}</ol></Section>

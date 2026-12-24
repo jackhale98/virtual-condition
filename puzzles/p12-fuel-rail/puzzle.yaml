@@ -1,0 +1,47 @@
+id: p12-fuel-rail
+title: Fuel rail
+standard: ASME-Y14.5-2018
+teaches: [comparing-callouts, lmc, mmc, bonus, position]
+brief: Three shops can drill this fuel rail, each to its own callout. One lets rails through that burst, and one scraps good ones. Order from the right one, and prove what the others do.
+
+parts:
+  fuel-rail:
+    use: pressure-rail
+    outside: [27.9, 28.1]
+    length: [159.5, 160.5]
+    profile: 1
+    bore: { size: [10, 10.3] }
+    feet: { at: [40, 120], long: 22, wide: 48, down: 20, thick: 8, hole: 9 }
+    outlets: { at: [20, 60, 100, 140], size: 13, up: 24, hole: 3 }
+
+player:
+  part: fuel-rail
+  feature: bore
+  tools: []
+
+must_hold:
+  - min_wall: { part: fuel-rail, outer: outside, feature: bore, limit: 8.5 }
+machine: { use: diesel-engine, pressure: 2000 }
+
+# Simulated rails used for the score. A long drill drifts, so they are off by a good deal. An assumption for the
+# game, not real process data. One standard deviation, in mm.
+batch: { kind: cylinders, seed: 12, size: [10, 10.3], location_spread: 0.15, tilt_spread: 0.02 }
+
+# The numbers alone put them in exactly the wrong order.
+quotes:
+  - { from: North, answer: { position: { value: 0.5, datums: [A] } } }
+  - { from: Harbor, answer: { position: { value: 0.4, modifier: M, datums: [A] } } }
+  - { from: Hill, answer: { position: { value: 0.6, modifier: L, datums: [A] } } }
+reference: { position: { value: 0.6, modifier: L, datums: [A] } }
+
+# margin is how much thinner the wall could be. Negative means it is too thin.
+expect:
+  - { answer: { position: { value: 0.5, datums: [A] } }, outcome: wasteful, margin: 0.05 }
+  # At 10.3 the bonus is 0.3, so the bore may be 0.35 off just where the wall is thinnest already.
+  - { answer: { position: { value: 0.4, modifier: M, datums: [A] } }, outcome: jams, margin: -0.05 }
+  - { answer: { position: { value: 0.6, modifier: L, datums: [A] } }, outcome: solved, margin: 0 }
+
+hints:
+  - Do not compare the three numbers. Compare the worst rail that each shop could send you.
+  - The wall is thinnest with the largest bore. How far off may that one be, on each of the drawings?
+  - For a rail that bursts, make the bore as large as it may be and look for a shop that still passes it far off. For a good rail that is scrapped, make it small.

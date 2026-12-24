@@ -213,7 +213,7 @@ describe('release sequence for other uses of a hole', () => {
   })
 
   it('holds a nozzle by its boss, then measures the wall', () => {
-    const steps = play('p12-thin-wall', 'bore', at(0.6, 'A', 'M'))
+    const steps = play('../tests/fixtures/thin-wall.yaml', 'bore', at(0.6, 'A', 'M'))
     expect(steps.map((s) => (s.kind === 'seat' ? `${s.datum}${s.left}` : s.kind))).toEqual(['A2', 'B1', 'wall', 'wall-section'])
     expect(steps[2]).toMatchObject({ wall: expect.closeTo(3.5, 6) as number, limit: 3.6, margin: expect.closeTo(-0.1, 6) as number })
   })
@@ -221,6 +221,6 @@ describe('release sequence for other uses of a hole', () => {
   it('ends with a good part in the scrap box when the drawing is wasteful', () => {
     expect(play('p09-bolted-plates', 'holes', { count: 4, ...at(0.25, 'A', 'M') }).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
     expect(play('../tests/fixtures/gear-center.yaml', 'bore', at(0.05, 'ABC')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
-    expect(play('p12-thin-wall', 'bore', at(0.6, 'A')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
+    expect(play('../tests/fixtures/thin-wall.yaml', 'bore', at(0.6, 'A')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
   })
 })
