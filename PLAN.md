@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1, 2, 5, 7, 9, 11, 12 and 13 to 16 can be played as drafts, with 22 draft handbook pages, and wait for the owner's review. Puzzles 3, 4, 6 and 10 are still to be drafted.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 3, 5 to 7, 9 and 11 to 16 can be played as drafts, with 24 draft handbook pages, and wait for the owner's review. Puzzles 4 and 10 are still to be drafted.
 
 ## 1. Decisions already made
 
@@ -247,6 +247,7 @@ These are safe for the current puzzles, but the reviewer should know them:
 - Datum faces are treated as flat and square when judging. Their own controls are shown but not scored.
 - The worst part for a pattern keeps its axes square. A test confirms tilted legal parts are never worse.
 - A single pin, rod or boss is judged by the room it needs from end to end, as in puzzles 1, 2 and 5. The opening is a perfect hole of the size given, as long as the part. A rod bends in one even arc, and a boss is straight, so a drawing that asks for a boss to be both square and straight is refused for now.
+- A cover or a spacer is judged from its heights at five even places across, as in puzzles 3 and 6. What it rests on is perfectly flat, and so is a datum face, whatever flatness that face is allowed. A cover is taken as free, before any screw pulls it flat.
 - A pin shorter than its bushing is judged over its own length. Rule #1 keeps each pin inside its largest size, so none can be too bent.
 - A single bore is judged when the datums hold it, as in puzzles 7 and 12. It is then measured from them, not from wherever it fits best.
 - Loose bolts stand square, each in the best place for both plates. A bolt that leans could pass a little more, so the game is on the safe side.
@@ -329,7 +330,7 @@ This is shortened. The complete files are in `puzzles/`.
 | `src/app/acts/edge-bench.ts` | Where the lens looks and what the strings point at |
 | `src/stage/edge-scenery.ts` | The solids and zones, built from the pose it is given |
 
-Holes, turned surfaces (`shaft`), located bores (`bore`), and pins, rods and bosses (`plug`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness and the dial indicator's scene.
+Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses (`plug`), and covers and spacers (`slab`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness and the dial indicator.
 
 **Not covered yet:** an act controls one surface on a part. The shaft's act expects one surface between two journals. A part where the player controls several kinds of feature needs acts that can be combined. Do that when a puzzle needs it, not before.
 
@@ -352,7 +353,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | One bore, held by datums | Works | Works since puzzles 7 and 12, in a rectangular housing or through a boss |
 | A single pin, rod or boss, in or under something round | Works | Works since puzzles 1, 2 and 5 |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
-| Slots, tabs and thicknesses (width features) | A plate's thickness has limits, but no frame can be attached to it | M4 needs that for puzzles 3 and 6. **Slots and tabs are in no package yet** |
+| Slots, tabs and thicknesses (width features) | The thickness of a cover or a spacer can be held. A plate with holes has limits on its thickness, but no frame can be attached to it | Flatness and parallelism work on a round cover or spacer since puzzles 3 and 6. **Slots and tabs are in no package yet** |
 | Holes in a side face, or at an angle | Hole centers lie in the seating face only | **In no package yet** |
 | Tolerances that add up through several parts | Not modelled | Package 6 |
 | Freeform and flexible parts | Not modelled | Out of scope |
@@ -361,7 +362,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 
 | Command | Does |
 |---|---|
-| `npm run puzzle:new -- p17-loose-bracket "Loose bracket" plates` | Creates a working puzzle from a template: `plates`, `bolts`, `bore`, `wall`, `edge`, `shaft`, `pin`, `rod` or `upright` |
+| `npm run puzzle:new -- p17-loose-bracket "Loose bracket" plates` | Creates a working puzzle from a template: `plates`, `bolts`, `bore`, `wall`, `edge`, `shaft`, `pin`, `rod`, `upright`, `cover` or `spacer` |
 | `npm run puzzle:check` | Checks every puzzle and handbook page. Add `-- p08` for one |
 | `npm run puzzle:sweep -- p08` | Tries thousands of answers and lists every one that works |
 | `npm run puzzle:review -- p08` | Builds the review packet in `review/` |
@@ -416,7 +417,7 @@ Written so far, all drafts, in the order of the book: position, pattern-count, m
 
 ### Package 1: first 16 puzzles
 
-Puzzles 7 to 9 and 11 to 16 can be played. Puzzle 8 is approved, and the others are drafts that need the owner's review. `spike/package1-arithmetic.mjs` checks the limits for the rest, except 4. Where a puzzle has a pattern, the reference answer includes its count.
+All but puzzles 4 and 10 can be played. Puzzle 8 is approved, and the others are drafts that need the owner's review. `spike/package1-arithmetic.mjs` checks the limits for puzzle 10. Where a puzzle has a pattern, the reference answer includes its count.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -586,7 +587,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `src/app/acts/bore.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of the draft puzzles: ___. Fix that first, then go on with M4: puzzles 3, 4, 6 and 10.
+> Read PLAN.md, then `src/app/acts/bore.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of the draft puzzles: ___. Fix that first, then go on with M4: puzzles 10 and 4.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

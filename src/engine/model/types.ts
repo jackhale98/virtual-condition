@@ -73,7 +73,14 @@ export type Edge = {
 /** An outside surface of revolution that turns about the part's datum axis. Those of one part are listed from end to end. */
 export type TurnedSurface = { kind: 'turned'; id: string; size: SizeLimits; length?: SizeLimits }
 
-export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface
+/**
+ * A thickness between two flat faces, as a feature of size. Frames on its dimension hold the plane halfway
+ * between them. Frames on its surface hold one of the faces: the one the part seats on, or the one
+ * opposite the face named in `from`.
+ */
+export type Slab = { kind: 'slab'; id: string; size: SizeLimits; from?: string }
+
+export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface | Slab
 
 export type DatumFeature = { letter: string; feature: string; attach: 'surface' | 'size' }
 
@@ -100,11 +107,19 @@ export type EdgeState = readonly number[]
 /** One cross-section of a turned surface: its size, and how far its center is from the datum axis. */
 export type Section = { size: number; offset: Vec2 }
 
+/**
+ * A manufactured thickness, cut through its middle: the heights of the face that frames point at, and of
+ * the one behind it, at evenly spaced places from one side to the other. Where the part stands on the
+ * face behind, that one is flat and at zero.
+ */
+export type SlabState = { face: readonly number[]; back: readonly number[] }
+
 /** The manufactured condition of the one feature the player controls. */
 export type FeatureState =
   | { kind: 'cylinders'; cylinders: CylinderState[] }
   | { kind: 'edge'; offsets: EdgeState }
   | { kind: 'turned'; sections: Section[] }
+  | ({ kind: 'slab' } & SlabState)
 
 /** How far one edge may stand proud of another, or sit back from it. */
 export type StepLimit = { proud: number; recessed: number }
@@ -126,6 +141,10 @@ export type Requirement =
   | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
   | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)
   | ({ type: 'max-fim'; part: string; feature: string } & FimLimit)
+  /** The widest gap under a face that sits evenly on a perfectly flat one. */
+  | { type: 'max-gap'; part: string; feature: string; limit: number }
+  /** How much the height of a face changes, measured from the face that the part stands on. */
+  | { type: 'max-variation'; part: string; feature: string; limit: number }
 
 /**
  * The spread of simulated parts used for the score. A stated assumption, not process data.
@@ -137,6 +156,8 @@ export type BatchSpec = { seed: number; count: number } & (
   | { kind: 'pin'; size: SizeLimits; bendSpread: number; leanSpread: number }
   | { kind: 'edge'; offsetMean: number; offsetSpread: number; waviness: number }
   | { kind: 'turned'; size: SizeLimits; eccentricSpread: number; taperSpread: number }
+  /** A plate. It can be bent, and thicker toward one side. */
+  | { kind: 'slab'; size: SizeLimits; bendSpread: number; tiltSpread: number }
 )
 
 export type Problem = {

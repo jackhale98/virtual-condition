@@ -1,5 +1,6 @@
 import type { BatchSpec, Feature, FeatureState, SizeLimits, Vec2 } from '../model/types'
 import { bell, createRandom } from './random'
+import { plateLike } from './slab'
 
 const SECTIONS = 5
 
@@ -41,6 +42,9 @@ export function makeBatch(spec: BatchSpec, feature: Feature): FeatureState[] {
           return { size: size + taper * (t - 0.5), offset: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
         }),
       }
+    }
+    if (spec.kind === 'slab' && feature.kind === 'slab') {
+      return { kind: 'slab', ...plateLike(feature, { size: between(spec.size), bow: bell(random) * spec.bendSpread, tilt: bell(random) * spec.tiltSpread }) }
     }
     throw new Error(`The batch is for ${spec.kind} but the player controls a ${feature.kind} feature`)
   }

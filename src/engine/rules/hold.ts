@@ -59,6 +59,25 @@ export function straightHold(part: Part, featureId: string): StraightHold {
   return axis ? { by: 'axis', segment: firstSegment(axis) } : surface ? { by: 'surface', segment: firstSegment(surface) } : { by: 'size' }
 }
 
+/** What limits the shape of a plate, for the live view to act out. */
+export type SlabHold = {
+  /** Whether it still has to fit between two perfect planes at its largest size. */
+  rule1: boolean
+  /** The frames on the face, and the one on the dimension, which holds the plane halfway through. */
+  flat?: Segment
+  parallel?: Segment
+  middle?: Segment
+}
+
+export function slabHold(part: Part, featureId: string): SlabHold {
+  const on = (characteristic: 'flatness' | 'parallelism', attach: 'surface' | 'size') => {
+    const control = controlsOn(part, featureId).find((c) => c.characteristic === characteristic && c.target.attach === attach)
+    return control && firstSegment(control)
+  }
+  const [flat, middle, parallel] = [on('flatness', 'surface'), on('flatness', 'size'), on('parallelism', 'surface')]
+  return { rule1: !middle, ...(flat && { flat }), ...(parallel && { parallel }), ...(middle && { middle }) }
+}
+
 /** What the drawing does for an edge, for the live view to act out. */
 export type EdgeHold = {
   /** Whether a profile frame gives the edge a band to stay in. */

@@ -279,6 +279,64 @@ export function column(rings: readonly Ring[], cut?: Cut): Solid {
   return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
 }
 
+/** The height of a face at a place on it: how far across the view, from -1 to 1, and how far out, from 0 to 1. */
+export type Height = (across: number, out: number) => number
+
+/**
+ * A round plate whose faces need not be flat or level. `lean` is how far its top edge is past its bottom
+ * edge. The cut runs through its middle, across the view.
+ */
+export function disc({ radius, top, bottom, lean = [0, 0] }: { radius: number; top: Height; bottom: Height; lean?: Vec2 }, cut?: Cut): Solid {
+  type P = [number, number, number]
+  const rings = 12
+  const start = cut ? Math.atan2(cut.toward[1], cut.toward[0]) + Math.PI / 2 : 0
+  const sweep = cut ? Math.PI : 2 * Math.PI
+  const unit = (i: number): Vec2 => [Math.cos(start + (sweep * i) / SEGMENTS), Math.sin(start + (sweep * i) / SEGMENTS)]
+  const [body, section] = [new Mesher(), new Mesher()]
+  const at = (face: Height, x: number, y: number) => face(x * RIGHT[0] + y * RIGHT[1], Math.hypot(x, y))
+  const on = (up: 1 | -1, i: number, n: number): P => {
+    const [x, y] = unit(i).map((c) => (c * n) / rings) as [number, number]
+    return [radius * x + (up * lean[0]) / 2, radius * y + (up * lean[1]) / 2, at(up > 0 ? top : bottom, x, y)]
+  }
+  const normal = (up: 1 | -1, i: number, n: number): P => {
+    const [x, y] = unit(i).map((c) => (c * n) / rings) as [number, number]
+    const face = up > 0 ? top : bottom
+    const slope = ([dx, dy]: Vec2) => (at(face, x + dx, y + dy) - at(face, x - dx, y - dy)) / (0.02 * radius)
+    const [sx, sy] = [slope([0.01, 0]), slope([0, 0.01])]
+    const long = Math.hypot(sx, sy, 1)
+    return [(-up * sx) / long, (-up * sy) / long, up / long]
+  }
+  for (const up of [1, -1] as const) {
+    for (let n = 0; n < rings; n++) {
+      for (let i = 0; i < SEGMENTS; i++) {
+        const corners = [[i, n + 1], [i + 1, n + 1], [i + 1, n], [i, n]] as const
+        const [p, q, r, s] = corners.map(([a, b]) => on(up, a, b)) as [P, P, P, P]
+        const [np, nq, nr, ns] = corners.map(([a, b]) => normal(up, a, b)) as [P, P, P, P]
+        body.triangle([p, q, r], [np, nq, nr])
+        if (n > 0) body.triangle([p, r, s], [np, nr, ns])
+      }
+    }
+  }
+  for (let i = 0; i < SEGMENTS; i++) {
+    const [a, b]: [P, P] = [[...unit(i), 0], [...unit(i + 1), 0]]
+    const [p, q, r, s] = [on(-1, i, rings), on(-1, i + 1, rings), on(1, i + 1, rings), on(1, i, rings)]
+    body.triangle([p, q, r], [a, b, b])
+    body.triangle([p, r, s], [a, b, a])
+  }
+  if (cut) {
+    const face: P = [...cut.toward, 0]
+    // Down one side of the cut to the middle, and out along the other.
+    const along = [...Array.from({ length: rings + 1 }, (_, n) => [0, rings - n] as const), ...Array.from({ length: rings }, (_, n) => [SEGMENTS, n + 1] as const)]
+    along.slice(1).forEach(([i, n], k) => {
+      const [j, m] = along[k] as (typeof along)[number]
+      const [p, q, r, s] = [on(-1, j, m), on(-1, i, n), on(1, i, n), on(1, j, m)]
+      section.triangle([p, q, r], [face, face, face])
+      section.triangle([p, r, s], [face, face, face])
+    })
+  }
+  return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
+}
+
 /** A straight length of one outline, drawn across the axis: sideways first, then up. */
 export function rail(outline: readonly Vec2[], u: readonly [number, number], along: Vec2, side: Vec2, hole?: readonly Vec2[]): THREE.BufferGeometry {
   const path = (points: readonly Vec2[]) => points.map(([x, y]) => new THREE.Vector2(x, y))

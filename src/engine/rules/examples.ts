@@ -127,6 +127,33 @@ export function bossPlate(controls: Control[], size: SizeLimits = { min: 11.9, m
   }
 }
 
+const disc = (id: string, size: SizeLimits, thickness: SizeLimits): CylinderPattern =>
+  ({ kind: 'cylinders', id, material: 'external', centers: [[0, 0]], size, height: thickness, statedCount: 1, squareTo: 'tested' })
+
+/** A round cover that seals on its own face. The frames under test are on that face, or on the thickness. */
+export function seal(controls: Control[], size: SizeLimits = { min: 7.8, max: 8.2 }): Part {
+  return {
+    id: 'cover',
+    features: [{ kind: 'slab', id: 'tested', size }, disc('outside', { min: 79.7, max: 80.3 }, size)],
+    datumFeatures: [{ letter: 'A', feature: 'tested', attach: 'surface' }],
+    seating: ['A'],
+    thickness: size,
+    controls: [frame('perpendicularity', { feature: 'outside' }), ...controls],
+  }
+}
+
+/** A round spacer that stands on one face, datum A. The frames under test are on the face opposite, or on the thickness. */
+export function spacer(controls: Control[], size: SizeLimits = { min: 24.9, max: 25.1 }): Part {
+  const standing = seal(controls, size)
+  return {
+    ...standing,
+    id: 'spacer',
+    features: [{ kind: 'plane', id: 'face', normal: 'z' }, { kind: 'slab', id: 'tested', size, from: 'face' }, disc('outside', { min: 39.7, max: 40.3 }, size)],
+    datumFeatures: [{ letter: 'A', feature: 'face', attach: 'surface' }],
+    controls: [flat('face'), ...standing.controls],
+  }
+}
+
 /** A shaft that turns in two bearings, with one surface between them. */
 export function shaft(controls: Control[]): Part {
   const turned = (id: string, min: number, max: number, length: number) =>

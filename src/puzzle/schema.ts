@@ -49,6 +49,10 @@ const part = z.discriminatedUnion('use', [
   /** A pin or a rod. The length has a usual value in `src/parts/rods.ts`. Its round outside is called `outside`. */
   z.strictObject({ use: z.literal('round-rod'), length: range.optional(), rod: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('plate-with-boss'), boss: pattern.omit({ count: true }) }),
+  /** Here `size` is the thickness. The frames are on the sealing face, called `face`, or on the thickness itself. */
+  z.strictObject({ use: z.literal('round-cover'), face: pattern.omit({ count: true }) }),
+  /** The same for the top of a spacer, called `top`. It stands on its bottom, datum A. */
+  z.strictObject({ use: z.literal('round-spacer'), top: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), layout: curved.default({ size: [100, 80], radius: 50 }), edge: z.strictObject({ controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
@@ -64,6 +68,9 @@ const requirement = z.union([
   z.strictObject({ max_clearance: z.strictObject({ parts: pair, limit }) }),
   z.strictObject({ max_offset: z.strictObject({ part: z.string(), feature: z.string(), limit }) }),
   z.strictObject({ min_wall: z.strictObject({ part: z.string(), outer: z.string(), feature: z.string(), limit }) }),
+  /** `called` is the flat part that the face closes against. */
+  z.strictObject({ max_gap: z.strictObject({ part: z.string(), feature: z.string(), limit, called: z.string().regex(/^[a-z]+$/, 'One word, such as housing').default('housing') }) }),
+  z.strictObject({ max_variation: z.strictObject({ part: z.string(), feature: z.string(), limit }) }),
   z.strictObject({
     max_step: z.strictObject({
       part: z.string(), against: z.string(), feature: z.string(),
@@ -83,6 +90,7 @@ const spread = z.number().nonnegative()
 const batch = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread }),
   z.strictObject({ kind: z.literal('pin'), ...sampling, size: range, bend_spread: spread.default(0), lean_spread: spread.default(0) }),
+  z.strictObject({ kind: z.literal('slab'), ...sampling, size: range, bend_spread: spread.default(0), tilt_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('edge'), ...sampling, offset_mean: z.number().default(0), offset_spread: spread, waviness: spread }),
   z.strictObject({ kind: z.literal('turned'), ...sampling, size: range, eccentric_spread: spread, taper_spread: spread }),
 ])

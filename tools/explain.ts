@@ -160,6 +160,26 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'how much thinner the wall could be',
         }
       }
+      case 'max-gap':
+      case 'max-variation': {
+        const own = part(need.part)
+        const { size, from } = requireFeature(own, need.feature, 'slab')
+        const gap = need.type === 'max-gap'
+        const spread = size.max - size.min
+        const frames = controlsOn(own, need.feature).map((c) => ({ name: c.characteristic, onSize: c.target.attach === 'size', segment: firstSegment(c) }))
+        const middle = from === undefined ? frames.find((f) => f.onSize)?.segment : undefined
+        const bySize = !middle ? { reach: spread, step: { says: gap ? 'By Rule #1 the whole part fits between two planes at its largest thickness. The thinnest part has the most room to bend there.' : 'The thickness alone lets one side be this much thicker than the other. A face that is only held flat can still tilt that far.', sum: sum(size.max, '−', size.min) } }
+          : middle.modifier === 'M' ? { reach: middle.value + spread, step: { says: 'The frame on the thickness replaces Rule #1. At MMC the thinnest part gets the whole bonus.', sum: sum(middle.value, '+', spread) } }
+          : { reach: middle.value + spread / 2, step: { says: 'The frame on the thickness replaces Rule #1. It holds the plane halfway through, and the face can be off from there by half of the thickness limits.', sum: `${mm(middle.value)} + ${mm(spread)} ÷ 2 = ${mm(middle.value + spread / 2)}` } }
+        const onFace = frames.filter((f) => !f.onSize && (gap || f.name === 'parallelism')).sort((a, b) => a.segment.value - b.segment.value)[0]
+        const [reach, step] = onFace && onFace.segment.value < bySize.reach ? [onFace.segment.value, { says: `The most the face can ${gap ? 'be off a flat plane' : 'rise from one side to the other'} is the ${onFace.name} value itself.`, sum: mm(onFace.segment.value) }] as const : [bySize.reach, bySize.step] as const
+        return {
+          asks: gap ? `No gap under the face may be wider than ${mm(need.limit)}.` : `The height of the face may change by ${mm(need.limit)} at most, measured from the face it stands on.`,
+          steps: [step, { says: 'Left of what is allowed.', sum: sum(need.limit, '−', reach) }],
+          margin: need.limit - reach,
+          means: gap ? 'how much wider the gap could be' : 'how much more it could vary',
+        }
+      }
       case 'max-step': {
         const [own, other] = [need.part, need.against].map((id) => profileZone(frameOn(part(id), need.feature, 'profile-of-a-surface')))
         if (!own || !other) throw new Error('A step needs two edges')

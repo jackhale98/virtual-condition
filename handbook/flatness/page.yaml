@@ -1,0 +1,23 @@
+id: flatness
+title: Flatness
+order: 13
+symbol: { characteristic: flatness }
+short: How flat a whole face must be
+says: >-
+  A flat face stays between two parallel planes. On the face itself, flatness can only ask for more than the thickness
+  limits already give. Beside the thickness, it holds the plane halfway through the part, and Rule #1 no longer counts.
+example:
+  flat: { part: cover, size: [7.8, 8.2] }
+  callout: { flatness: { value: 0.1, datums: [] } }
+  slide: size
+  try: "Slide the thickness up. The face may bow by 0.1 until the cover comes close to its largest size. Then Rule #1 takes over."
+use:
+  - Put it on a face that has to seal or seat, when the thickness limits would let it bend too far.
+  - Leave out any datum. Flatness compares a face only with itself, so the face may still tilt.
+  - Make it smaller than the thickness limits, or it adds nothing.
+mixed_up:
+  - with: Parallelism
+    but: Parallelism holds the same two planes level with a datum. Flatness lets them tilt along with the face.
+  - with: Straightness
+    but: On a surface, straightness looks at one line at a time. Flatness holds the whole face at once.
+see: [parallelism, envelope-rule, straightness]

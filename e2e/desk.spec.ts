@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { without3D } from './without-3d'
 
@@ -174,4 +175,15 @@ test('the first load stays under 1 MB', async ({ page }) => {
   const total = sizes.reduce((a, b) => a + b, 0)
   test.info().annotations.push({ type: 'bytes', description: String(total) })
   expect(total).toBeLessThan(1_000_000)
+})
+
+test('what each puzzle asks for can be read on a small desk', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  for (const id of readdirSync('puzzles')) {
+    await page.goto(`./#/${id}`)
+    const brief = page.locator('.brief')
+    await expect(brief).toBeVisible()
+    const [words, rail] = [await brief.boundingBox(), await page.locator('.rail.top').boundingBox()]
+    expect(words && rail && words.y >= rail.y && words.y + words.height <= rail.y + rail.height, `${id}: ${await brief.textContent()}`).toBe(true)
+  }
 })

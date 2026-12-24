@@ -11,6 +11,7 @@ const FACE: Record<'x' | 'y' | 'z', Freedom[]> = { x: ['x', 'v', 'w'], y: ['y', 
 function stops(feature: Feature): Freedom[] {
   switch (feature.kind) {
     case 'plane': return FACE[feature.normal]
+    case 'slab': return FACE.z
     case 'turned': return ['x', 'y', 'u', 'v']
     case 'cylinders': return feature.centers.length > 1 ? ['x', 'y', 'u', 'v', 'w'] : ['x', 'y', 'u', 'v']
     case 'edge': return []
@@ -65,6 +66,7 @@ function heldBy(part: Part, controls: readonly Control[]): Set<Freedom> {
 export function matters(feature: Feature): Freedom[] {
   switch (feature.kind) {
     case 'plane': return FACE[feature.normal]
+    case 'slab': return FACE.z
     case 'turned': return ['x', 'y', 'u', 'v']
     case 'cylinders':
     case 'edge': return ['x', 'y', 'u', 'v', 'w']
@@ -79,6 +81,10 @@ function mustHold(part: Part, feature: Feature): Freedom[] {
   const letters = part.datumFeatures.filter((d) => d.feature === feature.id).map((d) => d.letter)
   const place = part.seating.findIndex((entry) => entry.split('-').some((l) => letters.includes(l)))
   const entry = part.seating[place]
+  // With nothing else to be measured from it, a round part starts at its own axis. That only has to be square.
+  const alone = feature.kind === 'cylinders' && feature.centers.length === 1
+    && part.features.every((f) => f.id === feature.id || !matters(f).some((m) => m === 'x' || m === 'y'))
+  if (entry === undefined && alone) return ['u', 'v']
   // Features that share a common datum, such as A-B, must be held to it or they do not make one axis.
   if (entry === undefined || entry.includes('-')) return matters(feature)
   const before = stoppedBy(part, part.seating.slice(0, place).flatMap((e) => e.split('-')))
@@ -108,6 +114,9 @@ export function findLoose(part: Part): Loose[] {
   return part.features.flatMap((feature): Loose[] => {
     const controls = controlsOn(part, feature.id)
     const loose = (detail: string) => [{ feature: feature.id, detail }]
+
+    // The size limits of a thickness hold both of its faces, by Rule #1. A frame can only ask for more.
+    if (feature.kind === 'slab') return []
 
     const isPrimaryFace = feature.kind === 'plane'
       && part.datumFeatures.some((d) => d.feature === feature.id && d.letter === part.seating[0])

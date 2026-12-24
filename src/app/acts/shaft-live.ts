@@ -1,4 +1,5 @@
 import type { Part, Section, Vec2 } from '../../engine'
+import { needleAt } from '../../stage/needle'
 import { type ExampleShaft, exampleShaft, lengthOf, LOOSE, shaftDrift, type ShaftMade, shaftParts } from '../../stage/shaft-example'
 import { SHAFT_HEIGHTS } from '../../stage/shaft-film'
 import type { ShaftLook } from '../../stage/shaft-scenery'
@@ -12,9 +13,6 @@ const PROBE = 0.8
 const STATIONS = [0, 0.25, 0.5, 0.75, 1]
 /** How far an end wanders when nothing ties the surface to an axis, in mm on the stage. */
 const WANDER = 3.5
-
-/** The needle's angle for a movement, when all that is allowed runs from 60 degrees left to 60 degrees right. */
-export const needleAt = (moved: number, allowed: number): number => ((Math.max(-0.75, Math.min(1.75, allowed > 0 ? moved / allowed : 0.5)) - 0.5) * 2 * Math.PI) / 3
 
 /** The factor for one of the other views, where only its own errors are drawn. */
 export const partFactor = (room: number): number => shaftFactor(room, 4)

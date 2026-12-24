@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { answer, curved, range } from '../puzzle/schema'
 
-const sentence = z.string().min(1).max(260)
+/** Ends with a mark, so that words lost after a # are noticed. YAML takes the rest of such a line for a comment. */
+const sentence = z.string().min(1).max(260).regex(/[.?!]$/, 'End it with a full stop. If it has one, put the whole line in quotes, because a # starts a comment.')
 const point = z.tuple([z.number(), z.number()])
 
 /** A live plate with holes and one rule to slide. */
@@ -63,6 +64,15 @@ const plugExample = z.strictObject({
   modifiers: z.boolean().default(false),
   try: sentence,
 })
+/** A live cover or spacer, with one rule for its thickness, its tilt or its bow. */
+const slabExample = z.strictObject({
+  /** `size` is the thickness. */
+  flat: z.strictObject({ part: z.enum(['cover', 'spacer']), size: range }),
+  callout: answer.default({}),
+  slide: z.enum(['size', 'tilt', 'bow']),
+  try: sentence,
+})
+export type SlabExample = z.output<typeof slabExample>
 export type PlugExample = z.output<typeof plugExample>
 export type BoreExample = z.output<typeof boreExample>
 export type PinExample = z.output<typeof pinExample>
@@ -76,14 +86,14 @@ export const page = z.strictObject({
   title: z.string().min(1).max(40),
   order: z.number().int().positive(),
   symbol: z.union([
-    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'straightness', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
+    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'parallelism', 'straightness', 'flatness', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
     z.strictObject({ modifier: z.enum(['M', 'L', 'U']) }),
     z.strictObject({ text: z.string().max(4) }),
   ]),
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

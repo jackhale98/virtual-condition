@@ -90,6 +90,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   : 'shaft' in example ? `a ⌀${formatMm(example.shaft.size.min)} to ⌀${formatMm(example.shaft.size.max)} surface between two journals`
   : 'bore' in example ? `a ⌀${formatMm(example.bore.size.min)} to ⌀${formatMm(example.bore.size.max)} bore in a ${example.bore.part === 'boss' ? `⌀${formatMm(example.bore.boss.min)} to ⌀${formatMm(example.bore.boss.max)} boss` : 'housing'}`
   : 'round' in example ? `a ⌀${formatMm(example.round.size.min)} to ⌀${formatMm(example.round.size.max)} ${example.round.part}${example.round.into === undefined ? '' : ` in a ⌀${formatMm(example.round.into)} hole`}`
+  : 'flat' in example ? `a ${example.flat.part}, ${formatMm(example.flat.size.min)} to ${formatMm(example.flat.size.max)} thick`
   : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes${example.bolt ? `, with M${formatMm(example.bolt)} bolts through two of these plates` : ''}`)
 
 function Pages({ pages }: { pages: readonly ReviewedPage[] }) {

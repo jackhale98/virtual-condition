@@ -1,0 +1,46 @@
+id: p06-even-spacer
+title: Even spacer
+standard: ASME-Y14.5-2018
+teaches: [parallelism, flatness]
+brief: This spacer stands on a surface plate. Its height may change by 0.04 at most from one place on the top to any other.
+
+parts:
+  spacer:
+    use: round-spacer
+    top: { size: [24.9, 25.1] }
+
+player:
+  part: spacer
+  feature: top
+  tools: [parallelism, flatness]
+
+must_hold:
+  - max_variation: { part: spacer, feature: top, limit: 0.04 }
+
+# Simulated spacers used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: slab, seed: 6, size: [24.92, 25.08], bend_spread: 0.004, tilt_spread: 0.015 }
+
+reference: { parallelism: { value: 0.04, datums: [A] } }
+
+# margin is how much more the height could change. Negative means it changes too much.
+expect:
+  # The thickness alone lets one side be 0.2 higher than the other.
+  - { answer: {}, outcome: jams, margin: -0.16 }
+  # A flat face can still tilt, however flat it is.
+  - { answer: { flatness: { value: 0.04, datums: [] } }, outcome: jams, margin: -0.16 }
+  - { answer: { flatness: { value: 0.001, datums: [] } }, outcome: jams, margin: -0.16 }
+  - { answer: { parallelism: { value: 0.041, datums: [A] } }, outcome: jams, margin: -0.001 }
+  # Looser than the thickness limits, so it adds nothing to them.
+  - { answer: { parallelism: { value: 0.25, datums: [A] } }, outcome: jams, margin: -0.16 }
+  - { answer: { parallelism: { value: 0.02, datums: [A] } }, outcome: wasteful, margin: 0.02 }
+  # Parallelism holds the face flat as well, so more flatness only scraps good spacers.
+  - { answer: { parallelism: { value: 0.04, datums: [A] }, flatness: { value: 0.004, datums: [] } }, outcome: wasteful, margin: 0 }
+  - { answer: { parallelism: { value: 0.04, datums: [] } }, outcome: sent-back, rule: orientation-needs-datum }
+  - { answer: { parallelism: { value: 0.04, modifier: M, datums: [A] } }, outcome: sent-back, rule: modifier-needs-size }
+  - { answer: { flatness: { value: 0.04, datums: [A] } }, outcome: sent-back, rule: form-no-datums }
+
+hints:
+  - Try flatness first and watch the top. It can be perfectly flat and still be higher on one side.
+  - The height is measured from the plate that the spacer stands on. Which datum is that face?
+  - Parallelism holds the top between two planes that are both parallel to its datum.

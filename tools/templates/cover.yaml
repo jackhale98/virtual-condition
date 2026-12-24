@@ -1,0 +1,38 @@
+# A round cover that has to seal against a flat face. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  cover:
+    use: round-cover
+    # The thickness.
+    face: { size: [9.8, 10.2] }
+
+player: { part: cover, feature: face, tools: [flatness] }
+
+must_hold:
+  # The widest gap under the housing, before any screw is tightened.
+  - max_gap: { part: cover, feature: face, limit: 0.1, called: housing }
+
+# Simulated covers for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: slab, seed: 1, size: [9.8, 10.2], bend_spread: 0.04 }
+
+# The loosest answer that always works.
+reference: { flatness: { value: 0.1, datums: [] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is how much wider the gap could be. Negative means it is too wide.
+expect:
+  - { answer: {}, outcome: jams, margin: -0.3 }
+  - { answer: { flatness: { value: 0.12, datums: [] } }, outcome: jams, margin: -0.02 }
+  - { answer: { flatness: { value: 0.1, attach: size, datums: [] } }, outcome: jams, margin: -0.2 }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

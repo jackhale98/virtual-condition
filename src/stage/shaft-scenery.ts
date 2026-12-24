@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec2 } from '../engine'
 import { makeCrate } from './bench'
+import { Indicator } from './indicator'
 import { wash } from './ink'
+import type { Probe } from './needle'
 import { HOME, type Paint, PartMesh, RIGHT, type Scenery, slideAside } from './scenery'
 import { SHAFT_HEIGHTS } from './shaft-film'
 import { type Piece, type Ring, type ShaftPlan, turned } from './shaft-shape'
@@ -19,8 +21,8 @@ export type ShaftLook = {
   base: { aside: number }
   crate: { aside: number }
   mark: number
-  /** `tip` is how high the point of the indicator is, and `lift` how far the dial is above where it stands to measure. The needle is an angle, 0 where it points straight up. */
-  probe?: { u: number; tip: number; lift: number; aside: number; needle: number; allowed: boolean } | undefined
+  /** Its heights are from the axis. */
+  probe?: Probe | undefined
   touch?: { edge: number; raised: number; aside: number } | undefined
   /** Where the surface must stay: rings of their own, or one sleeve when they are joined. */
   zones: readonly { rings: readonly Ring[]; joined: boolean }[]
@@ -66,55 +68,6 @@ function bearing(journal: number, u: readonly [number, number], cut: boolean): S
   return { body: rail(outline, u, ALONG, SIDE), ...(face && { section: face }) }
 }
 
-/** The dial indicator. Its point moves up and down in its stem while the rest stands still. */
-class Indicator {
-  readonly group = new THREE.Group()
-  private readonly head = new THREE.Group()
-  private readonly stem: THREE.Mesh
-  private readonly arm: THREE.Mesh
-  private readonly needle: THREE.Mesh
-  private readonly arc: THREE.Mesh
-
-  constructor() {
-    const mesh = (g: THREE.BufferGeometry, color: string, soft = false) => {
-      const m = new THREE.Mesh(g, wash(color, soft ? { finish: 'soft' } : {}))
-      m.castShadow = m.receiveShadow = !soft
-      return m
-    }
-    const flat = (g: THREE.BufferGeometry, forward: number) => g.rotateX(Math.PI / 2).translate(0, -forward, 0)
-    const [back, height] = [38, 30]
-    this.head.add(
-      mesh(new THREE.CylinderGeometry(13, 13, 7, 48), '#a7b094'),
-      mesh(flat(new THREE.CircleGeometry(11, 48), 3.7), '#fffdf6', true),
-      mesh(new THREE.CylinderGeometry(2.2, 2.2, 9, 20).rotateX(Math.PI / 2).translate(0, 0, -16.5), '#a7b094'),
-    )
-    this.arc = mesh(flat(new THREE.RingGeometry(7.6, 10.2, 32, 1, Math.PI / 6, (2 * Math.PI) / 3), 3.85), '#9fb2ea', true)
-    this.needle = mesh(flat(new THREE.ShapeGeometry(new THREE.Shape([[-0.8, -3], [0.8, -3], [0.25, 9.6], [-0.25, 9.6]].map(([x, y]) => new THREE.Vector2(x, y)))), 4.1), '#2b1e16', true)
-    this.head.add(this.arc, this.needle)
-    this.stem = mesh(mergeGeometries([new THREE.CylinderGeometry(1.1, 1.1, 24, 16).rotateX(Math.PI / 2).translate(0, 0, 14), new THREE.SphereGeometry(1.7, 20, 12).translate(0, 0, 1.7)]), '#dbe3e4')
-    this.stem.name = 'point'
-    // The dial faces the usual view. Its stand is behind the shaft.
-    this.head.rotation.z = HOME.azimuth + Math.PI / 2
-    this.head.position.z = height
-    const [dx, dy] = [-SIDE[0] * back, -SIDE[1] * back]
-    const post = mesh(new THREE.CylinderGeometry(2, 2, AXIS + 62, 20).rotateX(Math.PI / 2).translate(dx, dy, (AXIS + 62) / 2), '#a7b094')
-    const foot = mesh(rail([[-back - 11, 0], [-back + 11, 0], [-back + 11, 9], [-back - 11, 9]], [-13, 13], ALONG, SIDE), '#c2452f')
-    this.arm = mesh(new THREE.CylinderGeometry(1.7, 1.7, back, 16).rotateZ(Math.atan2(SIDE[1], SIDE[0]) - Math.PI / 2).translate(dx / 2, dy / 2, 0), '#a7b094')
-    this.group.add(this.head, this.stem, this.arm, post, foot)
-  }
-
-  /** `body` is how high the dial stands, which does not change while its point moves. */
-  show({ u, tip, lift, aside, needle, allowed }: NonNullable<ShaftLook['probe']>, body: number): void {
-    slideAside(this.group, aside, 0, [ALONG[0] * u, ALONG[1] * u])
-    const height = AXIS + body + 27 + lift
-    this.head.position.z = height
-    this.arm.position.z = height
-    this.stem.position.z = AXIS + tip
-    this.needle.rotation.y = needle
-    this.arc.visible = allowed
-  }
-}
-
 /** A shaft that lies in two open bearings, and turns under an indicator, a blade or a seal. */
 export class ShaftScenery implements Scenery<ShaftLook> {
   readonly room = { width: 172, height: 150, middle: 42, cutMiddle: 34 }
@@ -126,7 +79,7 @@ export class ShaftScenery implements Scenery<ShaftLook> {
   private readonly holder = new THREE.Mesh(new THREE.BufferGeometry(), wash('#a7b094'))
   private readonly tool = new THREE.Group()
   private readonly crate = makeCrate()
-  private readonly indicator = new Indicator()
+  private readonly indicator = new Indicator({ along: ALONG, side: SIDE, base: AXIS, back: 38 })
   private readonly chalk = new THREE.Mesh(new THREE.BufferGeometry(), wash('#fffdf6'))
   private chalked = ''
 

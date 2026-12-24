@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, holesPlate, roundPart, turnedShaft } from '../../handbook/load'
-import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ShaftExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, roundPart, turnedShaft } from '../../handbook/load'
+import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -17,6 +17,8 @@ import { boltedWords, exampleWords } from './holes-words'
 import { plugPlan, plugShapeFor, plugSliders, usualPlug } from './plug'
 import { plugExampleWords } from './plug-words'
 import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
+import { slabPlan, slabShapeFor, slabSliders, usualSlab } from './slab'
+import { slabExampleWords } from './slab-words'
 import type { EdgePlan, HolesPlan, PinScene, Scene, Slider } from './types'
 
 type Modifier = 'M' | 'L' | undefined
@@ -32,7 +34,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -126,6 +128,26 @@ function plugOn(example: PlugExample): Example {
       return {
         part, slider: { kind: 'part', ...(slider as Slider) }, words: plugExampleWords(part, feature, value, plan, into),
         scene: { kind: 'plug', plan, shape, mode: 'live', part, feature, made, view, ...(into === undefined ? { alone: true } : { inside: true }) },
+      }
+    },
+  }
+}
+
+function slabOn(example: SlabExample): Example {
+  const { slide } = example
+  const { part, feature } = flatPart(example)
+  const plan = { ...slabPlan(part, feature), alone: true }
+  const shape = slabShapeFor(part, feature, plan)
+  const usual = usualSlab(part, feature)
+  return {
+    feature, modifiers: false, start: { value: usual[slide], modifier: undefined },
+    show(value) {
+      // A page about tilt has no bow, so that the two are not mixed up.
+      const made = { ...usual, ...(slide === 'tilt' && { bow: 0 }), [slide]: value }
+      const slider = slabSliders('face', part, feature, made, plan, false).find((s) => s.key === slide)
+      return {
+        part, slider: { kind: 'part', ...(slider as Slider) }, words: slabExampleWords(part, feature, made, plan),
+        scene: { kind: 'slab', plan, shape, mode: 'live', part, feature, made, view: 'face', alone: true },
       }
     },
   }

@@ -1,6 +1,6 @@
 id: datum-reference-frame
 title: Datum reference frame
-order: 14
+order: 16
 symbol: { text: ABC }
 short: How the datum letters hold a part still
 says: >-

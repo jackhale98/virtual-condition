@@ -1,0 +1,126 @@
+import type { ReleaseStep, SlabState, WorstSlab } from '../engine'
+import { SLAB, type SlabShape } from './slab-shape'
+import { labelOf, type Stop, type Timeline } from './timeline'
+import { latest, makeTracks } from './tracks'
+
+export type SlabPose = {
+  /** `lift` is how high the part is above where it stands. */
+  part: { state: SlabState; lift: number; aside: number; tip: number }
+  /** The housing, and how far it is from touching. Or the surface plate, which stays down. */
+  mate: { lift: number; aside: number }
+  /** `at` runs from the left side, -1, to the right side, 1. `raised` runs from touching, 0, to clear of the part, 1. */
+  probe: { aside: number; raised: number; at: number }
+  crate: { aside: number }
+  /** Marking blue where the part meets the surface plate, how clearly the room it has is drawn, and how strongly a miss is shown. From 0 to 1. */
+  mark: number
+  band: number
+  clash: number
+  cut: boolean
+  view: number
+  left: number
+}
+
+export type SlabScript = { steps: readonly ReleaseStep[]; shape: SlabShape; worst: WorstSlab }
+
+const TRACKS = { lift: 0, aside: 0, tip: 0, mate: 0, mateAside: 0, crateAside: -1, probeAside: 1, raised: 1, at: -1, mark: 0, band: 0, clash: 0, view: 0 }
+
+/** Turns the engine's release steps for one cover or spacer into poses. */
+export function makeSlabFilm({ steps, shape: { body }, worst }: SlabScript): Timeline<SlabPose> {
+  const spacer = body.form === 'spacer'
+  const { go, jump, at: valueAt } = makeTracks({ ...TRACKS, lift: spacer ? SLAB.float : 0, mate: spacer ? 0 : SLAB.above })
+  const stops: Stop[] = []
+  const counts: [number, number][] = [[0, 6]]
+  const cuts: [number, boolean][] = [[0, false]]
+  let scrapped: SlabState = worst.state
+  let swapAt = Infinity
+  let t = 0
+
+  for (const step of steps) {
+    switch (step.kind) {
+      case 'seat':
+        go(spacer ? 'lift' : 'mate', t + 0.3, spacer ? 0.9 : 1.4, 0)
+        if (spacer) {
+          go('mark', t + 1.15, 0.25, 1)
+          go('mark', t + 1.8, 0.3, 0)
+        }
+        counts.push([t + (spacer ? 1.2 : 1.7), step.left])
+        t += 2.5
+        break
+      case 'gap':
+        go('band', t + 0.1, 0.4, 1)
+        if (step.margin < -1e-6) go('clash', t + 0.5, 0.4, 1)
+        t += 1.8
+        break
+      case 'sweep':
+        go('probeAside', t, 0.9, 0)
+        go('raised', t + 0.9, 0.35, 0)
+        go('at', t + 1.4, 2.4, 1)
+        go('band', t + 3.9, 0.4, 1)
+        if (step.margin < -1e-6) go('clash', t + 4.1, 0.4, 1)
+        t += 5
+        break
+      case 'gap-section':
+      case 'sweep-section':
+        cuts.push([t, true])
+        go('view', t, 1, 1)
+        t += 2.2
+        break
+      case 'scrap': {
+        if (step.state.kind !== 'slab') throw new Error('Only a cover or a spacer can be scrapped on this stage')
+        scrapped = step.state
+        cuts.push([t, false])
+        go('view', t, 0.8, 0)
+        go('band', t, 0.4, 0)
+        // Whatever stands over the part makes way first.
+        if (spacer) go('raised', t + 0.4, 0.5, 1)
+        else go('mate', t + 0.4, 0.9, SLAB.above)
+        const up = spacer ? SLAB.float : 0
+        go('lift', t + 0.9, 0.6, up)
+        go('aside', t + 1.5, 0.8, 1)
+        swapAt = t + 2.3
+        jump('aside', swapAt, -1)
+        go('aside', swapAt, 0.9, 0)
+        go('lift', t + 3.2, 0.6, 0)
+        if (spacer) {
+          go('raised', t + 3.9, 0.35, 0)
+          go('at', t + 4.3, 1.4, -1)
+          go('raised', t + 5.9, 0.4, 1)
+          go('probeAside', t + 6.2, 0.8, 1)
+          go('lift', t + 6.3, 0.6, 34)
+        } else {
+          go('mate', t + 3.4, 1, 0)
+          go('mate', t + 5.4, 0.9, SLAB.above)
+          go('mateAside', t + 6, 0.9, 1)
+          // The cover lay on the bench, so it has to be lifted before the box can come in under it.
+          go('lift', t + 6.2, 0.6, 44)
+        }
+        if (spacer) go('mateAside', t + 6.9, 0.8, 1)
+        go('crateAside', t + 7, 0.9, 0)
+        go('lift', t + 8, 0.7, SLAB.crate)
+        go('tip', t + 8, 0.7, 1)
+        t += 9.2
+        break
+      }
+      default:
+        throw new Error(`A cover or a spacer has no "${step.kind}"`)
+    }
+    stops.push({ at: t, label: labelOf(step), step })
+  }
+
+  return {
+    duration: t,
+    stops,
+    poseAt(time) {
+      const at = (track: keyof typeof TRACKS) => valueAt(track, time)
+      const scrapping = time >= swapAt
+      return {
+        part: { state: scrapping ? scrapped : worst.state, lift: at('lift'), aside: at('aside'), tip: at('tip') },
+        mate: { lift: at('mate'), aside: at('mateAside') },
+        probe: { aside: at('probeAside'), raised: at('raised'), at: at('at') },
+        crate: { aside: at('crateAside') },
+        mark: at('mark'), band: at('band'), clash: scrapping ? 0 : at('clash'),
+        cut: latest(cuts, time), view: at('view'), left: latest(counts, time),
+      }
+    },
+  }
+}

@@ -56,6 +56,10 @@ export type ReleaseStep =
   | ({ kind: 'indicate' } & IndicatorReading)
   /** The worst legal surface turns against what touches it. */
   | ({ kind: 'turn' | 'turn-section' } & TurnResult)
+  /** The worst legal face, on something perfectly flat. */
+  | ({ kind: 'gap' | 'gap-section' } & GapResult)
+  /** An indicator moves across the worst legal face, while the part stands on its datum. */
+  | ({ kind: 'sweep' | 'sweep-section' } & SweepResult)
   /** A part that works, but that this drawing rejects. */
   | { kind: 'scrap'; state: FeatureState }
 
@@ -66,6 +70,9 @@ export type EntryResult = { needs: number; opening: number; margin: number }
 export type PlayResult = { clearance: number; limit: number; margin: number }
 /** `offset` is how far the axis is from true position. */
 export type OffsetResult = { offset: number; limit: number; margin: number }
+export type GapResult = { gap: number; limit: number; margin: number }
+/** `variation` is how far the indicator moves on its way across. */
+export type SweepResult = { variation: number; limit: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
 /** How far the indicator moved, against the value in the frame. */
 export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
@@ -85,6 +92,8 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
     case 'max-clearance': return [...(pattern(drawing, featureId) ? seats(drawing).slice(0, 1) : []), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
     case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
+    case 'max-gap': return [...seats(drawing).slice(0, 1), ...twice('gap', { gap: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
+    case 'max-variation': return [...seats(drawing).slice(0, 1), ...twice('sweep', { variation: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'max-step': return [...seats(drawing), ...edgeSteps(worst, margin), ...scrap]
     case 'max-fim': return [...seats(drawing), ...turnSteps(drawing, featureId, worst, margin), ...scrap]
   }
@@ -94,7 +103,7 @@ const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, 
 const seats = (drawing: Part) => seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 
 /** Seen whole, then cut open. */
-function twice<K extends 'enter' | 'play' | 'offset' | 'wall', R extends object>(kind: K, result: R) {
+function twice<K extends 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep', R extends object>(kind: K, result: R) {
   return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 

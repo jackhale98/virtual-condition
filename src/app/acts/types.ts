@@ -1,4 +1,4 @@
-import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstSlab, WorstStep, WorstWall } from '../../engine'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
 import type { EdgeLines, EdgePose } from '../../stage/edge-film'
@@ -7,11 +7,14 @@ import type { Exaggeration } from '../../stage/exaggerate'
 import type { PlugPose } from '../../stage/plug-film'
 import type { PlugShape } from '../../stage/plug-shape'
 import type { ShaftPose } from '../../stage/shaft-film'
+import type { SlabPose } from '../../stage/slab-film'
+import type { SlabShape } from '../../stage/slab-shape'
 import type { ShaftPlan, ShaftShape } from '../../stage/shaft-shape'
 import type { Pose, Stop, Timeline } from '../../stage/timeline'
 import type { FrameName } from '../attempt'
 import type { Note, ShopNote } from '../words'
 import type { PlugPlan } from './plug-words'
+import type { SlabPlan } from './slab-words'
 
 /*
  * An act is everything the puzzle screen needs for one kind of feature that the player controls. The
@@ -95,7 +98,9 @@ export type BoreScene = { kind: 'bore'; plan: BorePlan; shape: BoreShape } & (Li
 /** `inside` shows a pin already in its hole, cut open and against one side, as the page about size limits does. */
 export type PlugScene = { kind: 'plug'; plan: PlugPlan; shape: PlugShape } & ((Live & { inside?: boolean }) | (Release<PlugPose> & { worst: WorstEntry | WorstPlay }))
 
-export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene
+export type SlabScene = { kind: 'slab'; plan: SlabPlan; shape: SlabShape } & (Live | (Release<SlabPose> & { worst: WorstSlab }))
+
+export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

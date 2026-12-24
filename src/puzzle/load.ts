@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
 import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
 import { bossWithBore, housingWithBore } from '../parts/bores'
+import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings } from '../parts/shafts'
@@ -57,6 +58,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
       return roundRod({ id, size: spec.rod.size, length: spec.length, controls: toControls(spec.rod.controls ?? {}, 'outside') })
     case 'plate-with-boss':
       return plateWithBoss({ id, boss: spec.boss.size, controls: toControls(spec.boss.controls ?? {}, 'boss') })
+    case 'round-cover':
+      return roundCover({ id, size: spec.face.size, controls: toControls(spec.face.controls ?? {}, 'face') })
+    case 'round-spacer':
+      return roundSpacer({ id, size: spec.top.size, controls: toControls(spec.top.controls ?? {}, 'top') })
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -69,6 +74,8 @@ function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('max_clearance' in spec) return { type: 'max-clearance', ...spec.max_clearance }
   if ('max_offset' in spec) return { type: 'max-offset', ...spec.max_offset }
   if ('min_wall' in spec) return { type: 'min-wall', ...spec.min_wall }
+  if ('max_gap' in spec) return { type: 'max-gap', part: spec.max_gap.part, feature: spec.max_gap.feature, limit: spec.max_gap.limit }
+  if ('max_variation' in spec) return { type: 'max-variation', ...spec.max_variation }
   if ('max_step' in spec) return { type: 'max-step', ...spec.max_step }
   return { type: 'max-fim', ...spec.max_fim }
 }
@@ -80,6 +87,8 @@ function toBatch(spec: PuzzleFile['batch']): BatchSpec {
       return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread }
     case 'pin':
       return { kind: spec.kind, seed, count, size: spec.size, bendSpread: spec.bend_spread, leanSpread: spec.lean_spread }
+    case 'slab':
+      return { kind: spec.kind, seed, count, size: spec.size, bendSpread: spec.bend_spread, tiltSpread: spec.tilt_spread }
     case 'edge':
       return { kind: spec.kind, seed, count, offsetMean: spec.offset_mean, offsetSpread: spec.offset_spread, waviness: spec.waviness }
     case 'turned':
@@ -111,10 +120,13 @@ export function loadPuzzle(text: string): Puzzle {
   const file = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
+  if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders'))) {
+    throw new Error('The player can only set the size limits of something round')
+  }
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
-  const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
+  const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
   const mate = pin ?? other ?? against ?? 'pin'
   return {
     ...file,
@@ -140,4 +152,4 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true }

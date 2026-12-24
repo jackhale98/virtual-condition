@@ -5,7 +5,8 @@ import { type Rule, unconfirmed } from '../types'
 
 const isFlat = (part: Part, letter: string) => {
   const datum = part.datumFeatures.find((d) => d.letter === letter)
-  return datum !== undefined && findFeature(part, datum.feature)?.kind === 'plane'
+  const kind = datum?.attach === 'surface' ? findFeature(part, datum.feature)?.kind : undefined
+  return kind === 'plane' || kind === 'slab'
 }
 
 export const flatPrimaryHasNoSize: Rule = {

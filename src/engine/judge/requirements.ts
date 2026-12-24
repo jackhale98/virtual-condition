@@ -6,10 +6,11 @@ import { EPSILON, passesGauge } from './conform'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
 import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
-import { axisControls, runoutFrames } from './inspect'
+import { axisControls, runoutFrames, slabFrames } from './inspect'
 import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './round'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
+import { measured, searchSlab, slabClosedForm, type SlabWhat, type WorstSlab } from './slab'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
 
 export type WorstCase =
@@ -21,6 +22,7 @@ export type WorstCase =
   | ({ type: 'min-wall' } & WorstWall)
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
+  | ({ type: 'max-gap' | 'max-variation' } & WorstSlab)
 
 /** What every kind of requirement must be able to answer. Add new kinds here. */
 export type Check = {
@@ -133,6 +135,18 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
           ? [zone.outside, -zone.inside].every((edge) =>
               stepMargin(state.offsets, state.offsets.map(() => edge), requirement) >= -EPSILON)
           : wrongState(state),
+      }
+    }
+    case 'max-gap':
+    case 'max-variation': {
+      const { type, limit } = requirement
+      const slab = requireFeature(part(requirement.part), requirement.feature, 'slab')
+      const frames = slabFrames(part(requirement.part), requirement.feature)
+      const what: SlabWhat = type === 'max-gap' ? 'gap' : 'variation'
+      return {
+        closedForm: () => slabClosedForm(slab, frames, what, limit),
+        search: () => ({ type, ...searchSlab(slab, frames, what, limit) }),
+        works: (state) => (state.kind === 'slab' ? measured(what, state) <= limit + EPSILON : wrongState(state)),
       }
     }
     case 'max-fim': {

@@ -4,7 +4,8 @@ import type { ShaftPose } from '../../stage/shaft-film'
 import { onShaft, type ShaftLook, ShaftScenery } from '../../stage/shaft-scenery'
 import { extremes, type Ring, sectionAt, type ShaftShape, topOf } from '../../stage/shaft-shape'
 import type { Director, Moment } from './director'
-import { needleAt, readShaftLive, ringOf, type ShaftView } from './shaft-live'
+import { needleAt } from '../../stage/needle'
+import { readShaftLive, ringOf, type ShaftView } from './shaft-live'
 import type { ShaftScene, ShaftScenePlan } from './types'
 
 /** Where the lens can look, as shares of the way along the surface. */

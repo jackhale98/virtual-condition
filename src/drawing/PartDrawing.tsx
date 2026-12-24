@@ -6,15 +6,18 @@ import type { DrawingProps } from './props'
 import { loneRod } from './rod-layout'
 import { RodDrawing } from './RodDrawing'
 import { ShaftDrawing } from './ShaftDrawing'
+import { slabOf } from './slab-layout'
+import { SlabDrawing } from './SlabDrawing'
 
 export type { AttachPoint } from './props'
 
-type Shape = 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft'
+type Shape = 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
 
 /** Which drawing fits a part, or none if this version cannot draw it. */
 export function shapeOf(part: Part): Shape | undefined {
   const { features } = part
   const round = features.filter((f) => f.kind === 'cylinders')
+  if (slabOf(part)) return 'slab'
   if (loneRod(part)) return 'rod'
   if (round.some((f) => f.material === 'internal' && f.centers.length === 1)) return 'bore'
   if (round.some((f) => f.id === 'boss')) return 'boss'
@@ -31,6 +34,7 @@ export function PartDrawing(props: DrawingProps) {
     case 'rod': return <RodDrawing {...props} />
     case 'holes': return <PlateDrawing {...props} />
     case 'edge': return <EdgeDrawing {...props} />
+    case 'slab': return <SlabDrawing {...props} />
     case 'shaft': return <ShaftDrawing {...props} />
     case undefined: throw new Error(`There is no drawing for ${props.part.id} yet`)
   }

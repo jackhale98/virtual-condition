@@ -1,0 +1,23 @@
+id: parallelism
+title: Parallelism
+order: 15
+symbol: { characteristic: parallelism }
+short: How level a face must be with another
+says: >-
+  Holds a face between two planes that are both parallel to a datum. Tilt and bow share the space between them. It
+  does not say how far the face is from the datum. The thickness does that.
+example:
+  flat: { part: spacer, size: [24.9, 25.1] }
+  callout: { parallelism: { value: 0.05, datums: [A] } }
+  slide: tilt
+  try: Slide the tilt. The thickness alone would let one side be 0.2 higher. Parallelism stops it at 0.05.
+use:
+  - Name a datum. Without one, there is nothing to be parallel to.
+  - Make it smaller than the thickness limits, which already hold both faces roughly parallel.
+  - Leave flatness out unless the face has to be flatter still. A parallel face is at least that flat.
+mixed_up:
+  - with: Flatness
+    but: A perfectly flat face can still tilt. Only parallelism compares it with another face.
+  - with: Profile of a surface
+    but: Profile can also hold how far the face is from the datum. Parallelism never does.
+see: [flatness, datum-reference-frame]

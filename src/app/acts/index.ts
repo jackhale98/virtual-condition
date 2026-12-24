@@ -4,6 +4,7 @@ import { edgeAct } from './edge'
 import { holesAct } from './holes'
 import { plugAct } from './plug'
 import { shaftAct } from './shaft'
+import { slabAct } from './slab'
 import type { Act } from './types'
 
 /** The act for the kind of feature this puzzle is about. */
@@ -16,6 +17,7 @@ export function actFor(puzzle: Puzzle): Act {
     case 'cylinders': return own?.kind !== 'cylinders' || own.centers.length > 1 ? holesAct(puzzle) : own.material === 'external' ? plugAct(puzzle) : boreAct(puzzle)
     case 'edge': return edgeAct(puzzle)
     case 'turned': return shaftAct(puzzle)
+    case 'slab': return slabAct(puzzle)
     default: throw new Error(`This screen cannot show a feature of kind "${kind ?? 'none'}" yet`)
   }
 }

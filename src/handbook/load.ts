@@ -1,13 +1,14 @@
 import { parse } from 'yaml'
 import type { Part } from '../engine'
 import { bossWithBore, housingWithBore } from '../parts/bores'
+import { roundCover, roundSpacer } from '../parts/discs'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type EdgeExample, type HolesExample, page, type Page, type PlugExample, type ShaftExample } from './schema'
+import { type BoreExample, type EdgeExample, type HolesExample, page, type Page, type PlugExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -40,6 +41,11 @@ export function roundPart({ round: { part, size }, callout }: PlugExample, chang
     : { part: roundRod({ id: 'rod', size, controls }), feature: 'outside' }
 }
 
+/** The cover or the spacer on a page, and the face on it that the page is about. */
+export const flatPart = ({ flat: { part, size }, callout }: SlabExample): { part: Part; feature: string } => (part === 'cover'
+  ? { part: roundCover({ id: 'cover', size, controls: toControls(callout, 'face') }), feature: 'face' }
+  : { part: roundSpacer({ id: 'spacer', size, controls: toControls(callout, 'top') }), feature: 'top' })
+
 /** The plate with holes on a page, with its callout as written unless something in it is changed. */
 export function holesPlate(example: HolesExample, change: { count?: number; value?: number; modifier?: 'M' | 'L' | undefined } = {}): Part {
   const callout = withModifier(example.callout, change)
@@ -71,6 +77,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
   'pin' in example ? { part: loosePin(example.pin.size), feature: 'pin' }
     : 'bore' in example ? { part: boredPart(example), feature: 'bore' }
     : 'round' in example ? roundPart(example)
+    : 'flat' in example ? flatPart(example)
     : 'edge' in example ? { part: edgePlate(example), feature: 'edge' }
     : 'shaft' in example ? { part: turnedShaft(example), feature: 'roller' }
     : { part: holesPlate(example), feature: 'holes' }
