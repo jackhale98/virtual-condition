@@ -1,4 +1,4 @@
-import { type PointerEvent, type Ref, useRef } from 'react'
+import { type PointerEvent, type Ref, useId, useRef } from 'react'
 import type { Vec2 } from '../engine'
 import { type Circle, crescent } from '../stage/exaggerate'
 import { RIGHT } from '../stage/view'
@@ -172,6 +172,8 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
   const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
   const { center: [cx, cy], caption, bad } = view
   const size = radius * 2 + 28
+  // The bench and the handbook can each have a lens on the page.
+  const glassId = `glass-${useId()}`
   const above = fromAbove(view)
   const words = `${place.name}: ${caption}`
   // About 7.7 pixels a letter, plus the paper around them.
@@ -208,8 +210,8 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
           </g>
           <path d={round([0, 0], radius + 10) + round([0, 0], radius)} fillRule="evenodd" className="ring" />
           {view.kind !== 'close' && <circle r={radius + 1} className="glass" />}
-          <clipPath id="lens-glass"><circle r={radius} /></clipPath>
-          <g clipPath="url(#lens-glass)">
+          <clipPath id={glassId}><circle r={radius} /></clipPath>
+          <g clipPath={`url("#${glassId}")`}>
             <g transform={`scale(${radius / (view.reach ?? REACH)})`}>
               {/* The bench turns this one itself, after every picture. */}
               <g key={above ? 'above' : 'front'} ref={above ? turning : undefined} transform={above ? AT_HOME : undefined}>

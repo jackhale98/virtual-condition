@@ -79,6 +79,33 @@ test('work is still there after a reload, and earlier tries can be put back', as
   await expect(page.getByLabel('Position tolerance in mm')).toHaveValue('0.3')
 })
 
+test('a page of the handbook can be read over a puzzle, with nothing on top of anything else', async ({ page }) => {
+  await page.goto('./#/p08-dowel-cover')
+  const nav = page.getByRole('navigation')
+  if (await page.getByRole('region', { name: 'In this puzzle' }).isHidden()) await nav.getByRole('button', { name: /^Handbook/ }).click()
+  await page.getByRole('region', { name: 'In this puzzle' }).getByRole('button', { name: /Position/ }).click()
+  const book = page.getByRole('dialog', { name: 'Handbook' })
+  await expect(book.getByRole('heading', { name: 'Position' })).toBeVisible()
+  // Opening one page from another keeps the book open, and each has to make room for its own text.
+  for (const next of [undefined, 'Perpendicularity']) {
+    if (next) await book.getByRole('button', { name: next, exact: true }).click()
+    await expect(book.locator('.leaf h2')).toHaveText(next ?? 'Position')
+    const spilt = await book.evaluate((dialog) => {
+      const narrow = matchMedia('(max-width: 859px), (max-height: 519px)').matches
+      const boxes = [...dialog.querySelectorAll('.leaf, .book-foot')].map((e) => ({ name: e.className, spill: narrow ? e.scrollHeight - e.clientHeight : 0, ...e.getBoundingClientRect().toJSON() as { top: number; bottom: number } }))
+      const onTop = narrow ? boxes.filter((b, i) => i > 0 && b.top < (boxes[i - 1]?.bottom ?? 0) - 1) : []
+      return [...boxes.filter((b) => b.spill > 1), ...onTop].map((b) => b.name)
+    })
+    expect(spilt).toEqual([])
+  }
+  // The bench behind the book has a lens too, which may be hidden. The one in the book still has to show its hole.
+  const window = await book.locator('.lens g[clip-path]').evaluate((g) => {
+    const shape = document.querySelector(/url\(["']?(#[^"')]+)["']?\)/.exec(g.getAttribute('clip-path') ?? '')?.[1] ?? 'none')
+    return shape?.closest('dialog') !== null && shape !== null
+  })
+  expect(window).toBe(true)
+})
+
 test('the handbook opens over the puzzle, and from the reason a drawing is sent back', async ({ page }) => {
   const nav = page.getByRole('navigation')
   if (await page.getByRole('region', { name: 'In this puzzle' }).isHidden()) await nav.getByRole('button', { name: /^Handbook/ }).click()

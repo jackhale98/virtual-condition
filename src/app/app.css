@@ -405,10 +405,11 @@ a { color: inherit; }
   .book-dialog { width: 100vw; height: 100dvh; }
   .book-room { padding: 0; }
   .book, .book-room .book { height: 100%; min-height: 100dvh; width: 100%; border-width: 5px; border-radius: 0; box-shadow: none; }
+  /* One page under the other, as tall as they need to be. A grid would shrink them to the height of the screen. */
+  .book { display: block; }
   .book-dialog .book { min-height: 0; overflow: auto; }
-  .book { grid-template: auto auto auto auto / minmax(0, 1fr); align-content: start; }
-  /* Without this, the rows shrink to the height of the screen and run into each other. */
-  .leaf { min-height: max-content; overflow: visible; padding: 16px 18px 12px; }
+  .leaf { overflow: visible; padding: 16px 18px 12px; }
+  .example { flex: none; }
   .leaf.right { border-left: 0; box-shadow: none; border-top: 1.6px solid var(--pencil); }
   .example-stage { flex: none; height: clamp(230px, 34dvh, 400px); }
   .book-bar { position: sticky; top: 0; z-index: 2; }
