@@ -166,7 +166,7 @@ tests/
 | 2D views | SVG generated from the feature list | Crisp, selectable, no projection step |
 | Heavy work | Web Worker | Sliders stay smooth |
 | Puzzle schema | Zod, exported as JSON Schema | Editor autocomplete and clear errors |
-| Offline | vite-plugin-pwa | Works without a connection after the first visit |
+| Offline | vite-plugin-pwa | Works without a connection after the first visit, and can be installed (`src/app/offline.ts`) |
 | Tests | Vitest, fast-check, Playwright | Unit, property and browser tests |
 
 OpenCascade is not shipped. It is 7.2 MB compressed, and a similar flange took about 290 ms in an unoptimised test (*measured*). If a later part needs true hidden-line views, use it at build time only.
@@ -319,6 +319,8 @@ This is shortened. The complete files are in `puzzles/`.
 | A new use of holes in a plate, such as bolts through two of them | One requirement, its release step and a few words. Puzzles 9 and 11 use the act of puzzle 8 |
 | A new kind of function, such as least wall thickness | One case in `judge/requirements.ts` with a formula and a search that must agree, plus its release step |
 | A new kind of feature | All of the above, what holds it in `rules/audit.ts`, and an act |
+
+**Tests grow with kinds of parts, not with puzzles.** On 24 December 2026 there were 3,052 fast tests, of which about 190 repeat for each puzzle or handbook page. A puzzle of a known kind brings one check of its file, which tries hundreds or thousands of answers in about two seconds, and four quick ones. It needs no browser test of its own, or one if it does something new. Browser tests take longest and run at three screen sizes, so they belong to a kind of part.
 
 **An act** is everything the screen needs to know about one kind of feature. The puzzle screen, the bench and the handbook only talk to the act, so none of them change when one is added. For the edge of puzzles 13 and 14 it is:
 
@@ -513,6 +515,8 @@ The code that drew the mock-ups is in `spike/mock-ups/`. It is reference materia
 - Stored progress and installed apps belong to one web address. Use the custom domain from the first public release so a later move to Cloudflare does not lose anyone's progress.
 - Keep the output a plain static folder with nothing specific to GitHub. Moving to Cloudflare is then a deployment and DNS change.
 - No accounts, no tracking and no server in version 1.
+- The first visit saves the whole game on the device, about 1.7 MB. Review packets are saved one at a time, once opened. A new version waits until the player taps the card on the first page or closes the game, so nothing changes in the middle of a puzzle.
+- The logo and every icon are drawn by `tools/logo.mjs`: a hole that is off its true place, and the one circle it still clears, its virtual condition. The space beside that circle is the C, and the circle holds the V.
 - First puzzle playable after downloading at most 1 MB compressed.
 
 ## 12. Milestones
@@ -536,7 +540,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M4. Package 1.** Profile and runout puzzles through the full interface, then the remaining 11 puzzles, delivered for review in groups of three or four.
 *Done when* all 16 are approved by the owner.
 
-**M5. Public release.** Offline use, export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
+**M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
 *Done when* it installs and runs offline on desktop and tablet, and meets the limits in sections 5 and 11.
 
 **M6 onward.** Packages 2 to 6, one at a time, each starting with its engine capability.

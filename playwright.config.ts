@@ -12,7 +12,8 @@ export default defineConfig({
   // CI draws the 3D without a graphics card, which is many times slower. These are only waiting limits.
   timeout: 60_000,
   expect: { timeout: 20_000 },
-  use: { baseURL: 'http://localhost:4173/virtual-condition/', launchOptions: { args }, ...calm },
+  use: { baseURL: 'http://localhost:4173/virtual-condition/', // Saving the game for offline use in every test would only slow them down. offline.spec.ts turns it on.
+    serviceWorkers: 'block', launchOptions: { args }, ...calm },
   webServer: { command: 'npx vite preview --port 4173 --strictPort --base /virtual-condition/', url: 'http://localhost:4173/virtual-condition/', reuseExistingServer: false },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, ...calm } },

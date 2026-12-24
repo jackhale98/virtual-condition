@@ -396,6 +396,8 @@ a { color: inherit; }
 .home { min-height: 100dvh; background: #d29b5a url('/art/bench.webp') right center / cover fixed; padding: clamp(24px, 5vh, 56px) clamp(18px, 5vw, 76px); display: flex; flex-direction: column; gap: 28px; }
 .home header { background: var(--walnut) url('/art/walnut.jpg') center / 1600px 200px; color: var(--light); padding: 22px 26px 24px; width: fit-content; max-width: 33rem; box-shadow: 6px 7px 0 rgb(43 30 22 / 0.35); }
 .home h1 { font: 400 clamp(2rem, 6vw, 2.9rem)/1.05 var(--drawn); }
+.home h1 { display: flex; align-items: center; gap: 16px; }
+.home h1 img { width: clamp(52px, 13vw, 72px); height: auto; }
 .home header p { margin-top: 10px; font-size: 1.12rem; }
 .home main { flex: 1; display: flex; flex-direction: column; gap: 22px; align-items: flex-start; }
 .puzzle-card { display: block; width: 430px; max-width: 100%; background: var(--paper); text-decoration: none; padding: 14px 18px 20px; box-shadow: 6px 7px 0 rgb(43 30 22 / 0.35); transform: rotate(-0.7deg); }
@@ -410,6 +412,9 @@ a { color: inherit; }
 .draft-link:hover, .idea-link:hover { background: var(--white); }
 .idea-link { display: grid; gap: 2px; background: var(--paper); padding: 14px 18px 15px; text-decoration: none; border-left: 10px solid var(--blue); box-shadow: 6px 7px 0 rgb(43 30 22 / 0.35); }
 .idea-link b { font: 400 1.4rem/1.1 var(--drawn); }
+.install-link { display: grid; gap: 2px; width: 430px; max-width: 100%; text-align: left; background: var(--paper); padding: 14px 18px 15px; border-left: 10px solid #4d6f4d; box-shadow: 6px 7px 0 rgb(43 30 22 / 0.35); }
+.install-link b { font: 400 1.4rem/1.1 var(--drawn); }
+button.install-link:hover { background: var(--white); }
 .draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 430px; max-width: 100%; }
 .draft > a:last-child, .waiting a { width: fit-content; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--blue); text-underline-offset: 3px; }
 .draft > a:last-child { background: var(--tag); padding: 0 16px; box-shadow: 4px 5px 0 rgb(43 30 22 / 0.3); }

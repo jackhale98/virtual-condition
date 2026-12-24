@@ -3,6 +3,7 @@ import { PartDrawing } from '../drawing/PartDrawing'
 import { answerToPart } from '../puzzle/load'
 import { Words } from './Book'
 import { pages } from './handbook'
+import { byHand, useCopy } from './offline'
 import { entries, type Entry } from './puzzles'
 import { ideaLink, PROJECT } from './report'
 import { loadProgress } from './save'
@@ -34,16 +35,35 @@ function FirstDraft({ entry }: { entry: Entry }) {
   return <a className="draft-link" href={`#/${entry.puzzle.id}`}><b>{solved ? 'The first puzzle' : 'Try the first puzzle'}</b><span>{entry.puzzle.title}. {words}</span></a>
 }
 
-function Shelf({ title, words, children }: { title: string; words: string; children: ReactNode }) {
+/** A way to put the game on this device, where the browser has one. */
+function Install() {
+  const { install } = useCopy()
+  const words = 'It gets its own icon and works without a connection.'
+  if (install) return <button type="button" className="install-link" onClick={install}><b>Install the game</b><span>{words}</span></button>
+  return byHand() ? <p className="install-link"><b>Put it on your home screen</b><span>Tap Share, then Add to Home Screen. {words}</span></p> : null
+}
+
+/** Only here, and never on a puzzle, so that nothing changes while someone is working. */
+function Update() {
+  const { update } = useCopy()
+  return update ? <button type="button" className="install-link" onClick={update}><b>A new version is ready</b><span>Load it now. Your drawings and results are kept.</span></button> : null
+}
+
+function Shelf({ title, words, mark, children }: { title: string; words: string; mark?: boolean; children: ReactNode }) {
+  const { saved } = useCopy()
   return (
     <div className="home">
       <header>
-        <h1>{title}</h1>
+        <h1>{mark && <img src="./icons/logo.svg" alt="" width="72" height="72" />}{title}</h1>
         <p>{words}</p>
       </header>
-      <main>{children}</main>
+      <main>
+        <Update />
+        {children}
+      </main>
       <footer>
         <p>Based on ASME Y14.5-2018. This game is not certified, approved or endorsed by ASME.</p>
+        {saved && <p>Saved on this device. It also works without a connection.</p>}
         <p><a href={PROJECT}>Source code and plan</a></p>
       </footer>
     </div>
@@ -55,11 +75,12 @@ export function Home() {
   const ready = entries.filter((e) => e.approved && e.playable)
   const [first] = entries.filter((e) => !e.approved && e.playable)
   return (
-    <Shelf title="Virtual Condition" words="You draw the tolerances. The shop makes the worst part your drawing allows, and you see whether it still works.">
+    <Shelf mark title="Virtual Condition" words="You draw the tolerances. The shop makes the worst part your drawing allows, and you see whether it still works.">
       {ready.map((entry) => <Card key={entry.puzzle.id} entry={entry} />)}
       <div className="shelf-links">
         {!ready.length && first && <FirstDraft entry={first} />}
         <a className="book-link" href="#/handbook"><b>Handbook</b><span>Look up a symbol, or anything a puzzle uses.</span></a>
+        <Install />
         {[...entries, ...pages].some((e) => !e.approved) && <a className="draft-link" href="#/drafts"><b>Drafts and review packets</b><span>What is waiting for an engineer to check it.</span></a>}
         <a className="idea-link" href={ideaLink} target="_blank" rel="noreferrer"><b>Suggest a puzzle</b><span>Know a part that is easy to get wrong? Tell us on GitHub.</span></a>
       </div>
