@@ -33,9 +33,9 @@ export function makeBatch(spec: BatchSpec, feature: Feature): FeatureState[] {
       const [tx, ty] = scatter(spec.leanSpread)
       return { kind: 'cylinders', cylinders: [{ size: between(spec.size), ends: [[tx, ty], [-tx, -ty]], bow: Math.abs(bell(random)) * spec.bendSpread }] }
     }
-    if (spec.kind === 'edge' && feature.kind === 'edge') {
+    if (spec.kind === 'edge' && (feature.kind === 'edge' || feature.kind === 'cradle')) {
       const whole = spec.offsetMean + bell(random) * spec.offsetSpread
-      return { kind: 'edge', offsets: feature.stations.map(() => whole + bell(random) * spec.waviness) }
+      return { kind: 'edge', offsets: Array.from({ length: feature.kind === 'edge' ? feature.stations.length : feature.stations }, () => whole + bell(random) * spec.waviness) }
     }
     if (spec.kind === 'turned' && feature.kind === 'turned') {
       const size = between(spec.size)

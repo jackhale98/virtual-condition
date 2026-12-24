@@ -3,7 +3,7 @@ import { drawPosition, note, send, test } from './bench'
 
 const boxes = async (link: { getAttribute: (name: string) => Promise<string | null> }) => new URL(await link.getAttribute('href') ?? '').searchParams
 
-for (const [puzzle, kind] of [['p08-dowel-cover', 'approved'], ['p11-room-to-drill', 'draft']] as const) {
+for (const [puzzle, kind] of [['p08-dowel-cover', 'approved'], ['p11-cordless-drill', 'draft']] as const) {
   test(`a problem in the ${kind} puzzle ${puzzle} can be reported at any time`, async ({ page }) => {
     await page.goto(`./#/${puzzle}`)
     const link = page.getByRole('link', { name: 'Report a problem' })

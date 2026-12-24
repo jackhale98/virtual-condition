@@ -150,7 +150,8 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
   if (puzzle.startsFrom) {
     const drawn = describeAnswer(puzzle.startsFrom, bySize)
     const verdict = judged(puzzle.startsFrom)
-    if (works(verdict)) problems.push(`The drawing it starts from, ${drawn}, already ${verdict.outcome === 'solved' ? 'solves the puzzle' : 'works'}, so there is nothing to find.`)
+    // With a pallet of rejects to get back, the drawing works and only wastes good parts.
+    if (verdict.outcome === 'solved' || (works(verdict) && !puzzle.rejects)) problems.push(`The drawing it starts from, ${drawn}, already ${verdict.outcome === 'solved' ? 'solves the puzzle' : 'works'}, so there is nothing to find.`)
     else if (!puzzle.expect.some((e) => describeAnswer(e.answer, bySize) === drawn)) problems.push(`The drawing it starts from, ${drawn}, should be under expect, with what happens to it.`)
   }
   const { size } = reference

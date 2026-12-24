@@ -79,6 +79,33 @@ describe('a puzzle that starts from a drawing someone else made', () => {
   })
 })
 
+describe('a pallet of parts that were turned down', () => {
+  const drill = readFileSync(join(import.meta.dirname, '../../puzzles/p11-cordless-drill/puzzle.yaml'), 'utf8')
+  const pallet = (rejects: string) => loadPuzzle(change(drill, /^rejects: .*$/m, `rejects: [${rejects}]`))
+
+  it('has some that work and some that do not', () => {
+    expect(pallet('-0.08, 0.07, -0.12').rejects).toEqual([-0.08, 0.07, -0.12])
+    expect(() => pallet('-0.08, -0.07, -0.12')).toThrow(/some of them bad/)
+    expect(() => pallet('0.08, 0.07, -0.22')).toThrow(/some of them bad/)
+  })
+
+  it('was turned down by the drawing that the puzzle starts from', () => {
+    expect(() => pallet('-0.08, 0.07, -0.03')).toThrow(/-0.03.*starts_from accepts it/)
+    expect(() => loadPuzzle(change(drill, /^starts_from: .*$/m, ''))).toThrow(/needs a starts_from/)
+  })
+
+  it('is sorted by the best drawing into what works and what does not', () => {
+    const with_ = (value: number, unequal: number) => loadPuzzle(change(drill, /^reference: .*$/m, `reference: { profile-of-a-surface: { value: ${value}, unequal: ${unequal}, datums: [A, B, C] } }`))
+    expect(() => with_(0.25, 0.05)).toThrow(/does not work, but the reference accepts it/)
+    expect(() => with_(0.18, 0.05)).toThrow(/works, but the reference turns it down/)
+  })
+
+  it('only makes sense for halves that close around something', () => {
+    const seal = readFileSync(join(import.meta.dirname, '../fixtures/sealing-cover.yaml'), 'utf8')
+    expect(() => loadPuzzle(change(seal, /^reference:/m, 'rejects: [0.1, 0.2, 0.3]\nreference:'))).toThrow(/Only halves/)
+  })
+})
+
 describe('a part made from pieces whose seating face is the player\'s', () => {
   const HEAD = `
 id: p03-head

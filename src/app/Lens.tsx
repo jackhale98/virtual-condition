@@ -8,7 +8,7 @@ import { RIGHT } from '../stage/view'
  * turns with the bench, so that whatever moves to the right there does so here. Only a ring is seen along its axis,
  * and an edge with `front` from the front. A close-up is the bench itself, drawn larger.
  */
-export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | MarkView | { kind: 'close' })
+export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | MarkView | PairView | { kind: 'close' })
 
 type HoleView = {
   kind: 'hole'
@@ -50,6 +50,20 @@ type RingView = {
   zone?: { inner: number; outer: number; center: Vec2 } | undefined
   /** Whether to show where it does not reach the inner one. */
   short?: boolean
+}
+
+/** One half of a housing cut across, or two that close around something round, seen along its axis. All of it is as drawn. */
+type PairView = {
+  kind: 'pair'
+  own: readonly Vec2[]
+  mate?: readonly Vec2[]
+  round?: Circle
+  zones?: readonly (readonly Vec2[])[]
+  /** The true profile of each groove. */
+  profiles?: readonly (readonly Vec2[])[]
+  /** Where the two touch what lies between them while they are still apart, or the room around it when that is too much. */
+  touches?: readonly Vec2[]
+  room?: readonly Vec2[]
 }
 
 /** A mark that a beam has to hit: a ring around the middle of the glass, and where the beam lands. */
@@ -168,6 +182,22 @@ function MarkGlass({ center: [cx, cy], ring, spot, bad, reach = REACH }: LensVie
   )
 }
 
+function PairGlass({ center: [cx, cy], own, mate, round: between, zones = [], profiles = [], touches = [], room, reach = REACH }: LensView & PairView) {
+  return (
+    <>
+      <rect x={cx - 3 * reach} y={-cy - 3 * reach} width={6 * reach} height={6 * reach} className="bare" />
+      {room && <path d={outline(room)} className="clash" />}
+      {mate && <path d={outline(mate)} className="housing" />}
+      {mate && <path d={outline(mate)} className="housing-line" />}
+      <path d={outline(own)} className="plate" />
+      {between && <circle cx={between.at[0]} cy={-between.at[1]} r={between.radius} className="dowel" />}
+      {zones.map((z, i) => <path key={i} d={outline(z)} className="zone" />)}
+      {profiles.map((p, i) => <path key={i} d={path(p)} className="profile" />)}
+      {touches.map(([x, y], i) => <circle key={i} cx={x} cy={-y} r={reach * 0.045} className="touch" />)}
+    </>
+  )
+}
+
 function PlugGlass({ center: [cx, cy], body, far, opening, zone, envelope, short }: LensView & PlugView) {
   return (
     <>
@@ -233,7 +263,7 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
               {/* The bench turns this one itself, after every picture. */}
               <g key={above ? 'above' : 'front'} ref={above ? turning : undefined} transform={above ? AT_HOME : undefined}>
                 <g transform={`translate(${-cx},${cy})`}>
-                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'mark' ? <MarkGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : null}
+                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'mark' ? <MarkGlass {...view} /> : view.kind === 'pair' ? <PairGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : null}
                 </g>
               </g>
             </g>

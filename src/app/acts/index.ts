@@ -9,6 +9,7 @@ import { mountAct } from './mount'
 import { plugAct } from './plug'
 import { screwsAct } from './screws'
 import { shaftAct } from './shaft'
+import { shellsAct } from './shells'
 import { slabAct } from './slab'
 import type { Act } from './types'
 
@@ -24,6 +25,7 @@ export function actFor(puzzle: Puzzle): Act {
     // Screws go into tapped holes. One hole is measured from the rest of its part. A pattern only has to fit whatever goes through it.
     case 'cylinders': return own?.kind === 'cylinders' && own.thread ? screwsAct(puzzle) : own?.kind !== 'cylinders' || own.centers.length > 1 ? holesAct(puzzle) : own.material === 'external' ? plugAct(puzzle) : boreAct(puzzle)
     case 'edge': return edgeAct(puzzle)
+    case 'cradle': return shellsAct(puzzle)
     case 'turned': return shaftAct(puzzle)
     case 'slab': return slabAct(puzzle)
     default: throw new Error(`This screen cannot show a feature of kind "${kind ?? 'none'}" yet`)

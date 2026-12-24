@@ -18,6 +18,7 @@
 .drawing .hatch { stroke: var(--ink); stroke-width: 0.8; opacity: 0.42; }
 .drawing .break-gap { fill: none; stroke: var(--paper); stroke-width: 7; }
 .drawing .chain { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 9 3 3 3; }
+.drawing .cutting { fill: none; stroke: var(--ink); stroke-width: 3; }
 .drawing .view-line { fill: none; stroke: var(--ink); stroke-width: 1.4; }
 .drawing .gap { fill: var(--paper); stroke: none; }
 .drawing .center { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 14 3 4 3; }

@@ -250,6 +250,7 @@ a { color: inherit; }
 .lens .miss { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 5 4; }
 .lens .miss.bad { stroke: var(--red); stroke-width: 2.6; }
 .lens .beam { fill: #2fbf71; stroke: var(--ink); stroke-width: 2; }
+.lens .touch { fill: var(--red); stroke: var(--ink); stroke-width: 1.6; }
 .lens .bare { fill: #d9b988; stroke: none; }
 .lens .metal { fill: var(--steel); stroke: var(--ink); stroke-width: 2.4; }
 .lens .plate { fill: #fffdf6; stroke: var(--ink); stroke-width: 2.4; }
@@ -301,6 +302,9 @@ a { color: inherit; }
 .tall .rules { gap: 22px; }
 .tall .rail.bottom { align-items: flex-end; }
 .tall .made { gap: 8px 22px; }
+/* With two rules for the drawing and more than one for the part, each set gets a row of its own. */
+.tall .rules:has(> .rule ~ .rule):has(> .made > .rule ~ .rule) { flex-wrap: wrap; row-gap: 10px; }
+.tall .rules:has(> .rule ~ .rule):has(> .made > .rule ~ .rule) .made { flex: 1 0 100%; }
 .tall .made-views button { min-width: 0; padding: 0 9px; }
 .tall .send { width: 172px; }
 .tall .brass { font-size: 1.2rem; }

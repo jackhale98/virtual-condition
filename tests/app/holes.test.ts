@@ -1,18 +1,18 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { holesAct } from '../../src/app/acts/holes'
 import { holesDirector } from '../../src/app/acts/holes-bench'
 import type { HolesScene } from '../../src/app/acts/types'
-import { entries } from '../../src/app/puzzles'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 
 const at = (value: number, modifier?: 'M'): Answer => ({ count: 4, position: { value, datums: [{ letter: 'A' }], ...(modifier && { modifier }) } })
 
 describe('the lens and the slider', () => {
   // A quarter off a zone of 0.25 is 0.125, which the two once rounded differently.
-  it.each<[string, Answer]>([['p08-dowel-cover', at(0.25)], ['p08-dowel-cover', at(0.2, 'M')], ['p11-room-to-drill', { ...at(0, 'M'), size: { min: 10.1, max: 10.6 } }]])('give the same number: %s', (id, answer) => {
-    const puzzle = entries.find((e) => e.puzzle.id === id)?.puzzle
-    if (!puzzle) throw new Error(`No puzzle ${id}`)
+  it.each<[string, Answer]>([['puzzles/p08-dowel-cover/puzzle', at(0.25)], ['puzzles/p08-dowel-cover/puzzle', at(0.2, 'M')], ['tests/fixtures/room-to-drill', { ...at(0, 'M'), size: { min: 10.1, max: 10.6 } }]])('give the same number: %s', (file, answer) => {
+    const puzzle = loadPuzzle(readFileSync(join(import.meta.dirname, `../../${file}.yaml`), 'utf8'))
     const act = holesAct(puzzle)
     const part = answerToPart(puzzle, answer)
     for (let reach = 0; reach <= 1.001; reach += 0.05) {

@@ -50,7 +50,7 @@ const plateOf = ({ face, thick, long, end, outline }: BuiltMade) => ({ face, thi
 
 /** The player controls one bore of a part made from pieces, which another bore can be a datum for. */
 export function builtAct({ problem, names, machine: runs }: Puzzle): Act {
-  const machine = runs && !isKit(runs) ? runs : undefined
+  const machine = runs && !isKit(runs) && runs.use === 'gear-pair' ? runs : undefined
   const { feature } = problem.player
   const plan = builtPlan(problem.reference, feature, machine)
   const { letters, body, own, from } = plan

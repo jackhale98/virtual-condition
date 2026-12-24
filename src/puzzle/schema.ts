@@ -50,9 +50,10 @@ const housing = z.strictObject({ size: z.tuple([z.number().positive(), z.number(
 const place = z.tuple([z.number(), z.number()])
 const turned = z.array(z.tuple([z.number().nonnegative(), z.number().positive()])).min(1)
 /** A slab of a part made from pieces: its corners with their radii, counterclockwise from where sides B and C meet, or a round one. */
+const corner = z.tuple([z.number(), z.number(), z.number().nonnegative()])
 const heights = { from: z.number().nonnegative().default(0), to: z.number().positive().optional() }
 const layer = z.union([
-  z.strictObject({ corners: z.array(z.tuple([z.number(), z.number(), z.number().nonnegative()])).min(3), ...heights }),
+  z.strictObject({ corners: z.array(corner).min(3), ...heights }),
   z.strictObject({ round: place, radius: z.number().positive(), ...heights }),
 ])
 const single = z.string().regex(/^[A-H]$/, 'One letter, such as A')
@@ -94,6 +95,18 @@ const part = z.discriminatedUnion('use', [
     holes: z.array(z.strictObject({ count: count.default(1), on: z.number().nonnegative().default(0), size: z.number().positive(), turned: z.number().optional() })).optional(),
   }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), layout: curved.default({ size: [100, 80], radius: 50 }), edge: z.strictObject({ controls: controls.optional() }) }),
+  /**
+   * One half of a housing that closes around something round, called after its groove: `cradle`. See `src/parts/halves.ts`.
+   * It is drawn looking at its open face, datum A. The two holes in that are B and C, in this order. `grip` runs from the
+   * underside of the barrel, counterclockwise, and back to it. `profile` is for every surface without a frame of its own.
+   */
+  z.strictObject({
+    use: z.literal('molded-half'), thickness: range, profile: z.number().positive(),
+    barrel: z.strictObject({ from: z.number(), to: z.number(), wide: z.number().positive(), round: z.number().nonnegative().default(0) }).refine((b) => b.from < b.to, 'The barrel starts before it ends'),
+    grip: z.array(corner).min(4),
+    holes: z.strictObject({ at: z.tuple([place, place]), size: range, square: z.number().positive(), apart: z.number().positive() }),
+    cradle: z.strictObject({ from: z.number(), to: z.number(), at: z.number(), radius: z.number().positive(), controls: controls.optional() }),
+  }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
 
@@ -115,6 +128,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('aileron') }),
   /** For a `built` mount with `aims_at`. It stands at the foot of a shaft, and an elevator runs on rails that follow the beam. */
   z.strictObject({ use: z.literal('elevator-shaft') }),
+  /** For a `molded-half` with `closes_on`. Two of them close around the motor of a drill, and it drives a screw. */
+  z.strictObject({ use: z.literal('cordless-drill') }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
@@ -123,6 +138,8 @@ const requirement = z.union([
   z.strictObject({ lines_up: z.strictObject({ part: z.string(), feature: z.string(), pin: limit }) }),
   /** A beam along the axis of this bore. `distance` is how high its mark is above the face the part stands on, and `within` how far from the middle of that it may land. */
   z.strictObject({ aims_at: z.strictObject({ part: z.string(), feature: z.string(), distance: limit, within: limit }) }),
+  /** Two halves close around something round of this `size`, one of them made as a mirror image. `play` is how much room it may have there, straight across. */
+  z.strictObject({ closes_on: z.strictObject({ part: z.string(), feature: z.string(), size: range, play: limit }) }),
   z.strictObject({ assembles: pair }),
   /** The same part twice means that both plates are made to its drawing. */
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
@@ -186,6 +203,11 @@ export const puzzleFile = z.strictObject({
   solved_at: z.number().min(0).max(1).default(0.95),
   /** A drawing that a colleague has already made, with a mistake in it for the player to find. Without one the player starts from a blank callout. */
   starts_from: answer.optional(),
+  /**
+   * Parts that the shop has already made and that `starts_from` turned down, for the player to get back: how far the
+   * groove of each half is outside its true profile, or inside it when negative. Some of them really are no good.
+   */
+  rejects: z.array(z.number()).min(3).max(12).optional(),
   reference: answer,
   expect: z.array(z.strictObject({
     answer,

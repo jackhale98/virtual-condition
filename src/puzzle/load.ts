@@ -1,7 +1,9 @@
 import { parse } from 'yaml'
+import { profileZone, shellWorks } from '../engine'
 import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
+import { halfOf, moldedHalf } from '../parts/halves'
 import { aileronKit, bucketKit, discBrakeKit, elevatorKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
@@ -16,6 +18,8 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
   machine?: Machine
   /** What a colleague has already drawn, where the player does not start from a blank callout. */
   startsFrom?: Answer
+  /** Halves that were turned down by that drawing: how far the groove of each is outside its true profile, or inside when negative. */
+  rejects?: readonly number[]
 }
 
 /** What to call things when talking about this puzzle: the player's part, and the pin it goes over, the part it must match or what it turns against. */
@@ -88,6 +92,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
       return roundCover({ id, size: spec.face.size, controls: toControls(spec.face.controls ?? {}, 'face') })
     case 'round-spacer':
       return roundSpacer({ id, size: spec.top.size, across: spec.across, holes: spec.holes, controls: toControls(spec.top.controls ?? {}, 'top') })
+    case 'molded-half': {
+      const { thickness, profile, barrel, grip, holes, cradle: { controls = {}, ...cradle } } = spec
+      return moldedHalf({ id, thickness, profile, half: { barrel, grip }, cradle, holes, controls: toControls(controls, 'cradle') })
+    }
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -96,6 +104,7 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
 function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('lines_up' in spec) return { type: 'lines-up', ...spec.lines_up }
   if ('aims_at' in spec) return { type: 'aims-at', part: spec.aims_at.part, feature: spec.aims_at.feature, distance: spec.aims_at.distance, limit: spec.aims_at.within }
+  if ('closes_on' in spec) return { type: 'closes-on', ...spec.closes_on }
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
   if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
   if ('screws_through' in spec) return { type: 'screws-through', parts: spec.screws_through }
@@ -194,6 +203,13 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
         cut: cutAcross(head, h / 2).map(({ x, z }) => ({ u: [x[0] - w / 2, x[1] - w / 2], z })),
       })
     }
+    case 'cordless-drill': {
+      const shut = needs.flatMap((r) => ('closes_on' in r ? [r.closes_on] : []))[0]
+      const part = parts.find((p) => p.id === shut?.part)
+      const body = part && halfOf(part)
+      if (!shut || !body) throw new Error('A cordless drill needs closes_on for the groove in a molded-half')
+      return { use: spec.use, motor: shut.size, play: shut.play, body }
+    }
     case 'elevator-shaft': {
       const aim = needs.flatMap((r) => ('aims_at' in r ? [r.aims_at] : []))[0]
       const mount = parts.find((p) => p.id === aim?.part)
@@ -269,10 +285,27 @@ function onlyDatums({ starts_from: drawn, reference, expect }: PuzzleFile): void
   if (strange >= 0) throw new Error(`The player can only change the datums, so they can never draw number ${strange + 1} under expect`)
 }
 
+/** A pallet of rejects is there to be sorted: this drawing turned all of them down, and the best one gets back just those that work. */
+function sortable(rejects: readonly number[], drawn: Answer | undefined, parts: readonly Part[], { must_hold, player, reference }: PuzzleFile): void {
+  const need = must_hold.flatMap((r) => ('closes_on' in r ? [r.closes_on] : []))[0]
+  const cradle = parts.find((p) => p.id === need?.part)?.features.find((f) => f.id === need?.feature && f.kind === 'cradle')
+  if (!need || cradle?.kind !== 'cradle' || need.part !== player.part) throw new Error('Only halves that close around something can be on the reject pallet')
+  const [passes, best] = [drawn, reference].map((a) => a?.['profile-of-a-surface']).map((frame) => {
+    const { outside, inside } = frame ? profileZone(frame) : { outside: 0, inside: 0 }
+    return (d: number) => d <= outside + 1e-9 && d >= -inside - 1e-9
+  }) as [(d: number) => boolean, (d: number) => boolean]
+  if (!drawn?.['profile-of-a-surface']) throw new Error('The rejects were turned down by a drawing, so the puzzle needs a starts_from with a profile on it')
+  const kept = rejects.find(passes)
+  if (kept !== undefined) throw new Error(`The half that is ${kept} off is on the reject pallet, but starts_from accepts it`)
+  const wrong = rejects.find((d) => best(d) !== shellWorks({ radius: cradle.radius, holds: need.size, play: need.play }, [d], 1e-9))
+  if (wrong !== undefined) throw new Error(`The half that is ${wrong} off ${best(wrong) ? 'does not work, but the reference accepts it' : 'works, but the reference turns it down'}`)
+  if (rejects.every(best) || !rejects.some(best)) throw new Error('Some of the rejects have to be good, and some of them bad')
+}
+
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
   const whole = puzzleFile.parse(parse(text))
-  const { machine: runs, starts_from: startsFrom, ...file } = whole
+  const { machine: runs, starts_from: startsFrom, rejects, ...file } = whole
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
   if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
@@ -280,17 +313,19 @@ export function loadPuzzle(text: string): Puzzle {
   }
   if (startsFrom) couldDraw(startsFrom, file.player)
   if (file.player.only) onlyDatums(whole)
+  if (rejects) sortable(rejects, startsFrom, parts, whole)
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
   const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
   const machine = runs && toMachine(runs, parts, file.must_hold)
-  const mate = (machine && !isKit(machine) ? 'gears' : undefined) ?? pin ?? other ?? against ?? 'pin'
+  const mate = (machine && !isKit(machine) ? { 'gear-pair': 'gears', 'cordless-drill': 'motor' }[machine.use] : undefined) ?? pin ?? other ?? against ?? 'pin'
   return {
     ...file,
     names: { part: player.part.replaceAll('-', ' '), mate },
     ...(machine && { machine }),
     ...(startsFrom && { startsFrom }),
+    ...(rejects && { rejects }),
     problem: {
       parts,
       player,
@@ -312,7 +347,7 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'closes-on': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
 
 /** Whether the size on the player's callout is a thickness and not a diameter. */
 export const ofThickness = ({ problem: { reference, player } }: Pick<Puzzle, 'problem'>): boolean =>

@@ -90,7 +90,14 @@ export type TurnedSurface = { kind: 'turned'; id: string; size: SizeLimits; leng
  */
 export type Slab = { kind: 'slab'; id: string; size: SizeLimits; from?: string }
 
-export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface | Slab
+/**
+ * A half-round groove in the seating face, for something round that lies in it. Its axis is in that face and runs along
+ * x, `at` this y and `from` one place `to` another. Its true radius is basic. It is measured at so many `stations`, evenly
+ * from one of its rims to the other.
+ */
+export type Cradle = { kind: 'cradle'; id: string; at: number; from: number; to: number; radius: number; stations: number }
+
+export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface | Slab | Cradle
 
 export type DatumFeature = { letter: string; feature: string; attach: 'surface' | 'size' }
 
@@ -107,10 +114,18 @@ export type Opening = { at: Vec2; radius: number; from: number; to: number }
 export type Turned = readonly Vec2[]
 
 /**
+ * One half of a housing, as it lies on its back with its open face up. The `barrel` has the groove in it, the groove's
+ * axis is halfway up it, and the back of it has corners of radius `round`. The `grip` hangs from its underside: corners
+ * from there, all the way around and back, each with the radius it is rounded to.
+ */
+export type Half = { barrel: { from: number; to: number; wide: number; round: number }; grip: readonly (readonly [number, number, number])[] }
+
+/**
  * What a part looks like where its features do not say, for the drawing and the bench. `ends` are steps at the two
  * ends of a round part, and `holes` go through a flat one. `general` is the profile tolerance on all of that.
  */
 export type Looks =
+  | { general: number; half: Half }
   | { layers: readonly Layer[]; openings?: readonly Opening[] }
   | { general: number; ends: { top: Turned; foot: Turned } }
   | { general: number; holes: readonly { at: Vec2; radius: number }[] }
@@ -134,7 +149,7 @@ export type Part = {
  */
 export type CylinderState = { size: number; ends: readonly [Vec2, Vec2]; bow?: number }
 
-/** Distance of a manufactured edge outside (+) or inside (−) its true profile, at each station. */
+/** Distance of a manufactured edge or groove outside (+) or inside (−) its true profile, at each station. Outside is where there should be no material. */
 export type EdgeState = readonly number[]
 
 /** One cross-section of a turned surface: its size, and how far its center is from the datum axis. */
@@ -179,6 +194,8 @@ export type Requirement =
   | { type: 'lines-up'; part: string; feature: string; pin: number }
   /** A beam along the axis of this hole lands no further than this from its mark, which is this far from the face that the part stands on. */
   | { type: 'aims-at'; part: string; feature: string; distance: number; limit: number }
+  /** Two of the same part close around something round of this size, which lies in the groove between them with no more than this much room across. */
+  | { type: 'closes-on'; part: string; feature: string; size: SizeLimits; play: number }
   /** The thinnest wall allowed between a hole and the outside surface around it. */
   | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
   | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)

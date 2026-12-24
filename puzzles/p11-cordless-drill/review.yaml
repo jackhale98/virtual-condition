@@ -1,0 +1,8 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - The halves of this drill are plastic, and the zone is 0.2 wide. Would you believe that from a mold, or should the numbers be larger?
+  - The motor may have 0.45 of room straight across before it rattles. Is that a fair way to say it, and a believable amount?
+  - B and C are two holes that pins go through, and nothing on the outside is a datum. Is that how you would hold a molded half?
+  - The profile frame points at the groove, and its zone grows toward the motor on the outside, where there should be no material. Is "toward the motor" clear enough for someone who meets Ⓤ here?
+  - Twelve halves lie on the pallet, and four of them really are bad. The game never says which before the shop has made the worst pair. Is that a fair test, or would you like a hint sooner?

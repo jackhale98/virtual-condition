@@ -1,9 +1,10 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, roundPart, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
-import type { BoreExample, BoresExample, EdgeExample, HolesExample, OrderExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, roundPart, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, HalvesExample, HolesExample, OrderExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
-import { edgeZone } from '../../stage/edge-example'
+import { CRADLE } from '../../parts/halves'
+import { edgeMiddle, edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
 import { axisFrames, leanRoom } from '../../stage/example'
 import { chooseFactor, exaggerate } from '../../stage/exaggerate'
@@ -26,6 +27,9 @@ import { screwPlan, screwShapeFor, usualScrews } from './screws'
 import { mostOff } from './screws-live'
 import { screwExampleWords } from './screws-words'
 import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
+import { shellsPlan, shellsSliders } from './shells'
+import { closing, shapeFor, USUAL_SHELLS } from './shells-live'
+import { shellsExampleWords } from './shells-words'
 import { slabPlan, slabShapeFor, slabSliders, usualSlab } from './slab'
 import { slabExampleWords } from './slab-words'
 import type { EdgePlan, HolesPlan, PinScene, Scene, ScrewPlan, Slider } from './types'
@@ -43,7 +47,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'pushed' in example ? orderOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -173,6 +177,26 @@ function plugOn(example: PlugExample): Example {
       return {
         part, slider: { kind: 'part', ...(slider as Slider) }, words: plugExampleWords(part, feature, value, plan, into),
         scene: { kind: 'plug', plan, shape, mode: 'live', part, feature, made, view, ...(into === undefined ? { alone: true } : { inside: true }) },
+      }
+    },
+  }
+}
+
+function halvesOn(example: HalvesExample): Example {
+  const { halves: { around, play } } = example
+  const part = splitHalf(example)
+  const plan = { ...shellsPlan(part), motor: around, play }
+  const shape = shapeFor(part, CRADLE, plan)
+  const zone = edgeZone(part, CRADLE)
+  return {
+    feature: CRADLE, modifiers: false, start: { value: 0.6, modifier: undefined },
+    show(place) {
+      const made = { ...USUAL_SHELLS, place }
+      const [depth] = shellsSliders('closed', part, CRADLE, made, plan, false, 'shaft')
+      const offset = edgeMiddle(zone, { place, ripple: 0 })
+      return {
+        part, slider: { kind: 'part', ...(depth as Slider) }, words: shellsExampleWords(offset, { size: around.max, ...closing(plan, offset, around.max) }, play),
+        scene: { kind: 'shells', plan, shape, mode: 'live', part, feature: CRADLE, made, view: 'closed', alone: true },
       }
     },
   }

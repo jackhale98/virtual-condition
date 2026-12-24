@@ -123,8 +123,9 @@ export function plateCloseUps(view: PlateView, [w, h]: Vec2, { face = '', long =
 export const plateViews = ({ face = '', long = '', end = '' }: PlateLetters): [PlateView, string][] => [['face', `Face ${face}`], ['sides', `Sides ${[long, end].sort().join(', ')}`], ['outline', 'Outline']]
 export const plateViewOf = (frame: string): PlateView => (frame === 'flatness' ? 'face' : frame === 'perpendicularity' ? 'sides' : 'outline')
 
-export function plateScale(part: Part, view: PlateView): string {
-  const { face, long, end, outside, inside } = plateLimits(part)
+export const plateScale = (part: Part, view: PlateView): string => plateScaleOf(view, plateLimits(part), part)
+
+export function plateScaleOf(view: PlateView, { face, long = 0, end = 0, outside, inside }: { face: number; long?: number; end?: number; outside: number; inside: number }, part: Part): string {
   switch (view) {
     case 'face': return `Face drawn ${restFactor(face)}× larger, thickness ${restFactor(2 * (exampleThickness(part, 0, 0)?.half ?? 0))}×.`
     case 'sides': return `Sides drawn ${restFactor(Math.max(long, end))}× larger.`

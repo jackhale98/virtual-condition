@@ -96,6 +96,15 @@ const orderExample = z.strictObject({
   slide: z.literal('order'),
   try: sentence,
 })
+/** Two live halves that close around something round. The rule makes the grooves in both of them deeper or shallower. */
+const halvesExample = z.strictObject({
+  /** `long` is how long the space is, `around` what lies in it, and `play` how much room that may have there. */
+  halves: z.strictObject({ long: z.number().min(50).max(90), wide: z.number().min(30).max(56), thickness: range, radius: z.number().positive(), around: range, play: z.number().positive() }),
+  callout: answer,
+  slide: z.literal('place'),
+  try: sentence,
+})
+export type HalvesExample = z.output<typeof halvesExample>
 export type OrderExample = z.output<typeof orderExample>
 export type BoresExample = z.output<typeof boresExample>
 export type ScrewExample = z.output<typeof screwExample>
@@ -120,7 +129,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

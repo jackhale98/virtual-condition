@@ -15,6 +15,7 @@ import { mountDirector } from './acts/mount-bench'
 import { plugDirector } from './acts/plug-bench'
 import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
+import { shellsDirector } from './acts/shells-bench'
 import { slabDirector } from './acts/slab-bench'
 import type { PinScene, Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
@@ -53,6 +54,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         : scene.kind === 'plug' ? <Picture scene={scene} director={plugDirector} calm={calm} />
         : scene.kind === 'slab' ? <Picture scene={scene} director={slabDirector} calm={calm} />
         : scene.kind === 'screws' ? <Picture scene={scene} director={screwDirector} calm={calm} />
+        : scene.kind === 'shells' ? <Picture scene={scene} director={shellsDirector} calm={calm} />
         : scene.kind === 'shaft' ? <Picture scene={scene} director={shaftDirector} calm={calm} />
         : <Picture scene={scene} director={pinDirector} calm={calm} />}
       <Rule key={key} {...rule} readout={<span className="reading" aria-hidden="true">{readout}</span>} onChange={(to) => { setState({ value: to, modifier }) }} />

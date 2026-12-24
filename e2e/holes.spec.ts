@@ -108,15 +108,6 @@ test.describe('puzzle 10, screws that go where the threads point', () => {
   ])
 })
 
-test.describe('puzzle 11, size and position together', () => {
-  tries('p11-room-to-drill', 'Room to drill', [
-    ['zero at MMC with the size opened up is the answer', { count: '4', size: ['10.1', '10.5'], value: '0', modifier: 'M' }, 'They all', /./],
-    ['a fixed split between size and position is wasteful', { count: '4', size: ['10.2', '10.5'], value: '0.1', modifier: 'M' }, 'wasteful', /of (every )?100/],
-    ['holes that are too large let the cover move too far', { count: '4', size: ['10.1', '10.6'], value: '0', modifier: 'M' }, 'by 0.1', /./],
-    ['zero without a modifier is sent back', { count: '4', size: ['10.1', '10.5'], value: '0' }, 'Sent back', /zero/i],
-  ])
-})
-
 test.describe('puzzle 12, a wall that must stay thick enough', () => {
   tries('p12-thin-wall', 'Thin wall', [
     ['LMC protects the wall and wastes nothing', { value: '0.6', modifier: 'L' }, 'They all work', /exactly what is needed/],
@@ -213,17 +204,6 @@ test.describe('with the 3D bench', () => {
     }
     await send(page)
     await expect(note(page)).toContainText('wasteful')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-  })
-
-  test('the player can set the hole size, and see the play it leaves', async ({ page }) => {
-    await open(page, 'p11-room-to-drill', 'Room to drill')
-    await draw(page, { count: '4', size: ['10.1', '10.6'], value: '0', modifier: 'M' })
-    await toBench(page)
-    await page.getByRole('slider', { name: 'Hole size' }).press('End')
-    await expect(page.getByRole('slider', { name: 'Hole size' })).toHaveAttribute('aria-valuetext', /10\.6/)
-    await send(page)
-    await expect(note(page)).toContainText('by 0.1')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
 })

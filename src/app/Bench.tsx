@@ -11,6 +11,7 @@ import { mountDirector } from './acts/mount-bench'
 import { plugDirector } from './acts/plug-bench'
 import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
+import { shellsDirector } from './acts/shells-bench'
 import { slabDirector } from './acts/slab-bench'
 import type { Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
@@ -44,6 +45,7 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
     case 'plug': return <BenchView key="plug" scene={scene} director={plugDirector} {...rest} />
     case 'slab': return <BenchView key="slab" scene={scene} director={slabDirector} {...rest} />
     case 'screws': return <BenchView key="screws" scene={scene} director={screwDirector} {...rest} />
+    case 'shells': return <BenchView key="shells" scene={scene} director={shellsDirector} {...rest} />
     case 'shaft': return <BenchView key="shaft" scene={scene} director={shaftDirector} {...rest} />
   }
 }
@@ -125,7 +127,10 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
     })
     notes.forEach((note, n) => {
       const [tag, string] = [tags.current[n], strings.current[n]]
-      const point = tag && string && now.tie(note, (p) => stage.project(p))
+      if (!tag || !string) return
+      const point = now.tie(note, (p) => stage.project(p))
+      // Some notes are about everything in the picture, so they hang by themselves.
+      string.style.display = point ? '' : 'none'
       if (!point) return
       const [x, y] = stage.project(point)
       const edge = local(tag.getBoundingClientRect())

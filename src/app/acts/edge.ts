@@ -2,7 +2,7 @@ import { releaseSteps, requireFeature, type Part } from '../../engine'
 import type { Puzzle } from '../../puzzle/load'
 import { edgeLines, makeEdgeFilm } from '../../stage/edge-film'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
-import { edgeMiddle, edgeZone, plateLimits } from '../../stage/edge-example'
+import { type EdgeAsMade, edgeMiddle, edgeZone, plateLimits } from '../../stage/edge-example'
 import { type EdgeMade, type EdgeView, plateFactor } from './edge-live'
 import { edgeNotes, edgeStepWords, edgeVerdict, type Letters } from './edge-words'
 import { thicknessSlider } from './thickness'
@@ -30,7 +30,13 @@ export function edgeSliders(view: EdgeView, part: Part, feature: string, made: E
   const most = small ? 'most' : 'most allowed'
   if (view === 'face') return [share('face', `Face ${letters.z}`, limits.face, ['flat', small ? 'bowed' : 'most allowed'], 'from flat'), ...thicknessSlider(part, made.thick, made.face * limits.face, name('Thickness'), small)]
   if (view === 'sides') return [share('long', `Side ${letters.y}`, limits.long, ['square', most], 'from square'), share('end', `Side ${letters.x}`, limits.end, ['square', most], 'from square')]
+  return surfaceSliders(part, feature, made, small)
+}
 
+/** Where a surface with a profile zone is, and how much it goes in and out along its length. */
+export function surfaceSliders(part: Part, feature: string, made: EdgeAsMade, small: boolean): [Slider, Slider] {
+  const name = (short: string) => (small ? short : `${short}, as made`)
+  const most = small ? 'most' : 'most allowed'
   const zone = edgeZone(part, feature)
   const middle = edgeMiddle(zone, made)
   const none = 'Nothing on the drawing limits this'

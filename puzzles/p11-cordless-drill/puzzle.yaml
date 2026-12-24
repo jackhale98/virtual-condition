@@ -1,0 +1,62 @@
+id: p11-cordless-drill
+title: Cordless drill
+standard: ASME-Y14.5-2018
+teaches: [unequally-disposed, space-between-parts, profile-of-a-surface]
+brief: The two halves of this drill close around its motor. They always do, but a pallet is full of halves that would have been fine. Loosen your colleague's frame and get the good ones back.
+
+parts:
+  left-half:
+    use: molded-half
+    thickness: [26.8, 27.2]
+    profile: 0.6
+    barrel: { from: 0, to: 120, wide: 52, round: 12 }
+    # From the underside of the barrel: down the back of the grip, around the foot that the battery slides on, and up its front.
+    grip: [[28, 88, 0], [20, 26, 4], [6, 26, 5], [6, 0, 6], [84, 0, 6], [84, 26, 5], [52, 26, 6], [60, 88, 0]]
+    # Pins in these two hold the halves in line. B is in the foot, and C at the very back, level with the motor.
+    holes: { at: [[68, 13], [11, 114]], size: [6, 6.05], square: 0.05, apart: 0.1 }
+    cradle: { from: 22, to: 120, at: 114, radius: 18.05 }
+
+player:
+  part: left-half
+  feature: cradle
+  tools: [profile-of-a-surface]
+
+# Both halves are made to this drawing, one of them as its mirror image. The motor lies in the grooves between them.
+must_hold:
+  - closes_on: { part: left-half, feature: cradle, size: [35.95, 36], play: 0.45 }
+machine: { use: cordless-drill }
+
+# Simulated halves used for the score, from a mold that is worn, so that its grooves come out a little deep.
+# An assumption for the game, not real process data. One standard deviation, in mm.
+batch: { kind: edge, seed: 11, offset_mean: -0.05, offset_spread: 0.055, waviness: 0.008 }
+
+# A colleague split the zone evenly, and stopped at the first value that closes.
+starts_from: { profile-of-a-surface: { value: 0.1, datums: [A, B, C] } }
+reference: { profile-of-a-surface: { value: 0.2, unequal: 0.05, datums: [A, B, C] } }
+
+# What that drawing has turned down: how far the groove of each half is from its true profile, in mm. Negative is deeper,
+# away from the motor. Eight of these would have been fine.
+rejects: [-0.08, 0.07, -0.12, -0.06, -0.22, -0.1, -0.14, 0.09, -0.07, -0.11, -0.19, -0.09]
+
+# margin is the smaller of two, straight across: how much larger the motor could be before the halves stay open,
+# and how much more room it could have before it rattles.
+expect:
+  - { answer: { profile-of-a-surface: { value: 0.1, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  # A wider zone grows both ways, and one way is toward the motor.
+  - { answer: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } }, outcome: jams, margin: -0.1 }
+  # The number after U is the share outside, on the side where there should be no material. That is toward the motor.
+  - { answer: { profile-of-a-surface: { value: 0.2, unequal: 0.15, datums: [A, B, C] } }, outcome: jams, margin: -0.2 }
+  - { answer: { profile-of-a-surface: { value: 0.3, unequal: 0.05, datums: [A, B, C] } }, outcome: jams, margin: -0.2 }
+  - { answer: { profile-of-a-surface: { value: 0.201, unequal: 0.05, datums: [A, B, C] } }, outcome: jams, margin: -0.002 }
+  - { answer: { profile-of-a-surface: { value: 0.15, unequal: 0.05, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  - { answer: { profile-of-a-surface: { value: 0.15, unequal: 0, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  - { answer: { profile-of-a-surface: { value: 0.2, unequal: 0.05, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+  # Without C, the groove can point past the motor.
+  - { answer: { profile-of-a-surface: { value: 0.2, unequal: 0.05, datums: [A, B] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { profile-of-a-surface: { value: 0.2, unequal: 0.05, modifier: M, datums: [A, B, C] } }, outcome: sent-back, rule: no-material-condition }
+  - { answer: {}, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - The motor has two complaints, and the zone has two edges. Which edge belongs to which complaint?
+  - There are two halves. Whatever one of them gives away or takes, straight across the motor it counts twice.
+  - Toward the motor there is nothing left to give. Away from it there is, and Ⓤ lets the zone grow on that side only.

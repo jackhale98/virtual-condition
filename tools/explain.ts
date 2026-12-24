@@ -277,6 +277,27 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'how much further off the beam could land',
         }
       }
+      case 'closes-on': {
+        const { radius } = requireFeature(part(need.part), need.feature, 'cradle')
+        const { value, unequal } = frameOn(part(need.part), need.feature, 'profile-of-a-surface')
+        const { outside, inside } = profileZone({ value, unequal })
+        const what = need.feature.replaceAll('-', ' ')
+        const [least, most] = [2 * (radius - outside), 2 * (radius + inside)]
+        const [tight, loose] = [least - need.size.max, need.play - (most - need.size.min)]
+        return {
+          asks: `Two halves made to this drawing, one of them as its mirror image, must close around a motor of ⌀${mm(need.size.min)} to ⌀${mm(need.size.max)}. It may have ${mm(need.play)} of room at most, straight across.`,
+          steps: [
+            { says: `The zone is ${mm(value)} wide. ${unequal === undefined ? 'Without Ⓤ, half of it is on each side of the true profile' : `${mm(outside)} of it is outside the true profile, as the number after Ⓤ says`}. Outside is toward the motor, where there should be no material.`, sum: `${mm(outside)} toward it, ${mm(inside)} away` },
+            { says: `The least room: the ${what} of both halves is as shallow as it may be.`, sum: `2 × (${mm(radius)} − ${mm(outside)}) = ${mm(least)}` },
+            { says: 'What the largest motor leaves of that. Below zero, the halves stay open.', sum: sum(least, '−', need.size.max) },
+            { says: `The most room: the ${what} of both halves is as deep as it may be.`, sum: `2 × (${mm(radius)} + ${mm(inside)}) = ${mm(most)}` },
+            { says: 'What the smallest motor has around it then.', sum: sum(most, '−', need.size.min) },
+            { says: 'Left of the room it may have. The smaller of the two decides.', sum: sum(need.play, '−', most - need.size.min) },
+          ],
+          margin: Math.min(tight, loose),
+          means: 'how much larger the motor could be, or how much more room it could have, whichever is less',
+        }
+      }
       case 'min-wall': {
         const body = part(need.part)
         const [outer, inner] = [requireFeature(body, need.outer, 'cylinders'), requireFeature(body, need.feature, 'cylinders')]

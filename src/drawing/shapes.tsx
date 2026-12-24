@@ -150,3 +150,10 @@ export function NoteShapes({ note, onPick, selected }: { note: GeneralNote; onPi
     </g>
   )
 }
+
+/** The two ends of the line where a view is cut across. The rest of it would only be in the way. */
+export function SectionEnds({ ends }: { ends: readonly { end: readonly [Vec2, Vec2]; arrow: readonly [Vec2, Vec2] }[] }) {
+  return ends.map(({ end, arrow: [from, to] }, i) => (
+    <g key={i} pointerEvents="none"><path d={line(end)} className="cutting" /><path d={line([from, to])} className="view-line" /><Arrow from={from} to={to} /></g>
+  ))
+}

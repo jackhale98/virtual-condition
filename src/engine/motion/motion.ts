@@ -22,8 +22,9 @@ export type SeatingStep = {
 /** The order the part meets its supports, and what each one takes away. Another `order` is how one of its frames would have it held. */
 export function seatingSteps(part: Part, order: readonly string[] = part.seating): SeatingStep[] {
   const stopped = new Set<Freedom>()
-  return order.map((datum) => {
-    const stops = [...stoppedBy(part, datum.split('-'))].filter((f) => !stopped.has(f))
+  return order.map((datum, i) => {
+    // Two holes do more together than each of them does alone.
+    const stops = [...stoppedBy(part, order.slice(0, i + 1).flatMap((d) => d.split('-')))].filter((f) => !stopped.has(f))
     stops.forEach((f) => stopped.add(f))
     return { datum, stops, left: ALL.length - stopped.size }
   })
@@ -62,6 +63,8 @@ export type ReleaseStep =
   | ({ kind: 'line-up' | 'line-section' } & RowResult)
   /** A beam goes out along the worst legal bore, and lands on its mark or beside it. Then the part is cut open. */
   | ({ kind: 'aim' | 'aim-section' } & AimResult)
+  /** Two of the worst legal parts close around what lies between them, or stay open. Then all of it is cut open. */
+  | ({ kind: 'shut' | 'shut-section' } & ShutResult)
   /** The worst legal hole, against the thinnest wall allowed around it. */
   | ({ kind: 'wall' | 'wall-section' } & WallResult)
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
@@ -80,6 +83,8 @@ export type ReleaseStep =
   | { kind: 'work'; margin: number }
   /** A part that works, but that this drawing rejects. */
   | { kind: 'scrap'; state: FeatureState }
+  /** Parts that were turned down before are measured again: how many of them this drawing takes back, and how many really work. */
+  | { kind: 'sort'; back: number; fine: number; of: number }
 
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
 /** `needs` is the smallest perfect opening that this one goes into. */
@@ -99,6 +104,8 @@ export type DistanceResult = { distance: number; basic: number; limit: number; m
 export type RowResult = { fits: number; pin: number; margin: number }
 /** `miss` is how far from its mark the beam lands. `start` is how much of that is where it leaves the part, and the rest comes from its lean. */
 export type AimResult = { miss: number; start: number; limit: number; distance: number; margin: number }
+/** `size` is what lies between them, `room` the largest that would fit, `play` how much room this one has across, and `open` how far apart they stay. */
+export type ShutResult = { why: 'tight' | 'loose'; size: number; room: number; play: number; limit: number; open: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
 /** How far the indicator moved, against the value in the frame. */
 export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
@@ -133,6 +140,11 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
       const result: AimResult = { miss: worst.limit - margin, start: worst.start, limit: worst.limit, distance: worst.distance, margin }
       return [...seats(drawing), { kind: 'mount' }, ...twice('aim', result), ...scrap]
     }
+    case 'closes-on': {
+      const { why, size, wide, limit, open } = worst
+      const result: ShutResult = { why, size, room: why === 'tight' ? size + margin : worst.room, play: Math.max(0, wide - size), limit, open, margin }
+      return [...seats(drawing), { kind: 'mount' }, ...twice('shut', result), ...scrap]
+    }
     case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
     case 'max-gap': return [...seats(drawing).slice(0, 1), ...twice('gap', { gap: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'max-variation': return [...seats(drawing).slice(0, 1), ...twice('sweep', { variation: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
@@ -148,7 +160,7 @@ const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, 
 const seats = (drawing: Part, order?: readonly string[]) => seatingSteps(drawing, order).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 
 /** Seen whole, then cut open. */
-function twice<K extends 'aim' | 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep' | 'close', R extends object>(kind: K, result: R) {
+function twice<K extends 'aim' | 'shut' | 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep' | 'close', R extends object>(kind: K, result: R) {
   return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 

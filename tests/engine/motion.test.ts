@@ -190,7 +190,7 @@ describe('release sequence for other uses of a hole', () => {
   })
 
   it('slides the loosest pair from side to side when play is what fails', () => {
-    const steps = play('p11-room-to-drill', 'holes', { count: 4, size: { min: 10.1, max: 10.6 }, ...at(0, 'A', 'M') })
+    const steps = play('../tests/fixtures/room-to-drill.yaml', 'holes', { count: 4, size: { min: 10.1, max: 10.6 }, ...at(0, 'A', 'M') })
     expect(steps.map((s) => s.kind)).toEqual(['seat', 'assemble', 'play', 'play-section'])
     expect(steps[1]).toMatchObject({ loose: true })
     expect(steps[2]).toMatchObject({ clearance: expect.closeTo(0.8, 9) as number, limit: expect.closeTo(0.7, 9) as number, margin: expect.closeTo(-0.1, 9) as number })

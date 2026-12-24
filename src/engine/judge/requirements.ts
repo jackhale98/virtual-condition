@@ -15,6 +15,7 @@ import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './rou
 import { rowClosedForm, searchRow, type WorstRow } from './row'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
+import { searchShells, type Shells, shellsClosedForm, shellWorks, type WorstShells } from './shells'
 import { searchScrews, screwsClosedForm, screwsPass, type Screwed, type WorstScrews } from './screws'
 import { measured, searchSlab, searchThickness, slabClosedForm, type SlabWhat, thicknessClosedForm, thicknessWorks, type WorstSlab, type WorstThickness } from './slab'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
@@ -29,6 +30,7 @@ export type WorstCase =
   | ({ type: 'center-distance' } & WorstDistance)
   | ({ type: 'lines-up' } & WorstRow)
   | ({ type: 'aims-at' } & WorstAim)
+  | ({ type: 'closes-on' } & WorstShells)
   | ({ type: 'min-wall' } & WorstWall)
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
@@ -170,6 +172,16 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         works: (state) => state.kind === 'cylinders'
           ? state.cylinders.every((c) => Math.hypot(...missOf(c, depth.min, distance)) <= limit + EPSILON)
           : wrongState(state),
+      }
+    }
+    case 'closes-on': {
+      const { part: id, feature, size: holds, play } = requirement
+      const { radius, stations } = requireFeature(part(id), feature, 'cradle')
+      const shells: Shells = { radius, stations, frame: onlySegment(part(id), feature, 'profile-of-a-surface'), holds, play }
+      return {
+        closedForm: () => shellsClosedForm(shells),
+        search: () => ({ type: 'closes-on', ...searchShells(shells) }),
+        works: (state) => (state.kind === 'edge' ? shellWorks(shells, state.offsets, EPSILON) : wrongState(state)),
       }
     }
     case 'min-wall': {

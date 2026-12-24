@@ -1,12 +1,13 @@
 import { useId, useMemo } from 'react'
 import { type GearPair, isKit, type Machine } from '../parts/machines'
+import { DrillDrawing } from './DrillDrawing'
 import { layoutGears, LINE } from './gears-layout'
 import { KitDrawing } from './KitDrawing'
 import { Arrow, line } from './shapes'
 
 /** The sheet of the machine that the player's part works in. It is locked, and says what the machine needs. */
 export function MachineDrawing({ machine, ...size }: { machine: Machine; width: number; height: number }) {
-  return isKit(machine) ? <KitDrawing machine={machine} {...size} /> : <GearsDrawing machine={machine} {...size} />
+  return isKit(machine) ? <KitDrawing machine={machine} {...size} /> : machine.use === 'cordless-drill' ? <DrillDrawing machine={machine} {...size} /> : <GearsDrawing machine={machine} {...size} />
 }
 
 function GearsDrawing({ machine, width, height }: { machine: GearPair; width: number; height: number }) {

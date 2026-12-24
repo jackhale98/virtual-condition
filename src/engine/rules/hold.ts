@@ -1,4 +1,4 @@
-import { controlsOn, datumLetters, firstSegment, isRunout, requireFeature } from '../model/lookup'
+import { controlsOn, datumLetters, findFeature, firstSegment, isRunout, requireFeature } from '../model/lookup'
 import type { Part, Segment } from '../model/types'
 import { type Freedom, matters, stoppedBy } from './audit'
 
@@ -78,7 +78,7 @@ export function slabHold(part: Part, featureId: string): SlabHold {
   return { rule1: !middle, ...(flat && { flat }), ...(parallel && { parallel }), ...(middle && { middle }) }
 }
 
-/** What the drawing does for an edge, for the live view to act out. */
+/** What the drawing does for an edge or a groove, for the live view to act out. */
 export type EdgeHold = {
   /** Whether a profile frame gives the edge a band to stay in. */
   zoned: boolean
@@ -87,7 +87,8 @@ export type EdgeHold = {
 }
 
 export function edgeHold(part: Part, featureId: string): EdgeHold {
-  const edge = requireFeature(part, featureId, 'edge')
+  const edge = findFeature(part, featureId)
+  if (edge?.kind !== 'edge' && edge?.kind !== 'cradle') throw new Error(`${part.id} has no edge called "${featureId}"`)
   const frames = controlsOn(part, featureId).filter((c) => c.characteristic === 'profile-of-a-surface').flatMap((c) => c.segments)
   const stopped = stoppedBy(part, frames.flatMap(datumLetters))
   return { zoned: frames.length > 0, free: matters(edge).filter((f) => !stopped.has(f)) }

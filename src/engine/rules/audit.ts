@@ -14,16 +14,20 @@ function stops(feature: Feature): Freedom[] {
     case 'slab': return FACE.z
     case 'turned': return ['x', 'y', 'u', 'v']
     case 'cylinders': return feature.centers.length > 1 ? ['x', 'y', 'u', 'v', 'w'] : ['x', 'y', 'u', 'v']
-    case 'edge': return []
+    case 'edge':
+    case 'cradle': return []
   }
 }
 
 export function stoppedBy(part: Part, letters: readonly string[]): Set<Freedom> {
-  return new Set(letters.flatMap((letter) => {
+  const features = letters.flatMap((letter) => {
     const datum = part.datumFeatures.find((d) => d.letter === letter)
     const feature = datum && findFeature(part, datum.feature)
-    return feature ? stops(feature) : []
-  }))
+    return feature ? [feature] : []
+  })
+  // Two holes in different places also keep the part from turning about either of them.
+  const places = new Set(features.flatMap((f) => (f.kind === 'cylinders' && f.centers.length === 1 ? [f.centers.join()] : [])))
+  return new Set([...features.flatMap(stops), ...(places.size > 1 ? ['w' as const] : [])])
 }
 
 const LOCATES = new Set<Characteristic>(['position', 'profile-of-a-surface', 'circular-runout', 'total-runout'])
@@ -70,6 +74,8 @@ export function matters(feature: Feature): Freedom[] {
     case 'turned': return ['x', 'y', 'u', 'v']
     case 'cylinders':
     case 'edge': return ['x', 'y', 'u', 'v', 'w']
+    // Sliding along its own axis changes nothing.
+    case 'cradle': return ['y', 'z', 'u', 'v', 'w']
   }
 }
 

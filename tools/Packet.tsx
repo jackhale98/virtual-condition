@@ -91,6 +91,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   : 'bore' in example ? `a ⌀${formatMm(example.bore.size.min)} to ⌀${formatMm(example.bore.size.max)} bore in a ${example.bore.part === 'boss' ? `⌀${formatMm(example.bore.boss.min)} to ⌀${formatMm(example.bore.boss.max)} boss` : 'housing'}`
   : 'bores' in example ? `two ⌀${formatMm(example.bores.size.min)} to ⌀${formatMm(example.bores.size.max)} bores in a housing, the first of them datum D`
   : 'pushed' in example ? `a ${example.pushed.plate.map(formatMm).join(' × ')} plate with a ⌀${formatMm(example.pushed.size.min)} to ⌀${formatMm(example.pushed.size.max)} hole, whose end is out of square by as much as it may be`
+  : 'halves' in example ? `two halves, each with an R${formatMm(example.halves.radius)} groove, that close around a ⌀${formatMm(example.halves.around.min)} to ⌀${formatMm(example.halves.around.max)} shaft`
   : 'round' in example ? `a ⌀${formatMm(example.round.size.min)} to ⌀${formatMm(example.round.size.max)} ${example.round.part}${example.round.into === undefined ? '' : ` in a ⌀${formatMm(example.round.into)} hole`}`
   : 'screws' in example ? `two ${example.screws.thread} threads, with a part up to ${formatMm(example.screws.through)} thick on top whose holes leave ⌀${formatMm(example.screws.opening)} open`
   : 'flat' in example ? `a ${example.flat.part}, ${formatMm(example.flat.size.min)} to ${formatMm(example.flat.size.max)} thick`
@@ -129,6 +130,28 @@ export const HandbookPacket = ({ pages }: { pages: readonly ReviewedPage[] }) =>
   </main>
 )
 
+/** Every half that the first drawing turned down, and what two like it do. */
+function Pallet({ puzzle: { problem }, rejects }: { puzzle: Puzzle; rejects: readonly number[] }) {
+  const need = problem.requirements.find((r) => r.type === 'closes-on')
+  const groove = problem.reference.features.find((f) => f.kind === 'cradle')
+  if (!need || !groove) return null
+  const { size, play } = need
+  return (
+    <>
+      <p>The drawing it starts from turned all of these down. The reference answer takes back those that work, and no others.</p>
+      <table>
+        <thead><tr><th>Half</th><th>Its groove</th><th>Room between two like it</th><th>With the largest and the smallest one</th></tr></thead>
+        <tbody>{rejects.map((offset, i) => {
+          const room = 2 * (groove.radius - offset)
+          const [tight, loose] = [room - size.max, room - size.min]
+          const fails = tight < -1e-9 ? 'Stay open' : loose > play + 1e-9 ? 'Rattles' : undefined
+          return <tr key={i} className={fails ? '' : 'solves'}><td>{i + 1}</td><td>{formatMm(Math.abs(offset))} {offset > 0 ? 'toward the motor' : 'away from it'}</td><td>⌀{formatMm(room)}</td><td>{fails ?? 'Works'}, {formatMm(tight)} and {formatMm(loose)} of the {formatMm(play)} it may have</td></tr>
+        })}</tbody>
+      </table>
+    </>
+  )
+}
+
 export type PacketProps = { puzzle: Puzzle; sweep: Sweep; content: string; status: string; questions: readonly string[]; pages: readonly ReviewedPage[]; missing: readonly string[] }
 
 /** Everything the reviewer needs to approve a puzzle or send it back, on one page. */
@@ -163,6 +186,8 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
         <p className="answer">{describeAnswer(reference, ofThickness(puzzle))}</p>
         <Worked puzzle={puzzle} answer={reference} verdict={judged(reference)} />
       </Section>
+
+      {puzzle.rejects && <Section title="The pallet of rejects"><Pallet puzzle={puzzle} rejects={puzzle.rejects} /></Section>}
 
       <Section title="Every answer found that always works">
         <p>The sweep tried {sweep.tried.toLocaleString('en')} answers: {puzzle.player.only ? 'no datum, one, two or three of them, in every order' : 'different values, modifiers, datums, counts and places to attach the frame'}. An answer that solves the puzzle always works and accepts at least {percent(puzzle.problem.solvedAt)} of the good parts that the reference answer does.</p>

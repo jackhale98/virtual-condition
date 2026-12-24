@@ -3,13 +3,14 @@ import type { Part } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, housingWithTwoBores } from '../parts/built'
 import { roundCover, roundSpacer } from '../parts/discs'
+import { CRADLE, moldedHalf } from '../parts/halves'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type BoresExample, type EdgeExample, type HolesExample, type OrderExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type HalvesExample, type HolesExample, type OrderExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -36,6 +37,17 @@ export function boredPart({ bore, callout }: BoreExample, change: { modifier?: '
 
 /** The housing with two bores on a page. The first one is datum D. */
 export const twoBores = ({ bores, callout }: BoresExample): Part => housingWithTwoBores({ id: 'housing', ...bores, controls: toControls(callout, 'second') })
+
+/** One of the two halves on a page: a block with a groove in it, on a short foot. One hole is behind the groove, and one in the foot. */
+export function splitHalf({ halves: { long, wide, thickness, radius }, callout }: HalvesExample): Part {
+  const [foot, back] = [16, 16]
+  const at = foot + wide / 2
+  return moldedHalf({
+    id: 'half', thickness, profile: 0.5, half: { barrel: { from: 0, to: back + long, wide, round: 6 }, grip: [[back + 8, foot, 0], [back + 8, 0, 4], [back + long - 8, 0, 4], [back + long - 8, foot, 0]] },
+    cradle: { from: back, to: back + long, at, radius }, holes: { at: [[back + long / 2, foot / 2], [back / 2, at]], size: { min: 5, max: 5.05 }, square: 0.05, apart: 0.1 },
+    controls: toControls(callout, CRADLE),
+  })
+}
 
 /** The plate on a page that is pushed against its stops, with the last two letters of its frame swapped or not. */
 export function pushedPlate({ pushed: { plate: [w, h], hole, size }, callout }: OrderExample, swapped = false): Part {
@@ -101,6 +113,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
     : 'bore' in example ? { part: boredPart(example), feature: 'bore' }
     : 'bores' in example ? { part: twoBores(example), feature: 'second' }
     : 'pushed' in example ? { part: pushedPlate(example), feature: 'hole' }
+    : 'halves' in example ? { part: splitHalf(example), feature: CRADLE }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

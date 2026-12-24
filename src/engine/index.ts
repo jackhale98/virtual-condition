@@ -24,6 +24,7 @@ export { inspectEdge, searchStep, stepClosedForm, stepMargin, type WorstStep } f
 export { ACROSS_SLAB, flatWidth, inspectSlab, measured, plateLike, searchSlab, slabClosedForm, slabRoom, type SlabFrame, type WorstSlab, type WorstThickness } from './judge/slab'
 export { fimClosedForm, indicatorMovement, inspectTurned, type RunoutFrame, searchFim, type WorstFim } from './judge/turned'
 export { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './judge/worst'
+export { type Halves, largestInside, openBy, roomFor, searchShells, type Shells, shellsClosedForm, shellWorks, surfaceOf, widest, type WorstShells } from './judge/shells'
 export { searchScrews, type Screwed, screwsClosedForm, screwsPass, type WorstScrews } from './judge/screws'
 export { axisControls, inspect, runoutFrames, slabFrames, threadDepth } from './judge/inspect'
 export type { WorstCase } from './judge/requirements'

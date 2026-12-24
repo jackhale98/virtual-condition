@@ -3,6 +3,8 @@ import type { Vec2 } from '../engine'
 import type { ShownCylinder } from './exaggerate'
 import { RIGHT } from './view'
 
+export { offsetOutline } from './outlines'
+
 /** Cuts a part open along a line. Whatever lies on the side `toward` points to is taken away. */
 export type Cut = { through: Vec2; toward: Vec2 }
 
@@ -187,16 +189,6 @@ export function curvedPlate(outline: readonly Vec2[], z0: number, height: number
   top.forEach((side, i) => { body.wall(side, bottom[i] as Side, z0, z0 + height) })
   body.bored(outline, under, holes, z0, z0 + height)
   return { body: body.geometry() }
-}
-
-/** Moves every side of a convex outline out by the same distance, or in when it is negative. */
-export function offsetOutline(outline: readonly Vec2[], by: number): Vec2[] {
-  const sides = flatSides(outline)
-  return sides.map(({ a, na }, i) => {
-    const before = (sides.at(i - 1) as Side).na
-    const reach = by / (1 + dot(before, na))
-    return [a[0] + reach * (before[0] + na[0]), a[1] + reach * (before[1] + na[1])]
-  })
 }
 
 /** Bows the underside of a plate, so that it rests on two edges and arches by `rise` between them. Or the top, which then dips as far. */

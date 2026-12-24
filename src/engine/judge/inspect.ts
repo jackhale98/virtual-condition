@@ -108,7 +108,8 @@ export function inspector(part: Part, featureId: string): (state: FeatureState) 
         return Object.entries(state.others ?? {}).every(([id, other]) => conforms(...otherwise(id), [other])) && conforms(feature, placeFrom(own, state.others), state.cylinders)
       }
     }
-    case 'edge': {
+    case 'edge':
+    case 'cradle': {
       const segment = onlySegment(part, featureId, 'profile-of-a-surface')
       return (state) => (state.kind === 'edge' ? inspectEdge(segment, state.offsets) : wrong(state))
     }

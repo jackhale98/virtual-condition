@@ -147,4 +147,11 @@ describe('the drawing that a puzzle starts from', () => {
     expect(from('{ flatness: { value: 0.03, datums: [] } }')).toMatch(/starts from.*works/)
     expect(from('{ flatness: { value: 0.07, attach: size, datums: [] } }')).toMatch(/starts from.*expect/)
   })
+
+  it('may work where a pallet of rejects is there to get back, as long as it wastes good parts', () => {
+    const drill = read('puzzles/p11-cordless-drill/puzzle.yaml')
+    const check = (text: string) => checkPuzzle({ folder: 'p11-cordless-drill', text, review: 'status: draft\n', topics }).problems.join('\n')
+    expect(check(drill)).toBe('')
+    expect(check(drill.replace(/^rejects: .*$/m, ''))).toMatch(/starts from.*works/)
+  })
 })

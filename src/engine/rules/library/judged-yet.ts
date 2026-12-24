@@ -45,6 +45,7 @@ function canJudge(part: Part, control: Control, { anyOrder = false }: Able): boo
       if (characteristic === 'flatness') return target.attach === 'surface' || segment.modifier !== 'L'
       return characteristic === 'parallelism' && target.attach === 'surface' && feature.from !== undefined && letters.join() === part.seating[0]
     case 'edge':
+    case 'cradle':
       return target.attach === 'surface' && characteristic === 'profile-of-a-surface' && seated && plain
     case 'turned':
       return isRunout(control) && seated

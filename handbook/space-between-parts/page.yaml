@@ -1,0 +1,24 @@
+id: space-between-parts
+title: Space between two parts
+order: 24
+symbol: { text: "( )" }
+short: Why an error in both halves counts twice
+says: >-
+  When two parts close around a third, each of them makes half of the space. The worst case is two parts that are wrong
+  in the same way, so straight across, an error counts twice. And if the space is only a little too small, what lies in
+  it holds the two much further apart than that.
+example:
+  halves: { long: 74, wide: 44, thickness: [19.8, 20.2], radius: 12.1, around: [23.9, 24], play: 0.6 }
+  callout: { profile-of-a-surface: { value: 0.3, datums: [A, B, C] } }
+  slide: place
+  try: Slide both grooves together. Watch how little it takes before the halves no longer meet.
+use:
+  - Start from the space, and ask how much of it each part may take away on its own side.
+  - Check both edges of the zone. One makes it too tight, and the other too loose.
+  - If there is more to give on one side, move the zone with Ⓤ.
+mixed_up:
+  - with: A shaft in one drilled hole
+    but: One tool makes that whole space. Here it takes two parts, and each brings its own error.
+  - with: The number in the frame
+    but: That is the whole width of the zone. Only the share toward the space makes it smaller, once on each side.
+see: [unequally-disposed, profile-of-a-surface]

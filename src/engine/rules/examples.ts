@@ -76,6 +76,19 @@ export function housing(controls: Control[], options: { size?: SizeLimits } = {}
   }
 }
 
+/** One half of a molded shell. Two holes in the face where it meets the other half hold it, and a half-round groove in that face is under test. */
+export function moldedHalf(controls: Control[]): Part {
+  const hole = (id: string, center: Vec2): CylinderPattern => ({ kind: 'cylinders', id, material: 'internal', centers: [center], size: { min: 6, max: 6.05 }, statedCount: 1, squareTo: 'face' })
+  return {
+    id: 'molded half',
+    features: [{ kind: 'plane', id: 'face', normal: 'z' }, hole('first', [90, 12]), hole('second', [10, 12]), { kind: 'cradle', id: 'tested', at: 50, from: 0, to: 100, radius: 18.05, stations: 9 }],
+    datumFeatures: [{ letter: 'A', feature: 'face', attach: 'surface' }, { letter: 'B', feature: 'first', attach: 'size' }, { letter: 'C', feature: 'second', attach: 'size' }],
+    seating: ['A', 'B', 'C'],
+    thickness: { min: 24.8, max: 25.2 },
+    controls: [flat('face'), frame('perpendicularity', { feature: 'first', value: 0.05 }), frame('position', { feature: 'second', value: 0.1, datums: letters('A', 'B') }), ...controls],
+  }
+}
+
 /** The same housing with two bores. The first one is datum D, and is measured from the face and the two stops. */
 export function gearHousing(controls: Control[], options: { size?: SizeLimits } = {}): Part {
   const { size = { min: 26, max: 26.02 } } = options

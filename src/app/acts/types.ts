@@ -1,4 +1,4 @@
-import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { AimPose } from '../../stage/aim-film'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
@@ -11,6 +11,9 @@ import type { EdgeShape } from '../../stage/edge-shape'
 import type { Exaggeration } from '../../stage/exaggerate'
 import type { MountPose } from '../../stage/mount-film'
 import type { MountShape } from '../../stage/mount-shape'
+import type { HalfBody } from '../../parts/halves'
+import type { ShellsPose } from '../../stage/shells-film'
+import type { ShellsShape } from '../../stage/shells-shape'
 import type { PlugPose } from '../../stage/plug-film'
 import type { PlugShape } from '../../stage/plug-shape'
 import type { ShaftPose } from '../../stage/shaft-film'
@@ -135,7 +138,14 @@ export type AimScene = { kind: 'aim'; plan: AimPlan; shape: BuiltShape } & (Live
 export type MountPlan = { shape: MountShape; letters: PlateLetters; /** Left out in the handbook, where nothing is made. */ machine?: Kit | undefined }
 export type MountScene = { kind: 'mount'; plan: MountPlan; shape: MountShape } & (Live | (Release<MountPose> & { worst: WorstRow; zone: number }))
 
-export type Scene = AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/**
+ * One half of a housing, and what lies between it and its mirror image. `rejects` are halves that were turned down before:
+ * how far the groove of each is outside its true profile. `letters` are those of its face and its two holes.
+ */
+export type ShellsPlan = { body: HalfBody; letters: Readonly<Record<'face' | 'first' | 'second', string>>; motor?: SizeLimits | undefined; play?: number | undefined; rejects?: readonly number[] | undefined }
+export type ShellsScene = { kind: 'shells'; plan: ShellsPlan; shape: ShellsShape } & (Live | (Release<ShellsPose> & { worst: WorstShells; zone: { outside: number; inside: number }; passes: readonly boolean[] }))
+
+export type Scene = ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

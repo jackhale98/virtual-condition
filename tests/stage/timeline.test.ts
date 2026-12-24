@@ -6,7 +6,7 @@ import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import { clearance } from '../../src/stage/exaggerate'
 import { HEIGHTS, makeTimeline } from '../../src/stage/timeline'
 
-const open = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${id}/puzzle.yaml`), 'utf8'))
+const open = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles', id.endsWith('.yaml') ? id : `${id}/puzzle.yaml`), 'utf8'))
 const puzzle = open('p08-dowel-cover')
 const pins = requireFeature(puzzle.problem.reference, 'holes', 'cylinders')
 
@@ -107,7 +107,7 @@ describe.each([['solved', { value: 0.5, modifier: 'M' }], ['jams', { value: 0.6,
 })
 
 describe('too much play', () => {
-  const { line, poses } = play({ value: 0, modifier: 'M' }, open('p11-room-to-drill'), { min: 10.1, max: 10.6 })
+  const { line, poses } = play({ value: 0, modifier: 'M' }, open('../tests/fixtures/room-to-drill.yaml'), { min: 10.1, max: 10.6 })
   it('slides the cover until it touches on both sides, and never through a dowel', () => {
     expect(line.stops.map((s) => s.step.kind)).toEqual(['seat', 'assemble', 'play', 'play-section'])
     const gaps = poses.filter((p) => p.cover.lift === HEIGHTS.base && p.base.aside === 0).map((p) => clearance(p.base.pins[0] as never, p.cover.holes[0] as never))
