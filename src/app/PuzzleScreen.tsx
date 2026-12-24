@@ -7,7 +7,7 @@ import { isKit } from '../parts/machines'
 import { answerToPart, ofThickness, topicsOf } from '../puzzle/load'
 import { actFor } from './acts'
 import { answerWords } from './answer-words'
-import type { Chosen } from './acts/types'
+import type { Act, Chosen } from './acts/types'
 import { type Change, change, type FrameName, same, start } from './attempt'
 import { CountEntry, MmEntry } from './Entry'
 import { FrameEditor, nameOf } from './FrameEditor'
@@ -46,7 +46,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const calm = useCalm()
 
   // ---- the attempt ----
-  const [saved] = useState(() => loadProgress(puzzle.id))
+  const [saved] = useState(() => loadProgress(puzzle))
   const [history, dispatch] = useReducer(change, saved.draft, start)
   const [tries, setTries] = useState<readonly Try[]>(saved.tries)
   const [solved, setSolved] = useState(saved.solved)
@@ -63,7 +63,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const fresh = inPuzzle.filter(({ page }) => !read.includes(page.id)).length
   /** The page the book is open at, or its list of pages when there is no `id`. */
   const [book, setBook] = useState<{ id?: string | undefined }>()
-  const firstVisit = arrangement !== 'phone' && fresh === inPuzzle.length && !saved.tries.length && !Object.keys(saved.draft).length
+  const firstVisit = arrangement !== 'phone' && fresh === inPuzzle.length && !saved.tries.length && same(saved.draft, puzzle.startsFrom ?? {})
   const [slip, setSlip] = useState<'hint' | 'tries' | 'book' | undefined>(firstVisit ? 'book' : undefined)
   // The list of pages opens by itself, so it also puts itself away once the player starts on something else.
   useEffect(() => {
@@ -80,6 +80,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const [hintCount, setHintCount] = useState(1)
   const [phoneView, setPhoneView] = useState<'bench' | 'sheet'>('sheet')
   const answer = history.present
+  /** What a colleague drew, and whether it is still as they left it. */
+  const { startsFrom } = puzzle
+  const theirs = startsFrom !== undefined && same(answer, startsFrom)
   const own = useMemo(() => answerToPart(puzzle, answer), [puzzle, answer])
   const mate = problem.parts.find((p) => p.id !== problem.player.part)
   const machine = useMemo(() => puzzle.machine && { name: isKit(puzzle.machine) ? puzzle.machine.name : puzzle.names.mate, runs: puzzle.machine }, [puzzle])
@@ -229,7 +232,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     : placing.attach ? `Now pick a control for the ${act.placeName(placing.attach)}.`
     : sizing ? 'Type the size limits, or slide them. The drawing changes as you go.'
     : !placed.length ? 'Pick a control below, then where it goes.'
-    : 'Change any box in the frame, then send it.'
+    : `${theirs ? 'A colleague drew this. ' : ''}Change any box in it, or pick ${nameOf(current ?? placed[0] ?? 'position')} again to move it.`
 
   const sendButton = result && result.verdict.outcome !== 'sent-back'
     ? result.verdict.outcome === 'solved'
@@ -338,7 +341,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         <nav aria-label="Puzzle">
           <button type="button" disabled={!history.past.length} onClick={() => { send({ type: 'undo' }) }}>Undo</button>
           <button type="button" disabled={!history.future.length} onClick={() => { send({ type: 'redo' }) }}>Redo</button>
-          <button type="button" aria-expanded={slip === 'tries'} disabled={!tries.length} onClick={() => { setSlip(slip === 'tries' ? undefined : 'tries') }}>Tries{tries.length ? ` (${tries.length})` : ''}</button>
+          <button type="button" aria-expanded={slip === 'tries'} disabled={!tries.length && !startsFrom} onClick={() => { setSlip(slip === 'tries' ? undefined : 'tries') }}>Tries{tries.length ? ` (${tries.length})` : ''}</button>
           <button type="button" aria-expanded={slip === 'hint'} onClick={() => { setSlip(slip === 'hint' ? undefined : 'hint') }}>Hint</button>
           <button type="button" aria-expanded={slip === 'book'} onClick={() => { setSlip(slip === 'book' ? undefined : 'book') }}>Handbook{fresh > 0 && <span className="fresh">{fresh}<span> new</span></span>}</button>
           <a href="#/">{arrangement === 'phone' ? 'Puzzles' : 'All puzzles'}</a>
@@ -361,7 +364,10 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         )}
         {slip === 'tries' && (
           <div className="header-slip" role="region" aria-label="Earlier tries">
-            <ul className="tries">{[...tries].reverse().map((t, i) => <TryLine key={i} item={t} puzzle={entry} counted={act.counted} onRestore={() => { send({ type: 'replace', answer: t.answer }); setSlip(undefined) }} />)}</ul>
+            <ul className="tries">
+              {[...tries].reverse().map((t, i) => <TryLine key={i} item={t} puzzle={entry} act={act} onRestore={() => { send({ type: 'replace', answer: t.answer }); setSlip(undefined) }} />)}
+              {startsFrom && <TryLine item={{ answer: startsFrom }} puzzle={entry} act={act} onRestore={() => { send({ type: 'replace', answer: startsFrom }); setSlip(undefined) }} />}
+            </ul>
           </div>
         )}
       </header>
@@ -404,11 +410,12 @@ const RESULT: Record<Try['outcome'], (t: Try) => string> = {
   solved: () => 'Solved',
 }
 
-function TryLine({ item, puzzle, counted, onRestore }: { item: Try; puzzle: Entry; counted: boolean; onRestore: () => void }) {
+/** An earlier try, or the drawing that a colleague made, which nobody has sent yet. */
+function TryLine({ item, puzzle, act, onRestore }: { item: Try | { answer: Try['answer'] }; puzzle: Entry; act: Act; onRestore: () => void }) {
   return (
     <li>
-      <b>{RESULT[item.outcome](item)}</b>
-      <span>{answerWords(puzzle.puzzle, item.answer, counted)}</span>
+      <b>{'outcome' in item ? RESULT[item.outcome](item) : 'As a colleague drew it'}</b>
+      <span>{answerWords(puzzle.puzzle, item.answer, act.counted, act.placeName)}</span>
       <button type="button" className="paper-button" onClick={onRestore}>Put it back</button>
     </li>
   )

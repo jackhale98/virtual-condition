@@ -1,16 +1,23 @@
 import {
   controlsOn, type CylinderPattern, firstSegment, flatWidth, type Part, plateLike, requireFeature, type Segment, type SizeLimits, slabHold, type SlabFrame, type SlabState, slabFrames, slabRoom,
 } from '../../engine'
+import type { BuiltRest } from '../../stage/built-scenery'
 import type { SlabLook, SlabRest } from '../../stage/slab-scenery'
-import { flatAt, SLAB, type SlabShape, slabWaits } from '../../stage/slab-shape'
+import { flatAt, lieDown, SLAB, type SlabShape, slabWaits } from '../../stage/slab-shape'
 import { RIGHT } from '../../stage/view'
-import { restFactor } from './plate-body'
+import { builtRest } from './built-rest'
+import { type PlateMade, type PlateView, restFactor, USUAL_PLATE } from './plate-body'
 
-/** What the as-made rules are varying: the player's face, the round outside, or the face that a spacer stands on. */
-export type SlabView = 'face' | 'outside' | 'bottom'
+/**
+ * What the as-made rules are varying: the player's face, the round outside, or the face that a spacer stands on. Of a
+ * part made from pieces, its two sides that are datums, or its outline.
+ */
+export type SlabView = 'face' | 'outside' | 'bottom' | Exclude<PlateView, 'face'>
+export const isPlate = (view: SlabView): view is Exclude<PlateView, 'face'> => view === 'sides' || view === 'outline'
 
 /** The one example part the as-made rules describe. Everything but the thickness is a share of what the drawing allows. */
-export type SlabMade = { size: number; tilt: number; bow: number; round: number; lean: number; arch: number }
+export type SlabMade = PlateMade & { size: number; tilt: number; bow: number; round: number; lean: number; arch: number }
+export const USUAL_SLAB: Omit<SlabMade, 'size'> = { tilt: 1, bow: 1, round: 0.5, lean: 1, arch: 1, ...USUAL_PLATE }
 
 /** What the drawing says about the player's face at one thickness, for the picture, the lens and the words. */
 export type SlabHeld = {
@@ -101,13 +108,16 @@ export function readSlabLive(part: Part, feature: string, made: SlabMade, view: 
       shape, alone, zone: own ? zone() : undefined,
       limits: !own ? [] : cover ? [0, height(held.most)] : [height(slab.size.min), height(slab.size.max)],
       pose: {
-        part: { state, lift: alone ? 0 : slabWaits(body), aside: 0, tip: 0 }, mate: { lift: cover ? SLAB.above : 0, aside: 0 },
+        part: { state, lift: alone ? 0 : slabWaits(body), aside: 0, tip: 0, flip: 0 }, mate: { lift: cover ? SLAB.above : 0, aside: 0 },
         probe: { aside: 1, raised: 1, at: -1 }, crate: { aside: -1 }, turn: 0, start: 0, run: 0, fate: 'works', mark: 0, band: 0, clash: 0, cut: false, view: 0, left: 6,
       },
-      rest: own ? undefined : restOf(part, feature, made, view, shape),
+      ...(!own && body.pieces && isPlate(view) ? { sides: sidesOf(part, made, view, body.pieces, body.thickness) } : { rest: own ? undefined : restOf(part, feature, made, view, shape) }),
     },
   }
 }
+
+const sidesOf = (part: Part, made: SlabMade, view: Exclude<PlateView, 'face'>, { layers, size }: NonNullable<SlabShape['body']['pieces']>, depth: number): BuiltRest =>
+  builtRest(part, made, view, { layers, depth, toStage: lieDown(size) })
 
 /** The rest of the part, with only the errors that this view is about. */
 function restOf(part: Part, feature: string, made: SlabMade, view: SlabView, { body }: SlabShape): SlabRest {

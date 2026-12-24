@@ -63,7 +63,7 @@ export function reactorKit({ tube, length }: RodDrop): Kit {
     sheet: {
       about: 'a control rod held above its guide tube, between the fuel rods of a reactor',
       front: { u: [-wide - 4, wide + 4], z: [-4, held + 26] },
-      also: [{ moves: 'tube', shape: { at: [0, 0], radius: half + 3 }, from: TUBE_AT, to: top, hole: { at: [0, 0], radius: half }, color: PLATE }],
+      also: [{ moves: 'tube', shape: { at: [0, 0], radius: half + 3 }, from: TUBE_AT, to: top, holes: [{ at: [0, 0], radius: half }], color: PLATE }],
       mine: [{ u: [-half + 0.6, half - 0.6], z: [top + WAITS, held] }],
       names: [
         { text: 'Magnet, lets go in an emergency', at: [8, held + 9] }, { text: 'Control rod', at: [half - 2, top + WAITS + 0.62 * shown], mine: true },

@@ -133,3 +133,18 @@ describe('puzzle:new', () => {
     expect(() => newPuzzle({ id: 'p08-other', title: 'Other', kind: 'plates', taken: ['p08-dowel-cover'] })).toThrow(/p08-dowel-cover/)
   })
 })
+
+describe('the drawing that a puzzle starts from', () => {
+  const seal = read('tests/fixtures/sealing-cover.yaml')
+  const from = (drawn: string) => {
+    const text = seal.replace(/^reference:/m, `starts_from: ${drawn}\nreference:`)
+    return checkPuzzle({ folder: 'p03-sealing-cover', text, review: 'status: draft\n', topics }).problems.join('\n')
+  }
+
+  it('is wrong, and the puzzle says what happens to it', () => {
+    expect(from('{ flatness: { value: 0.05, attach: size, datums: [] } }')).toBe('')
+    expect(from('{ flatness: { value: 0.05, datums: [] } }')).toMatch(/starts from.*solves/)
+    expect(from('{ flatness: { value: 0.03, datums: [] } }')).toMatch(/starts from.*works/)
+    expect(from('{ flatness: { value: 0.07, attach: size, datums: [] } }')).toMatch(/starts from.*expect/)
+  })
+})

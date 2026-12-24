@@ -1,0 +1,7 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - The colleague's frame has the right value in the wrong place. Is that a mistake you have seen, or would another one be more useful to learn from?
+  - The gasket is said to fill a gap of up to 0.05, measured with the head at rest and no bolt tight. Is that a fair way to state it, or would you note a restrained condition on a real head?
+  - The gap is taken as the flatness of the face, against a perfectly flat engine. A real drawing would share the 0.05 between the two. Is it fine to leave that out this early?
+  - The holes and chambers have no sizes on the sheet. A note gives them their profile from the model. Is that enough for this puzzle?

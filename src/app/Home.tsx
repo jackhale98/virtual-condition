@@ -10,7 +10,7 @@ import { ideaLink, PROJECT } from './report'
 import { loadProgress } from './save'
 
 function useProgress({ puzzle, approved }: Entry) {
-  const [{ solved, tries, draft }] = useState(() => loadProgress(puzzle.id))
+  const [{ solved, tries, draft }] = useState(() => loadProgress(puzzle))
   const state = solved ? 'Solved' : tries.length ? `${tries.length} ${tries.length === 1 ? 'try' : 'tries'} so far` : 'Not tried yet'
   return { draft, solved, words: `${state}${approved ? '' : ' · Draft, not yet reviewed'}` }
 }

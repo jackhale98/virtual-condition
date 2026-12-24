@@ -99,6 +99,9 @@ export type DatumFeature = { letter: string; feature: string; attach: 'surface' 
  */
 export type Layer = { from: number; to: number } & ({ corners: readonly (readonly [number, number, number])[] } | { round: Vec2; radius: number })
 
+/** A round hole or pocket between two heights above the seating face, which has no callout of its own. */
+export type Opening = { at: Vec2; radius: number; from: number; to: number }
+
 /** A place along a turned part: how far in from its end, and the radius there. */
 export type Turned = readonly Vec2[]
 
@@ -107,7 +110,7 @@ export type Turned = readonly Vec2[]
  * ends of a round part, and `holes` go through a flat one. `general` is the profile tolerance on all of that.
  */
 export type Looks =
-  | { layers: readonly Layer[] }
+  | { layers: readonly Layer[]; openings?: readonly Opening[] }
   | { general: number; ends: { top: Turned; foot: Turned } }
   | { general: number; holes: readonly { at: Vec2; radius: number }[] }
 

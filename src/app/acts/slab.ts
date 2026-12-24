@@ -1,10 +1,12 @@
 import { type CylinderPattern, type Part, releaseSteps, requireFeature, slabClosedForm, type SizeLimits, type SlabFrame } from '../../engine'
 import { formatMm } from '../../drawing/format'
+import { layersOf, openingsOf } from '../../parts/built'
 import { isKit, type Kit } from '../../parts/machines'
 import type { Puzzle } from '../../puzzle/load'
 import { makeSlabFilm } from '../../stage/slab-film'
 import { type SlabBody, slabFactor, slabShape } from '../../stage/slab-shape'
-import { slabHeld, slabLimits, type SlabMade, slabRestFactors, type SlabView } from './slab-live'
+import { isPlate, slabHeld, slabLimits, type SlabMade, slabRestFactors, type SlabView, USUAL_SLAB } from './slab-live'
+import { plateScale, plateSliders, plateViewOf, plateViews } from './plate-body'
 import { slabNotes, type SlabPlan, slabStepWords, slabVerdict } from './slab-words'
 import type { Act, ActView, Slider } from './types'
 
@@ -12,6 +14,17 @@ const middle = ({ min, max }: SizeLimits) => (min + max) / 2
 
 export function slabPlan(part: Part, feature: string, machine?: Kit): SlabPlan {
   const { size, from } = requireFeature(part, feature, 'slab')
+  const layers = layersOf(part)
+  if (layers) {
+    const side = (normal: 'x' | 'y') => part.features.flatMap((f) => (f.kind === 'plane' && f.normal === normal && f.length !== undefined ? [f.length] : []))[0] ?? 0
+    const [w, h] = [side('y'), side('x')]
+    const [face = 'A', long, end] = part.seating
+    const body: SlabBody = {
+      form: 'cover', radius: w / 2, thickness: middle(size), pieces: { layers, openings: openingsOf(part), size: [w, h] },
+      ...(machine && { on: { height: machine.holds.foot, radius: w / 2, waits: machine.holds.waits } }),
+    }
+    return { body, letter: face, letters: { face, ...(long !== undefined && { long }), ...(end !== undefined && { end }) }, called: part.id.replaceAll('-', ' '), machine }
+  }
   const round = part.features.find((f): f is CylinderPattern => f.kind === 'cylinders')
   if (!round) throw new Error(`${part.id} is not round, so it cannot be shown yet`)
   const holes = part.looks && 'holes' in part.looks ? part.looks.holes : []
@@ -35,11 +48,12 @@ export function slabShapeFor(part: Part, feature: string, { body, machine }: Sla
 }
 
 export function usualSlab(part: Part, feature: string): SlabMade {
-  return { size: middle(requireFeature(part, feature, 'slab').size), tilt: 1, bow: 1, round: 0.5, lean: 1, arch: 1 }
+  return { size: middle(requireFeature(part, feature, 'slab').size), ...USUAL_SLAB }
 }
 
 /** The as-made rules for one view of a cover or a spacer. */
-export function slabSliders(view: SlabView, part: Part, feature: string, made: SlabMade, { body, letter }: SlabPlan, small: boolean): Slider[] {
+export function slabSliders(view: SlabView, part: Part, feature: string, made: SlabMade, { body, letter, letters = {} }: SlabPlan, small: boolean): Slider[] {
+  if (isPlate(view)) return plateSliders(view, part, made, letters, small)
   const { size } = requireFeature(part, feature, 'slab')
   const limits = slabLimits(part, feature)
   const name = (short: string) => (small ? short : `${short}, as made`)
@@ -68,19 +82,20 @@ export function slabAct({ problem, names, machine: runs }: Puzzle): Act {
   const { feature } = problem.player
   const machine = runs && isKit(runs) ? runs : undefined
   const plan = slabPlan(problem.reference, feature, machine)
-  const { body, letter, called } = plan
+  const { body, letter, letters, called } = plan
   const cover = body.form === 'cover'
   const views: (ActView & { id: SlabView })[] = [
-    { id: 'face', label: cover ? 'Face' : 'Top', own: true }, { id: 'outside', label: 'Outside', own: false },
+    { id: 'face', label: cover ? 'Face' : 'Top', own: true },
+    ...(letters ? plateViews(letters).flatMap(([id, label]) => (id === 'face' ? [] : [{ id, label, own: false }])) : [{ id: 'outside' as const, label: 'Outside', own: false }]),
     ...(cover ? [] : [{ id: 'bottom' as const, label: `Face ${letter}`, own: false }]),
   ]
 
   return {
     views,
-    viewOf: (frame, locked) => (!locked ? 'face' : frame === 'flatness' ? 'bottom' : 'outside'),
+    viewOf: (frame, locked) => (!locked ? 'face' : letters ? plateViewOf(frame) : frame === 'flatness' ? 'bottom' : 'outside'),
     counted: false,
-    whereTo: `Now pick where it goes: the top face of the ${called}, or its thickness.`,
-    placeName: (attach) => (attach === 'size' ? 'thickness' : 'top face'),
+    whereTo: `Now pick where it goes: ${letters ? `face ${letter}` : 'the top face'} of the ${called}, or its thickness.`,
+    placeName: (attach) => (attach === 'size' ? 'thickness' : letters ? `face ${letter}` : 'top face'),
     verdict: (verdict, drawing) => slabVerdict(verdict, drawing, feature, names, machine),
     step: (step) => slabStepWords(step, names, plan),
 
@@ -96,7 +111,7 @@ export function slabAct({ problem, names, machine: runs }: Puzzle): Act {
         sliders: slabSliders(view, part, feature, made, plan, small),
         notes: slabNotes(part, feature, made, plan, view),
         scene: { kind: 'slab', plan, shape, mode: 'live', part, feature, made, view },
-        scale: `Errors drawn ${view === 'face' ? shape.factor : view === 'outside' ? k.round : k.arch}× larger.`,
+        scale: isPlate(view) ? plateScale(part, view) : `Errors drawn ${view === 'face' ? shape.factor : view === 'outside' ? k.round : k.arch}× larger.`,
       }
     },
 
@@ -105,15 +120,17 @@ export function slabAct({ problem, names, machine: runs }: Puzzle): Act {
       const steps = releaseSteps(drawing, feature, verdict)
       if (!steps.length || (worst?.type !== 'max-gap' && worst?.type !== 'max-variation' && worst?.type !== 'thickness-within')) return undefined
       // It runs before anyone measures it. Whether the part goes into the machine at all is a step of its own already.
-      const measured = steps.findIndex((s) => s.kind === 'sweep')
-      if (machine && measured >= 0) steps.splice(measured, 0, { kind: 'work', margin: verdict.margin ?? 0 })
+      // Only a gap that will be bolted shut has to be measured first. The machine then runs cut open, to show what gets out.
+      const [swept, opened] = (['sweep', 'gap-section'] as const).map((kind) => steps.findIndex((s) => s.kind === kind)) as [number, number]
+      const runsAt = swept >= 0 ? swept : opened + 1
+      if (machine && runsAt > 0) steps.splice(runsAt, 0, { kind: 'work', margin: verdict.margin ?? 0 })
       const shape = slabShapeFor(drawing, feature, plan)
       const timeline = makeSlabFilm({ steps, shape, worst, machine })
-      const told = worst.type === 'max-gap' ? 'gap' : worst.type === 'thickness-within' ? 'close' : machine ? 'work' : 'sweep'
+      const told = worst.type === 'thickness-within' ? 'close' : machine ? 'work' : worst.type === 'max-gap' ? 'gap' : 'sweep'
       return {
         ...timeline,
         leftAt: (time) => timeline.poseAt(time).left,
-        tells: timeline.stops.find(({ step: { kind } }) => (outcome === 'wasteful' ? kind.endsWith('-section') : kind === told)),
+        tells: timeline.stops.find(({ step: { kind } }) => (outcome === 'wasteful' && !(machine && cover) ? kind.endsWith('-section') : kind === told)),
         sceneAt: (time, playing, scrapping) => ({ kind: 'slab', plan, shape, mode: 'release', timeline, worst, focus: 0, time, playing, scrapping }),
         scale: `Errors drawn ${shape.factor}× larger.`,
       }

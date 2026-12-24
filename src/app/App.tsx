@@ -17,7 +17,7 @@ export function App() {
   const id = useSyncExternalStore(listen, () => location.hash.replace(/^#\/?/, ''))
   const entry = entries.find((e) => e.puzzle.id === id && e.playable)
   return (
-    <Guard key={id} instead={(message) => <Broken message={message} report={reportLink(entry, entry ? loadProgress(entry.puzzle.id).draft : {}, { broken: message })} />}>
+    <Guard key={id} instead={(message) => <Broken message={message} report={reportLink(entry, entry ? loadProgress(entry.puzzle).draft : {}, { broken: message })} />}>
       <Page id={id} entry={entry} />
     </Guard>
   )

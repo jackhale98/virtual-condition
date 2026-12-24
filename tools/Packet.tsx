@@ -56,7 +56,7 @@ function Worked({ puzzle, answer, verdict }: { puzzle: Puzzle; answer: Answer; v
       <table className="sums"><tbody>
         {c.steps.map((s) => <tr key={s.says + s.sum}><td>{s.says}</td><td>{s.sum}</td></tr>)}
       </tbody></table>
-      <p><strong>Margin {formatMm(c.margin)}</strong>, {c.means}. {c.margin < 1e-9 ? 'Nothing is left over, so this is the loosest value that always works.' : ''}</p>
+      <p><strong>Margin {formatMm(c.margin)}</strong>, {c.means}. {Math.abs(c.margin) < 1e-9 ? 'Nothing is left over, so this is the loosest value that always works.' : ''}</p>
       <p className="aside">The game works this out twice: with this formula, and by searching for the worst legal part without it. The search found {formatMm(verdict.worst?.margin ?? NaN)}.</p>
     </div>
   ))
@@ -149,6 +149,14 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
       {questions.length > 0 && <Section title="For you to decide"><ol>{questions.map((q) => <li key={q}>{q}</li>)}</ol></Section>}
 
       <Section title="The drawing, with the answer on it"><Drawings puzzle={puzzle} /></Section>
+
+      {puzzle.startsFrom && (
+        <Section title="The drawing it starts from">
+          <p className="answer">{describeAnswer(puzzle.startsFrom, ofThickness(puzzle))}</p>
+          <p>A colleague drew this, and the player has to find what is wrong with it.</p>
+          {judged(puzzle.startsFrom).outcome === 'sent-back' ? <p>The shop sends it back.</p> : <Worked puzzle={puzzle} answer={puzzle.startsFrom} verdict={judged(puzzle.startsFrom)} />}
+        </Section>
+      )}
 
       <Section title="Why this answer">
         <p className="answer">{describeAnswer(reference, ofThickness(puzzle))}</p>

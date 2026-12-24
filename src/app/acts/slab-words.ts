@@ -2,19 +2,21 @@ import { controlsOn, flatWidth, type Part, type ReleaseStep, requireFeature, typ
 import { formatMm } from '../../drawing/format'
 import type { Names } from '../../puzzle/load'
 import type { Kit } from '../../parts/machines'
-import type { SlabBody } from '../../stage/slab-shape'
+import { type SlabBody, turnsOver } from '../../stage/slab-shape'
 import { mm, type Note, scrapShare, sentBack, seatWords, type ShopNote } from '../words'
-import { slabHeld, slabLimits, type SlabMade, type SlabView } from './slab-live'
+import { type PlateLetters, plateNotes } from './plate-body'
+import { isPlate, slabHeld, slabLimits, type SlabMade, type SlabView } from './slab-live'
 
 /** `letter` is the datum face, and `called` is what the part is. */
-export type SlabPlan = { body: SlabBody; letter: string; called: string; /** Nothing over the part, so it can be drawn larger. */ alone?: boolean; /** What the part works in. */ machine?: Kit | undefined }
+export type SlabPlan = { body: SlabBody; letter: string; /** Of a part made from pieces, which has more than one face that is a datum. */ letters?: PlateLetters | undefined; called: string; /** Nothing over the part, so it can be drawn larger. */ alone?: boolean; /** What the part works in. */ machine?: Kit | undefined }
 
 const range = (heights: readonly number[]) => Math.max(...heights) - Math.min(...heights)
 /** How thick it is where its middle is, and how far its face varies the way that matters on this part. */
 const readings = ({ face, back }: SlabState) => ({ thick: Math.abs((back[2] ?? 0) - (face[2] ?? 0)), bows: flatWidth(face), varies: range(face) })
 
 /** What to write on the paper tags beside the part while the player edits. */
-export function slabNotes(part: Part, feature: string, made: SlabMade, { body, letter, called }: SlabPlan, view: SlabView): Note[] {
+export function slabNotes(part: Part, feature: string, made: SlabMade, { body, letter, letters = {}, called }: SlabPlan, view: SlabView): Note[] {
+  if (isPlate(view)) return plateNotes(part, view, letters)
   const limits = slabLimits(part, feature)
   if (view === 'bottom') return [{ head: `Flat within ${formatMm(limits.arch)}`, body: `Face ${letter} stays between two flat planes this far apart. It is what the rest is measured from.`, about: 'face' }]
   if (view === 'outside') {
@@ -68,14 +70,14 @@ export function slabVerdict(verdict: Verdict, drawing: Part, feature: string, { 
   if (gap) {
     if (outcome === 'jams') {
       return {
-        title: `Gap too wide by ${mm(-margin)}`, tone: 'bad',
-        lines: [`We made this ${part} to your drawing. It is ${mm(made.thick)} thick, and its face bows by ${mm(made.bows)}.`, `The ${mate} rests on its middle and leaves a gap of ${mm(made.bows)} at the rim. Only ${mm(limit)} is allowed.`],
+        title: machine?.says.leaks?.title ?? `Gap too wide by ${mm(-margin)}`, tone: 'bad',
+        lines: [`We made this ${part} to your drawing. It is ${mm(made.thick)} thick, and its face bows by ${mm(made.bows)}.`, machine ? `Set down on the ${mate}, it leaves a gap of ${mm(made.bows)} at its ends. Only ${mm(limit)} is allowed.` : `The ${mate} rests on its middle and leaves a gap of ${mm(made.bows)} at the rim. Only ${mm(limit)} is allowed.`],
       }
     }
     if (outcome === 'wasteful') {
       return { title: 'Seals, but wasteful', tone: 'fair', lines: [`Every ${part} you accept closes well enough on the ${mate}.`, `${spoiled}${bad ? ` This one is ${mm(bad.thick)} thick and bows by ${mm(bad.bows)}. It seals, yet your drawing does not allow it.` : ''}`] }
     }
-    return { title: 'It seals', tone: 'good', lines: [`We made the worst ${part} you allow. Its face bows by ${mm(made.bows)}.`, exact ? `That leaves exactly the ${mm(limit)} gap that is allowed, and no good ${part} is wasted.` : `The gap could be ${mm(margin)} wider.`] }
+    return { title: machine?.says.works?.title ?? 'It seals', tone: 'good', lines: [`We made the worst ${part} you allow. Its face bows by ${mm(made.bows)}.`, exact ? `That leaves exactly the ${mm(limit)} gap that is allowed, and no good ${part} is wasted.` : `The gap could be ${mm(margin)} wider.`] }
   }
   if (outcome === 'jams') {
     const flat = controlsOn(drawing, feature).some((c) => c.characteristic === 'flatness')
@@ -128,11 +130,11 @@ export function slabStepWords(step: ReleaseStep, names: Names, { body, letter, m
   const { part, mate } = names
   const over = (margin: number, much: string, exact: string, spare: string) => (margin < -1e-6 ? much : margin < 5e-4 ? exact : spare)
   switch (step.kind) {
-    case 'seat': return body.form === 'cover' ? `The ${mate} comes down on face ${letter}. The ${part} is fixed in ${6 - step.left} of its 6 movements.` : seatWords(step, names)
-    case 'work': return machine?.says[step.margin < -1e-6 ? 'shakes' : 'works']?.line ?? ''
+    case 'seat': return turnsOver(body) ? `The ${part} is turned over and set down on the ${mate}, on face ${letter}. It is fixed in ${6 - step.left} of its 6 movements.` : body.form === 'cover' ? `The ${mate} comes down on face ${letter}. The ${part} is fixed in ${6 - step.left} of its 6 movements.` : seatWords(step, names)
+    case 'work': return machine?.says[step.margin > -1e-6 ? 'works' : body.form === 'cover' ? 'leaks' : 'shakes']?.line ?? ''
     case 'close': return machine?.says[step.margin > -1e-6 ? 'works' : step.thick > step.to ? 'tight' : 'loose']?.line ?? `It is ${mm(step.thick)} thick. It has to be ${mm(step.from)} to ${mm(step.to)}.`
     case 'close-section': return over(step.margin, `Cut open. It is ${mm(step.thick)} thick, which is ${mm(-step.margin)} too ${step.thick > step.to ? 'thick' : 'thin'}.`, `Cut open. It is ${mm(step.thick)} thick, just what is allowed.`, `Cut open. It could be ${mm(step.margin)} ${step.to - step.thick < step.thick - step.from ? 'thicker' : 'thinner'}.`)
-    case 'gap': return `The ${mate} rests on the highest place. The widest gap is ${mm(step.gap)}, and ${mm(step.limit)} is allowed.`
+    case 'gap': return turnsOver(body) ? `It rests on the highest place of its face, and no bolt is in yet. The widest gap is ${mm(step.gap)}, and ${mm(step.limit)} is allowed.` : `The ${mate} rests on the highest place. The widest gap is ${mm(step.gap)}, and ${mm(step.limit)} is allowed.`
     case 'gap-section': return over(step.margin, `Cut open. The gap is ${mm(-step.margin)} too wide.`, 'Cut open. The gap is exactly as wide as allowed.', `Cut open. The gap could be ${mm(step.margin)} wider.`)
     case 'sweep': return `${machine ? `The ${part} turns under the ${mate}, which` : `The ${mate} goes from one side to the other and`} moves ${mm(step.variation)}. Only ${mm(step.limit)} is allowed.`
     case 'sweep-section': return over(step.margin, `Cut open. The high side is ${mm(-step.margin)} too high.`, 'Cut open. The top uses all the room there is.', `Cut open. There is ${mm(step.margin)} to spare.`)

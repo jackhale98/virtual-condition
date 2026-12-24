@@ -147,6 +147,12 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
       problems.push(`With ${formatMm(value)} in place of ${formatMm(frame.value)} the part still works, so the reference is tighter than it needs to be.`)
     }
   }
+  if (puzzle.startsFrom) {
+    const drawn = describeAnswer(puzzle.startsFrom, bySize)
+    const verdict = judged(puzzle.startsFrom)
+    if (works(verdict)) problems.push(`The drawing it starts from, ${drawn}, already ${verdict.outcome === 'solved' ? 'solves the puzzle' : 'works'}, so there is nothing to find.`)
+    else if (!puzzle.expect.some((e) => describeAnswer(e.answer, bySize) === drawn)) problems.push(`The drawing it starts from, ${drawn}, should be under expect, with what happens to it.`)
+  }
   const { size } = reference
   for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {
     if (works(judged({ ...reference, size: wider }))) problems.push(`With ${bySize ? '' : '⌀'}${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)

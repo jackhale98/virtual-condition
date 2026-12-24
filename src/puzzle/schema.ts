@@ -58,11 +58,15 @@ const layer = z.union([
 const part = z.discriminatedUnion('use', [
   /**
    * A flat part of any shape, on face A with sides B and C against stops. See `src/parts/built.ts`. `profile` is for
-   * every surface without a frame of its own, and a bore can be a datum for the others.
+   * every surface without a frame of its own, and a bore can be a datum for the others. With `face`, the frames on the
+   * seating face or on the thickness are the player's. `openings` are only drawn: each is a diameter, from one height
+   * above the seating face to another.
    */
   z.strictObject({
     use: z.literal('built'), thickness: range, layers: z.array(layer).min(1), profile: z.number().positive(),
-    bores: z.record(z.string(), z.strictObject({ at: place, size: range, datum: z.string().regex(/^[D-H]$/, 'A letter after C').optional(), controls: controls.optional() })),
+    bores: z.record(z.string(), z.strictObject({ at: place, size: range, datum: z.string().regex(/^[D-H]$/, 'A letter after C').optional(), controls: controls.optional() })).default({}),
+    openings: z.array(z.strictObject({ at: place, size: z.number().positive(), ...heights })).optional(),
+    face: z.strictObject({ controls: controls.optional() }).optional(),
   }),
   z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern.extend({ called: z.string().regex(/^[a-z]+$/, 'One word, for one of them, such as stud').default('pin') }) }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
@@ -102,6 +106,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('reactor') }),
   /** For a disc with `max_variation` and `thickness_within`. Two pads grip it while it turns. */
   z.strictObject({ use: z.literal('disc-brake') }),
+  /** Its head is a `built` part with a pocket over each cylinder. It needs `max_gap`. */
+  z.strictObject({ use: z.literal('piston-engine') }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
@@ -164,6 +170,8 @@ export const puzzleFile = z.strictObject({
   machine: machine.optional(),
   batch,
   solved_at: z.number().min(0).max(1).default(0.95),
+  /** A drawing that a colleague has already made, with a mistake in it for the player to find. Without one the player starts from a blank callout. */
+  starts_from: answer.optional(),
   reference: answer,
   expect: z.array(z.strictObject({
     answer,

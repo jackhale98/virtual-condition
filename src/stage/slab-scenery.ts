@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Vec2 } from '../engine'
 import { makeCrate } from './bench'
 import { ring } from './bore-shape'
+import type { BuiltRest } from './built-scenery'
 import { Indicator } from './indicator'
 import type { Probe } from './needle'
 import { type Paint, paintPin, PartMesh, type Scenery, slideAside, towardViewer } from './scenery'
@@ -36,6 +37,8 @@ export type SlabLook = {
   alone: boolean
   probe?: Probe | undefined
   rest?: SlabRest | undefined
+  /** The same for a part made from pieces. */
+  sides?: BuiltRest | undefined
 }
 
 const [METAL, BRASS, FIXTURE, HOLLOW] = ['#dbe3e4', '#e7be70', '#a7b094', '#4b4742']

@@ -3,6 +3,8 @@ import { isBuilt } from '../parts/built'
 import { BoreDrawing } from './BoreDrawing'
 import { BuiltDrawing } from './BuiltDrawing'
 import { EdgeDrawing } from './EdgeDrawing'
+import { facedOf } from './faced-layout'
+import { FacedDrawing } from './FacedDrawing'
 import { PlateDrawing } from './PlateDrawing'
 import type { DrawingProps } from './props'
 import { loneRod } from './rod-layout'
@@ -13,12 +15,14 @@ import { SlabDrawing } from './SlabDrawing'
 
 export type { AttachPoint } from './props'
 
-type Shape = 'built' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
+type Shape = 'built' | 'faced' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
 
 /** Which drawing fits a part, or none if this version cannot draw it. */
 export function shapeOf(part: Part): Shape | undefined {
   const { features } = part
   const round = features.filter((f) => f.kind === 'cylinders')
+  // Where the seating face is the player's, that is what the first view looks at.
+  if (facedOf(part)) return 'faced'
   if (isBuilt(part)) return 'built'
   if (slabOf(part)) return 'slab'
   if (loneRod(part)) return 'rod'
@@ -35,6 +39,7 @@ export function shapeOf(part: Part): Shape | undefined {
 export function PartDrawing(props: DrawingProps) {
   switch (shapeOf(props.part)) {
     case 'built': return <BuiltDrawing {...props} />
+    case 'faced': return <FacedDrawing {...props} />
     case 'bore':
     case 'boss': return <BoreDrawing {...props} />
     case 'rod': return <RodDrawing {...props} />

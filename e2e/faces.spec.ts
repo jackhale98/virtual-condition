@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { drawFrame, type Frame, note, send, test, toBench, typeSize } from './bench'
+import { drawFrame, type Frame, note, send, test, toBench, toDrawing, typeSize } from './bench'
 
 const open = async (page: Page, puzzle: string, title: string) => {
   await page.goto(`./#/${puzzle}`)
@@ -21,20 +21,62 @@ function answers(puzzle: string, title: string, list: Try[]) {
   }
 }
 
-test.describe('puzzle 3, a cover that seals', () => {
-  answers('p03-sealing-cover', 'Sealing cover', [
-    ['a flat face closes the gap', 'Flatness', { ...face, value: '0.05' }, 'It seals', /exactly the 0\.05 gap/],
-    ['a flatter one scraps good covers', 'Flatness', { ...face, value: '0.03' }, 'wasteful', /of every 100/],
-    ['beside the thickness, it holds the middle', 'Flatness', { value: '0.05', diameter: false }, 'Gap too wide by 0.2', /bows by 0\.25/],
-    ['a datum means nothing here', 'Flatness', { ...face, value: '0.05', datums: ['A'] }, 'Sent back', /datum/i],
+test.describe('puzzle 3, a cylinder head that a colleague drew', () => {
+  const head = { diameter: false, on: /^Face A/ }
+  const blows = async (page: Page, words: RegExp) => {
+    await expect(note(page)).toContainText('The gasket blows')
+    await expect(note(page)).toContainText(words)
+  }
+  answers('p03-cylinder-head', 'Cylinder head', [
+    ['moved to the face, the frame closes the gap', 'Flatness', { ...head, value: '0.05' }, 'The gasket holds', /exactly the 0\.05 gap/],
+    ['a tighter one scraps good heads', 'Flatness', { ...head, value: '0.03' }, 'wasteful', /of every 100/],
+    ['a datum means nothing here', 'Flatness', { ...head, value: '0.05', datums: ['A'] }, 'Sent back', /datum/i],
   ])
 
-  test('the thickness alone lets it bend', async ({ page }) => {
-    await open(page, 'p03-sealing-cover', 'Sealing cover')
-    await toBench(page)
-    await expect(page.getByText('Never past 8.2 thick', { exact: true })).toBeVisible()
+  test('it starts as the colleague drew it, and no smaller value helps', async ({ page }) => {
+    await open(page, 'p03-cylinder-head', 'Cylinder head')
+    await toDrawing(page)
+    const value = page.getByLabel('Flatness tolerance in mm')
+    await expect(value).toHaveValue('0.05')
     await send(page)
-    await expect(note(page)).toContainText('Gap too wide by 0.35')
+    await blows(page, /0\.25/)
+    await page.getByRole('button', { name: 'Fix the drawing' }).click()
+    await value.fill('0.01')
+    await send(page)
+    await blows(page, /0\.21/)
+    await page.getByRole('button', { name: 'Tries' }).click()
+    const first = page.getByRole('listitem').filter({ hasText: 'As a colleague drew it' })
+    await expect(first).toContainText('on the thickness')
+    await first.getByRole('button', { name: 'Put it back' }).click()
+    await toDrawing(page)
+    await expect(value).toHaveValue('0.05')
+  })
+
+  test('the frame can be taken off, and that stays so', async ({ page }) => {
+    await open(page, 'p03-cylinder-head', 'Cylinder head')
+    await toDrawing(page)
+    await page.getByRole('button', { name: 'Remove' }).click()
+    await expect(page.getByText('No frame yet')).toBeVisible()
+    await page.reload()
+    await toDrawing(page)
+    await expect(page.getByText('No frame yet')).toBeVisible()
+    await toBench(page)
+    await expect(page.getByText('Never past 45.2 thick', { exact: true })).toBeVisible()
+    await send(page)
+    await blows(page, /./)
+  })
+
+  test('the engine says what it needs, and every view can be tried', async ({ page }) => {
+    await open(page, 'p03-cylinder-head', 'Cylinder head')
+    await toDrawing(page)
+    await page.getByRole('tab', { name: /^Engine/ }).click()
+    await expect(page.getByText(/gap of up to 0\.05/)).toBeVisible()
+    await toBench(page)
+    for (const [view, words] of [['Sides B, C', 'Square within 0.05'], ['Outline', '0.4 in or out']] as const) {
+      await page.getByRole('button', { name: view, exact: true }).click()
+      await expect(page.getByText(words, { exact: true })).toBeVisible()
+    }
+    expect(await fits(page)).toBeLessThanOrEqual(0)
   })
 })
 
@@ -78,7 +120,7 @@ test.describe('puzzle 6, the brake disc of a race car', () => {
 test.describe('drawn in 3D', () => {
   test.use({ solid: true })
   for (const [puzzle, title, tool, frame] of [
-    ['p03-sealing-cover', 'Sealing cover', 'Flatness', { ...face, value: '0.03' }],
+    ['p03-cylinder-head', 'Cylinder head', 'Flatness', { ...face, on: /^Face A/, value: '0.03' }],
     ['p06-brake-disc', 'Brake disc', 'Parallelism', { ...face, value: '0.01', datums: ['A'] }],
   ] as const) {
     test(`${puzzle} plays from the first step to the scrap bin`, async ({ page }) => {

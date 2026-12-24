@@ -32,10 +32,10 @@ export function bucketKit({ pin, bushing, play }: BucketFit): Kit {
   const wide = high - low
   const teeth = [0.02, 0.29, 0.56, 0.83].map((k) => bucket(TOOTH, low + k * wide, low + (k + 0.15) * wide, STEEL))
   const pieces: Piece[] = [
-    { moves: 'stick', shape: { at: [0, 0], radius: bushing.radius + 15 }, from: BUSHING_AT + bushing.collar, to: top, hole: { at: [0, 0], radius: bushing.radius }, color: YELLOW },
+    { moves: 'stick', shape: { at: [0, 0], radius: bushing.radius + 15 }, from: BUSHING_AT + bushing.collar, to: top, holes: [{ at: [0, 0], radius: bushing.radius }], color: YELLOW },
     { moves: 'stick', shape: [[-330, -32], [-bushing.radius - 9, -22], [-bushing.radius - 9, 22], [-330, 32]], from: BUSHING_AT + 10, to: top - 6, color: YELLOW },
     { moves: 'stick', shape: box([-330, -bushing.radius - 26], [-15, 15]), from: top - 6, to: top - 3, color: DARK },
-    ...[[0, EAR], [upper, upper + EAR]].map(([from = 0, to = 0]): Piece => ({ ...bucket(ear, from, to, DARK), hole: { at: [0, 0], radius: eye } })),
+    ...[[0, EAR], [upper, upper + EAR]].map(([from = 0, to = 0]): Piece => ({ ...bucket(ear, from, to, DARK), holes: [{ at: [0, 0], radius: eye }] })),
     bucket(hull(BACK), low, low + 5), bucket(hull(BACK), high - 5, high),
     ...walls(BACK, 5).map((wall) => bucket(wall, low + 5, high - 5)),
     ...teeth,
@@ -82,7 +82,7 @@ export function bucketKit({ pin, bushing, play }: BucketFit): Kit {
     sheet: {
       about: 'an excavator bucket on the end of the stick, cut open through its pin',
       front: { u: [-92, 74], z: [-4, upper + EAR + HEAD.height + 4] }, above: { v: [-70, 62], z: high - 1 },
-      also: [[bushing.radius + 6, BUSHING_AT, BUSHING_AT + bushing.collar], [bushing.radius, BUSHING_AT, top]].map(([radius = 0, from = 0, to = 0]) => ({ moves: 'bushing', shape: { at: [0, 0], radius }, from, to, hole: { at: [0, 0], radius: half + 0.6 }, color: STEEL })),
+      also: [[bushing.radius + 6, BUSHING_AT, BUSHING_AT + bushing.collar], [bushing.radius, BUSHING_AT, top]].map(([radius = 0, from = 0, to = 0]) => ({ moves: 'bushing', shape: { at: [0, 0], radius }, from, to, holes: [{ at: [0, 0], radius: half + 0.6 }], color: STEEL })),
       mine: [{ u: [-half, half], z: [0, pin.length - HEAD.height] }, { u: [-HEAD.radius, HEAD.radius], z: [pin.length - HEAD.height, pin.length] }],
       names: [{ text: 'Pin', at: [0, pin.length - 3], mine: true }, { text: 'Bucket ear', at: [half + 8, upper + EAR / 2] }, { text: 'Bushing', at: [half + 3, top - 14] }, { text: 'Stick', at: [-bushing.radius - 9, BUSHING_AT + bushing.length / 2] }],
       notes: [`Never more than ${play} of play in the bushing, or the bucket rattles.`, 'Every pin has to go into every bushing by hand, out in the field.', 'The pin is bolted to the ears, so it only turns in the bushing.'],

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Puzzle } from '../puzzle/load'
 import { answer as answerInFile } from '../puzzle/schema'
 
 /** A puzzle file writes a size as [min, max], but an answer in play holds it by name. */
@@ -19,7 +20,6 @@ export type Progress = z.output<typeof progress>
 export type Save = { version: 1; puzzles: Record<string, Progress>; read: string[] }
 
 export const emptySave: Save = { version: 1, puzzles: {}, read: [] }
-export const noProgress: Progress = { draft: {}, tries: [], solved: false }
 
 /**
  * Reads saved progress without ever throwing. `keep` means the text came from a newer version of the
@@ -47,12 +47,16 @@ export const writeSave = (save: Save): string => JSON.stringify(save)
 
 const KEY = 'virtual-condition'
 
+/** How far the player is with a puzzle, or where it starts: a blank callout, or what a colleague has drawn. */
+export const progressIn = (save: Save, { id, startsFrom = {} }: Pick<Puzzle, 'id' | 'startsFrom'>): Progress =>
+  save.puzzles[id] ?? { draft: startsFrom, tries: [], solved: false }
+
 /** Browser storage can be missing or full. The game still works then, without saving. */
-export function loadProgress(id: string): Progress {
+export function loadProgress(puzzle: Pick<Puzzle, 'id' | 'startsFrom'>): Progress {
   try {
-    return readSave(localStorage.getItem(KEY)).save.puzzles[id] ?? noProgress
+    return progressIn(readSave(localStorage.getItem(KEY)).save, puzzle)
   } catch {
-    return noProgress
+    return progressIn(emptySave, puzzle)
   }
 }
 

@@ -1,0 +1,78 @@
+id: p03-cylinder-head
+title: Cylinder head
+standard: ASME-Y14.5-2018
+teaches: [flatness, envelope-rule]
+brief: This motorcycle blows its head gasket again and again, though every head passes inspection. A colleague made the drawing. Find what is wrong with it, and correct it.
+
+parts:
+  cylinder-head:
+    use: built
+    thickness: [44.8, 45.2]
+    profile: 0.8
+    layers:
+      # A flange with the sealing face, a body with three cooling fins around it, and a post for each bolt.
+      - { corners: [[0, 0, 12], [160, 0, 12], [160, 92, 12], [0, 92, 12]], to: 12 }
+      - { corners: [[22, 20, 10], [138, 20, 10], [138, 72, 10], [22, 72, 10]], from: 12, to: 18 }
+      - { corners: [[6, 6, 12], [154, 6, 12], [154, 86, 12], [6, 86, 12]], from: 18, to: 21 }
+      - { corners: [[22, 20, 10], [138, 20, 10], [138, 72, 10], [22, 72, 10]], from: 21, to: 26 }
+      - { corners: [[6, 6, 12], [154, 6, 12], [154, 86, 12], [6, 86, 12]], from: 26, to: 29 }
+      - { corners: [[22, 20, 10], [138, 20, 10], [138, 72, 10], [22, 72, 10]], from: 29, to: 34 }
+      - { corners: [[6, 6, 12], [154, 6, 12], [154, 86, 12], [6, 86, 12]], from: 34, to: 37 }
+      - { corners: [[22, 20, 10], [138, 20, 10], [138, 72, 10], [22, 72, 10]], from: 37 }
+      - { round: [14, 78], radius: 7.5, from: 12 }
+      - { round: [80, 78], radius: 7.5, from: 12 }
+      - { round: [146, 78], radius: 7.5, from: 12 }
+      - { round: [14, 14], radius: 7.5, from: 12 }
+      - { round: [80, 14], radius: 7.5, from: 12 }
+      - { round: [146, 14], radius: 7.5, from: 12 }
+    openings:
+      # A combustion chamber over each cylinder, with the hole for its spark plug.
+      - { at: [48, 46], size: 52, to: 10 }
+      - { at: [48, 46], size: 10, from: 10 }
+      - { at: [112, 46], size: 52, to: 10 }
+      - { at: [112, 46], size: 10, from: 10 }
+      # Six bolts.
+      - { at: [14, 14], size: 9 }
+      - { at: [80, 14], size: 9 }
+      - { at: [146, 14], size: 9 }
+      - { at: [14, 78], size: 9 }
+      - { at: [80, 78], size: 9 }
+      - { at: [146, 78], size: 9 }
+    face: {}
+
+player:
+  part: cylinder-head
+  feature: face
+  tools: [flatness]
+
+must_hold:
+  - max_gap: { part: cylinder-head, feature: face, limit: 0.05, called: engine }
+machine: { use: piston-engine }
+
+# Simulated heads used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: slab, seed: 3, size: [44.8, 45.2], bend_spread: 0.02 }
+
+# The value is right. It is only beside the thickness, where it holds the middle of the head and not its face.
+starts_from: { flatness: { value: 0.05, attach: size, datums: [] } }
+reference: { flatness: { value: 0.05, datums: [] } }
+
+# margin is how much wider the gap could be. Negative means that the gasket blows.
+expect:
+  # What the colleague drew. Rule 1 is gone, so both the middle and the thickness can bend the face.
+  - { answer: { flatness: { value: 0.05, attach: size, datums: [] } }, outcome: jams, margin: -0.2 }
+  # No value beside the thickness is small enough.
+  - { answer: { flatness: { value: 0.01, attach: size, datums: [] } }, outcome: jams, margin: -0.16 }
+  - { answer: { flatness: { value: 0.05, modifier: M, attach: size, datums: [] } }, outcome: jams, margin: -0.4 }
+  # Without any frame, Rule 1 lets the thinnest head bend by all of the thickness limits.
+  - { answer: {}, outcome: jams, margin: -0.35 }
+  - { answer: { flatness: { value: 0.051, datums: [] } }, outcome: jams, margin: -0.001 }
+  - { answer: { flatness: { value: 0.03, datums: [] } }, outcome: wasteful, margin: 0.02 }
+  - { answer: { flatness: { value: 0.05, datums: [A] } }, outcome: sent-back, rule: form-no-datums }
+  - { answer: { flatness: { value: 0.05, diameter: true, datums: [] } }, outcome: sent-back, rule: no-diameter-symbol }
+  - { answer: { flatness: { value: 0.05, modifier: M, datums: [] } }, outcome: sent-back, rule: modifier-needs-size }
+
+hints:
+  - Send the drawing as it is, and look at the gap under the head. Is it wider than the value in the frame?
+  - Try a much smaller value in the same place. If that does not help, the value was never the problem.
+  - Beside the thickness, the frame holds the plane halfway through the head. Which face does the gasket touch?

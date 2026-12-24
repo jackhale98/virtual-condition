@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptySave, readSave, type Save, writeSave } from '../../src/app/save'
+import { emptySave, progressIn, readSave, type Save, writeSave } from '../../src/app/save'
 
 const save: Save = {
   version: 1,
@@ -40,5 +40,16 @@ describe('saved progress', () => {
 
   it('leaves progress from a newer version of the game alone', () => {
     expect(readSave('{"version":2,"puzzles":{}}')).toEqual({ save: emptySave, keep: true })
+  })
+})
+
+describe('where a puzzle starts', () => {
+  const drawn = { flatness: { value: 0.05, attach: 'size' as const, datums: [] } }
+
+  it('is what a colleague drew, until the player changes it', () => {
+    expect(progressIn(emptySave, { id: 'p03', startsFrom: drawn })).toEqual({ draft: drawn, tries: [], solved: false })
+    expect(progressIn(emptySave, { id: 'p03' }).draft).toEqual({})
+    const changed = { draft: {}, tries: [], solved: false }
+    expect(progressIn({ ...emptySave, puzzles: { p03: changed } }, { id: 'p03', startsFrom: drawn })).toEqual(changed)
   })
 })

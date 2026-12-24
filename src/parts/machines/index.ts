@@ -11,5 +11,6 @@ export const isKit = (machine: Machine): machine is Kit => 'pieces' in machine
 export * from './gear-pair'
 export { bucketKit } from './bucket'
 export { discBrakeKit } from './disc-brake'
+export { engineKit } from './engine'
 export { reactorKit } from './reactor'
 export type { Kit }

@@ -1,16 +1,14 @@
 import { apart, boreHold, type CylinderPattern, type CylinderState, type Freedom, type Measured, measuredFrom, type Part, patternHold, requireFeature, type SizeLimits, type Vec2, zoneDiameter, zoneShift } from '../../engine'
 import { boreFactor } from '../../stage/bore-shape'
 import { type BuiltShape, builtShape, BUILT_HEIGHTS } from '../../stage/built-shape'
-import type { BuiltLook, BuiltRest, BuiltZone } from '../../stage/built-scenery'
+import type { BuiltLook, BuiltZone } from '../../stage/built-scenery'
 import type { BuiltPose } from '../../stage/built-film'
 import type { ShownCylinder } from '../../stage/exaggerate'
 import { axisFrames, exampleState } from '../../stage/example'
 import { GEARS_AWAY } from '../../stage/machines/gear-pair'
-import type { Shell } from '../../stage/scenery'
-import { offsetOutline } from '../../stage/solids'
-import { exampleThickness } from '../../stage/thickness'
 import { pitchRadii } from '../../parts/machines'
-import { type PlateMade, plateLimits, type PlateView, restFactor, USUAL_PLATE } from './plate-body'
+import { builtRest } from './built-rest'
+import { type PlateMade, type PlateView, USUAL_PLATE } from './plate-body'
 import type { BuiltPlan } from './types'
 
 /** What the as-made rules are varying. `datum` is the bore that the player's own one can be measured from. */
@@ -146,7 +144,7 @@ export function readBuiltLive(part: Part, feature: string, made: BuiltMade, view
       pose, shape, axes: mine ? body.bores.map((_, i) => i) : view === 'datum' && from !== undefined ? [from] : [],
       zones: mine && zone ? [zone] : view === 'datum' && datum && from !== undefined ? datumZone(part, datum.id, from, shape, made.first) : [],
       ...(mine && pair && { pitch: { from: pair.from, to: pair.to, radii: pitchRadii(pair.machine) } }),
-      ...(!mine && view !== 'datum' && { rest: builtRest(part, made, view, shape) }),
+      ...(!mine && view !== 'datum' && { rest: builtRest(part, made, view, { layers: body.layers, depth: shape.depth, toStage: shape.toStage }) }),
     },
   }
 }
@@ -170,41 +168,4 @@ const datumZone = (part: Part, id: string, bore: number, shape: BuiltShape, size
   const { position } = axisFrames(part, id)
   const center = shape.centers[bore]
   return position && center ? [{ bore, at: center, lean: [0, 0], radius: shape.length(zoneDiameter(requireFeature(part, id, 'cylinders'), position, size)) / 2, shape: 'round', short: false }] : []
-}
-
-/** The rest of the part, with only the errors that this view is about. */
-function builtRest(part: Part, made: BuiltMade, view: PlateView, shape: BuiltShape): BuiltRest {
-  const limits = plateLimits(part)
-  const none: BuiltRest = { top: 0, room: 0, form: 0, limit: 0, zones: [] }
-  const { pieces, turn, depth, body: { size: [w, h] } } = shape
-  if (view === 'face') {
-    const thick = exampleThickness(part, made.thick, made.face * limits.face)
-    const [k, kThick] = [restFactor(limits.face), restFactor(2 * (thick?.half ?? 0))]
-    return { ...none, form: k * made.face * limits.face, limit: k * limits.face, top: kThick * (thick?.off ?? 0), room: kThick * (thick?.half ?? 0) }
-  }
-  const stage = ([x, y]: Vec2): Vec2 => turn([x - w / 2, y - h / 2])
-  /** Sides B and C lie along the bottom and the left of the drawing, which are the back of the stage. */
-  const [back, right] = [stage([0, 0])[0], stage([0, 0])[1]]
-  const base = pieces[0]
-  if (!base) return none
-  const [onLong, onEnd] = [(p: Vec2) => Math.abs(p[0] - back) < 1e-6, (p: Vec2) => Math.abs(p[1] - right) < 1e-6]
-  if (view === 'sides') {
-    const [long, end] = [restFactor(limits.long) * limits.long, restFactor(limits.end) * limits.end]
-    const lean = (p: Vec2): Vec2 => [p[0] + (onLong(p) ? made.long * long : 0), p[1] - (onEnd(p) ? made.end * end : 0)]
-    const reach = (on: (p: Vec2) => boolean) => base.outline.filter(on)
-    const shell = (points: readonly Vec2[], by: Vec2) => ({ shell: { outer: points, inner: points.map(([x, y]): Vec2 => [x + by[0], y + by[1]]), closed: false } satisfies Shell, from: base.from, to: base.to })
-    return { ...none, outlines: [{ top: base.outline.map(lean), under: base.outline }], zones: [shell(reach(onLong), [long, 0]), shell(reach(onEnd), [0, -end])] }
-  }
-  const k = restFactor(limits.outside + limits.inside)
-  const [out, inner] = [k * limits.outside, k * limits.inside]
-  /** Every side but the two that are datums, which everything here is measured from. */
-  const moved = (outline: Vec2[], by: number, datums: boolean) => offsetOutline(outline, by).map((p, i): Vec2 => {
-    const was = outline[i] as Vec2
-    return datums ? [onLong(was) ? back : Math.max(back, p[0]), onEnd(was) ? right : Math.min(right, p[1])] : p
-  })
-  const now = made.outline * (made.outline > 0 ? out : inner)
-  return {
-    ...none, outlines: pieces.map((p, i) => ({ top: moved(p.outline, now, !i) })),
-    zones: pieces.map((p, i) => ({ shell: { outer: moved(p.outline, out, !i), inner: moved(p.outline, -inner, !i), closed: true }, from: p.from, to: Math.min(p.to, depth) })),
-  }
 }

@@ -349,11 +349,14 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 
 **Parts made from pieces.** A puzzle can describe its part instead of naming a ready shape: `use: built`, with `layers` (an outline with corners cut by so much, or a round one, from one height to another) and `bores` (place, size, frames, and a letter if it is a datum). From that one description `src/parts/built.ts` makes the features for the judge, `src/drawing/built-layout.ts` the views with all their dimensions, frames and leaders, and `src/stage/built-shape.ts` the solid. A `machine:` line names what the part works in, and gives that its own sheet, its motion and its failure.
 
-| Another part like the robot wrist | Work |
+`openings` are holes and pockets that are only for show, such as a combustion chamber or a bolt hole. Each has a place, a size, and the heights it goes from and to. The loader refuses one that goes over the edge of a piece. With `face: {}` in place of `bores`, the player controls the seating face or the thickness instead, as on the cylinder head: `src/drawing/faced-layout.ts` draws it, and on the bench it lies with that face up, turns over and goes on its machine (`src/stage/faced-scenery.ts`).
+
+| Another part like the robot wrist or the cylinder head | Work |
 |---|---|
+| A part of any shape with a seating face to hold, on another engine | One `puzzle.yaml`, no code. Copy `p03-cylinder-head` |
 | Two bores in a housing of any outline, for a gear pair with other teeth | One `puzzle.yaml`, no code. A second housing is tested on the drawing, and has not been played as a puzzle yet |
 | Another machine around it, such as a belt or a pump | One description in `src/parts/machines/`, as below |
-| Another kind of piece, such as a bolt circle or a slot | The feature in `built.ts`, how it is drawn, and how it is cut from the solid |
+| Another kind of piece that is toleranced, such as a bolt circle or a slot | The feature in `built.ts`, how it is drawn, and how it is cut from the solid |
 
 `src/drawing/place.ts` finds the place of every callout by itself, for any outline and sheet size. No leader crosses another view, a hole it is not for, or a text, unless the sheet has no other way. `tests/drawing/built-layout.test.ts` checks that at 11 sizes. The search has to stay quick, since it runs while the player waits: at most 0.25 s for the wrist on the slowest size here.
 
@@ -364,11 +367,23 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 | `excavator-bucket` | A pin | The bucket curls | The pin has to be knocked, or the bucket rattles |
 | `reactor` | A rod | The rod drops and the core goes dark | The rod sticks and the core stays lit |
 | `disc-brake` | A disc | The pedal stays still | The pedal kicks back, the caliper stops at the rim, or the pedal goes to the floor |
+| `piston-engine` | A seating face | The gasket holds and the engine runs | Flames shoot out where the gap is too wide |
 | `gear-pair` | Two bores | The gripper holds its egg | The gears bind or rattle. This one is older and has its own files, because teeth need more than pieces |
 
 A machine never decides anything. The judge's result picks how it runs. `tests/parts/kits.test.ts` checks the pieces and motion of every machine, and `tests/app/machines.test.ts` plays every expected answer of every puzzle that has one, so a new machine puzzle is covered as soon as its folder is there.
 
-Machines work with the acts for pins and rods, and for discs. The acts for holes, edges, bores and shafts take one when a puzzle needs it.
+A piece can have several holes, and a machine can have `flats`: shapes that face the viewer and are never cut open, such as a flame.
+
+Machines work with the acts for pins and rods, and for discs and seating faces. The acts for holes, edges, bores and shafts take one when a puzzle needs it.
+
+**Kinds of puzzle.** The player doesn't always start with an empty drawing.
+
+| Kind | In the file | State |
+|---|---|---|
+| Correct a colleague's drawing | `starts_from`, an answer like any other | Built with the cylinder head. `puzzle:check` refuses a start that already works, or that the player could not draw. It can be put back from the list of tries, and taking its frame off is saved like any other change |
+| Only some boxes can be changed | | Next, for the aileron bracket |
+| Choose between several drawings | | For the fuel rail |
+| Empty the reject pallet | | For the pipeline flanges |
 
 ### Shapes and assemblies
 
@@ -474,7 +489,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 |---|---|---|---|---|
 | 1 | Excavator bucket pin | It won't go in, or the bucket rattles | Two size limits, each set by the other end of the bushing's size. Straightness is offered and not needed. **Built** | Draft 1 |
 | 2 | Reactor control rod | It sticks halfway down its guide tube | Straightness of the surface or of the axis, and at MMC. **Built** | Draft 2 |
-| 3 | Cylinder head | The gasket blows | *Correct a colleague's drawing.* The frame points at the thickness, so no value is small enough | Draft 3 |
+| 3 | Cylinder head | The gasket blows | *Correct a colleague's drawing.* The frame points at the thickness, so no value is small enough. **Built** | Draft 3 |
 | 4 | Brake disc | The pedal kicks back, or the caliper doesn't go on | Flat, parallel, or a tighter thickness, and the limits for the thickness itself. **Built**, as a draft in the place of puzzle 6 until the set is numbered | Draft 6 |
 | 5 | Dental crown on its implant post | The crown rocks and leaves a gap | Square to the shoulder, round zone, at MMC | Draft 5 |
 | 6 | Dowel cover | It doesn't drop on | Unchanged, approved as puzzle 8 | Puzzle 8 |
@@ -502,7 +517,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 |---|---|---|
 | 1 | **Parts made from pieces.** A puzzle file lists blocks, discs, bosses, bores, bolt circles and shaft steps with their places. One description gives the engine its features, the sheet its views and dimensions, and the bench its solid. Pieces that are only for show are marked so. **Started on 24 December 2026** and proved on the gearbox: layers with cut corners or round collars, any two bores, a bore as a datum, and the distance between two axes. Bolt circles, holes and shaft steps come with the puzzles that need them | 3, 7, 11 to 16 |
 | 2 | **Machines apart from acts.** A puzzle names what stands around the part (gears, pads, a crane, a page) and how it runs or fails. The act and the judge don't change. **Built on 24 December 2026** for pins, rods and discs, and proved on the bucket pin, the control rod and the brake disc. The other acts take a machine when their puzzle comes | 1 to 5 and 7 to 16 |
-| 3 | **Kinds of puzzle.** A drawing to start from, boxes that can't be changed, a choice between drawings, a reject pallet | 3, 7, 9, 10, 11 |
+| 3 | **Kinds of puzzle.** A drawing to start from (**built on 24 December 2026** with the cylinder head), boxes that can't be changed, a choice between drawings, a reject pallet | 3, 7, 9, 10, 11 |
 | 4 | **Several features for the player**, on one part or on several. Answers, made parts and simulated batches are kept per part and feature | 14, 16, and a harder 12 |
 | 5 | **Sums along a chain of parts.** A formula, a search that must agree, and each part's share for the player to see | 15, 16 |
 | 6 | **Assembly in a stated order**, which stops at whatever fails | 12, 15, 16 |
@@ -511,13 +526,13 @@ After steps 1 and 2 the drafts can be moved to their new parts in groups of thre
 
 ### The first drafts, as built
 
-They stay on the drafts page until their replacement is there. Rows 1, 2, 6 and 7 already show the real parts. Only puzzle 8 is approved.
+They stay on the drafts page until their replacement is there. Rows 1, 2, 3, 6 and 7 already show the real parts. Only puzzle 8 is approved.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
 | 1 | The pin of an excavator bucket always enters a Ø40.1–40.2 bushing, with at most 0.25 of play | Pin size 39.95–40.10 | Limits that bind or rattle; a straightness frame that isn't needed |
 | 2 | A Ø13.9–14.0 control rod, 600 long, always drops through a Ø14.2 guide tube | Straightness ⌀0.2 at MMC, on the size dimension | On the surface, Rule #1 still applies and nothing is gained |
-| 3 | A cover 8 ±0.2 thick leaves at most 0.05 gap at its sealing face | Flatness 0.05 on the face | On the thickness dimension, it controls the median plane instead |
+| 3 | A cylinder head 45 ±0.2 thick leaves at most 0.05 gap at its gasket | Flatness 0.05 on the face | The colleague's frame has the right value beside the thickness, where it controls the median plane instead |
 | 4 | A bracket seats on its large face, then a ledge, then an end stop | Datums A, B, C in that order, with position locked | Right faces in the wrong order |
 | 5 | A Ø11.9–12.0 boss enters a Ø12.1 boundary while the faces seat | Perpendicularity ⌀0.1 at MMC to A | Missing diameter symbol |
 | 6 | A brake disc is 9.9 to 10.1 thick everywhere, and varies at most 0.02 on one disc | Thickness 9.9–10.1, parallelism 0.02 to A | Flatness allows tilt; a thickness tight enough to do both scraps nearly every disc |
@@ -533,13 +548,13 @@ They stay on the drafts page until their replacement is there. Rows 1, 2, 6 and 
 | 16 | A seal lip touches the same shaft at one ring, which may move 0.05 | Circular runout 0.05 to A-B | Total runout works but scraps tapered shafts |
 
 Notes on them:
-- **Puzzle 3** takes the housing as held level. One that is free to rock on a bowed face can open much wider at one side.
+- **Puzzle 3** takes the engine as perfectly flat and held level. One that is free to rock on a bowed face can open much wider at one side. The gap is measured with the head at rest, before any bolt is tight. Its holes and chambers are drawn without sizes, and nothing is judged about them.
 - **Puzzle 4** was not built. The engine can judge a bore whose frame names its datums in another order than the part seats in (`src/engine/judge/seat.ts`), but `judged-yet` still sends such a drawing back, because the bench can't show it yet.
 - **Puzzle 10** assumes 16 mm thread engagement and uses the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`.
 - **Puzzle 12** has the boss as datum A by itself. The first plan had the flange face as A and the boss as B, but then a boss that is not square to the face takes a little from the wall. LMB on the boss would keep the wall and accept more good parts than the reference. The engine cannot judge that yet, and the game says so.
 - **Puzzle 11** limits play to 0.7 on diameter, so that the largest hole has a reason. Its simulated shop drills close to ⌀10.2, which is why opening the size up saves parts.
 - **Puzzle 9** makes both plates to the player's one drawing, so one value is given to each.
-- **Puzzles 1, 2 and 6** have their first drafts as test files (`tests/fixtures/`), because the handbook still shows a plain pin, rod and spacer.
+- **Puzzles 1, 2, 3 and 6** have their first drafts as test files (`tests/fixtures/`), because the handbook still shows a plain pin, rod, cover and spacer.
 - **Puzzle 1** has a pin that is longer than its bushing. The engine takes an opening to be as long as the pin, so a bent pin is judged a little too strictly.
 - **Puzzle 6** measures from a perfect plane at face A, as a surface plate would give, although the disc's own face A may be 0.01 out of flat. The holes are only drawn, and nothing is judged about them. Their general profile goes to A and to B, the outside of the disc, and the audit reports drawn holes that no datum places.
 - **Puzzle 7** is the first of the real parts. Its first draft, one bore in a plain housing, is now only a test file (`tests/fixtures/gear-center.yaml`). It assumes that the bearings center themselves in the bores at any size, and that the shape of the housing is basic by a general note. A frame that names A, then B, then D is sent back as not judged yet.
@@ -634,7 +649,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts, in groups of three after that one. Four are built: the gearbox, the bucket pin, the control rod and the brake disc.
+**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts, in groups of three after that one. Five are built: the gearbox, the bucket pin, the control rod, the brake disc and the cylinder head.
 *Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
@@ -690,7 +705,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod and the brake disc: ___. Go on with step 3 of the building order, kinds of puzzle, starting with the cylinder head (correct a colleague's drawing).
+> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc and the cylinder head: ___. Go on with step 3 of the building order, kinds of puzzle: boxes that can't be changed, for the aileron hinge bracket.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

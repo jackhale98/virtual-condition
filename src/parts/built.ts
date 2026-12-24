@@ -1,4 +1,4 @@
-import type { Control, Layer, Part, SizeLimits, Vec2 } from '../engine'
+import type { Control, Layer, Opening, Part, SizeLimits, Vec2 } from '../engine'
 import { flatness, onAxis, profile, squareTo } from './callouts'
 
 /*
@@ -15,10 +15,14 @@ export type Recipe = {
   /** For every surface that no other frame is on. */
   profile: number
   bores: readonly BuiltBore[]
+  /** Holes and pockets that are only drawn, because the general profile holds them well enough. */
+  openings?: readonly Opening[] | undefined
+  /** The frames on the seating face, or on the thickness behind it, where those are the player's. The face is flat within 0.05 otherwise. */
+  face?: Control[] | undefined
 }
 
 /** A flat part on face A, with side B along its bottom and side C along its left. All its bores go right through. */
-export function builtPart({ id, layers, thickness, profile: general, bores }: Recipe): Part {
+export function builtPart({ id, layers, thickness, profile: general, bores, openings = [], face }: Recipe): Part {
   const [base] = layers
   if (!base || !('corners' in base)) throw new Error(`${id} needs an outline with corners first`)
   const corners = base.corners.map(([x, y]): Vec2 => [x, y])
@@ -26,11 +30,19 @@ export function builtPart({ id, layers, thickness, profile: general, bores }: Re
   const [first] = corners
   if (first?.[0] !== 0 || first[1] !== 0) throw new Error(`The outline of ${id} starts where sides B and C meet, at 0, 0`)
   for (const b of bores) if (!inside(outlineOf(base), b.at)) throw new Error(`Bore ${b.id} is outside ${id}`)
+  const top = Math.max(...layers.map((l) => l.to))
+  for (const opening of openings) {
+    const { at: [x, y], from, to } = opening
+    if (from >= to || to > top) throw new Error(`The opening at ${x}, ${y} goes from ${from} to ${to}, which is not inside ${id}`)
+    const beside = layers.filter((l) => l.from < to && l.to > from).map((l) => share(l, opening))
+    if (beside.some((s) => s > 0 && s < 1)) throw new Error(`The opening at ${x}, ${y} goes over the edge of a piece of ${id}. It has to be inside a piece, or clear of it`)
+    if (!beside.includes(1)) throw new Error(`The opening at ${x}, ${y} is outside ${id}`)
+  }
   const datums = bores.flatMap((b) => (b.datum ? [{ letter: b.datum, feature: b.id, attach: 'size' as const }] : []))
   return {
     id,
     features: [
-      { kind: 'plane', id: 'face', normal: 'z' },
+      face ? { kind: 'slab', id: 'face', size: thickness } : { kind: 'plane', id: 'face', normal: 'z' },
       { kind: 'plane', id: 'long-stop', normal: 'y', length: w },
       { kind: 'plane', id: 'end-stop', normal: 'x', length: h },
       ...bores.map((b) => ({ kind: 'cylinders' as const, id: b.id, material: 'internal' as const, centers: [b.at], size: b.size, statedCount: 1, squareTo: 'face' })),
@@ -44,12 +56,39 @@ export function builtPart({ id, layers, thickness, profile: general, bores }: Re
     ],
     seating: ['A', 'B', 'C'],
     thickness,
-    looks: { layers: [...layers] },
+    looks: { layers: [...layers], ...(openings.length && { openings }) },
     controls: [
-      flatness('face', 0.05), squareTo('long-stop', 0.05, 'A'), squareTo('end-stop', 0.05, 'A', 'B'), profile('edge', general, 'A', 'B', 'C'),
-      ...bores.flatMap((b) => b.controls),
+      ...(face ? [] : [flatness('face', 0.05)]), squareTo('long-stop', 0.05, 'A'), squareTo('end-stop', 0.05, 'A', 'B'), profile('edge', general, 'A', 'B', 'C'),
+      ...bores.flatMap((b) => b.controls), ...(face ?? []),
     ],
   }
+}
+
+/** The openings that go through a piece. Those beside it do not. */
+export const openingsIn = (layer: Layer, openings: readonly Opening[]): readonly Opening[] => openings.filter((o) => share(layer, o) === 1)
+/** How much of the edge of an opening is inside the outline of a piece, from 0 to 1. */
+function share(layer: Layer, { at: [x, y], radius }: Opening): number {
+  const outline = outlineOf(layer)
+  const around = Array.from({ length: 48 }, (_, i) => (i / 24) * Math.PI)
+  return around.filter((a) => inside(outline, [x + radius * Math.cos(a), y + radius * Math.sin(a)])).length / around.length
+}
+
+/** What is left of a part where it is cut open along its length: from where to where, and between which heights above its seating face. */
+export function cutAcross(part: Part, y: number): { x: Vec2; z: Vec2 }[] {
+  const cutOpen = (list: readonly Opening[]) => list.flatMap(({ at, radius, from, to }) => { const half = Math.sqrt(Math.max(0, radius ** 2 - (at[1] - y) ** 2)); return half > 0 ? [{ x: [at[0] - half, at[0] + half] as Vec2, from, to }] : [] })
+  return (layersOf(part) ?? []).flatMap((layer) => {
+    const openings = cutOpen(openingsIn(layer, openingsOf(part)))
+    const outline = outlineOf(layer)
+    const xs = outline.flatMap((a, i) => { const b = outline[(i + 1) % outline.length] as Vec2; return (a[1] <= y) === (b[1] <= y) ? [] : [a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])] })
+    if (xs.length < 2) return []
+    const heights = [...new Set([layer.from, layer.to, ...openings.flatMap((o) => [o.from, o.to]).filter((z) => z > layer.from && z < layer.to)])].sort((a, b) => a - b)
+    return heights.slice(1).flatMap((to, i) => {
+      const from = heights[i] as number
+      let spans: Vec2[] = [[Math.min(...xs), Math.max(...xs)]]
+      for (const o of openings) if (o.from <= from && o.to >= to) spans = spans.flatMap(([a, b]): Vec2[] => (o.x[1] <= a || o.x[0] >= b ? [[a, b]] : [[a, o.x[0]], [o.x[1], b]])).filter(([a, b]) => b - a > 1e-6)
+      return spans.map((x) => ({ x, z: [from, to] as Vec2 }))
+    })
+  })
 }
 
 /** A plain housing with a collar around each of two bores, for the handbook. The first is datum D. */
@@ -67,6 +106,7 @@ export function housingWithTwoBores({ id, size, at: [one, two], first, controls 
 }
 
 export const layersOf = ({ looks }: Part): readonly Layer[] | undefined => (looks && 'layers' in looks ? looks.layers : undefined)
+export const openingsOf = ({ looks }: Part): readonly Opening[] => (looks && 'openings' in looks ? looks.openings ?? [] : [])
 export const isBuilt = (part: Part): boolean => layersOf(part) !== undefined
 
 const ARC = 8

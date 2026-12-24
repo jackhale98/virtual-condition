@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { entries } from '../../src/app/puzzles'
 import type { Vec2 } from '../../src/engine'
-import { bucketKit, discBrakeKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
-import { crossed, type Fate, hull, isRound, type Now } from '../../src/parts/machines/kit'
+import { bucketKit, discBrakeKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
+import { crossed, type Fate, FATES, hull, isRound, type Now } from '../../src/parts/machines/kit'
 
-const FATES: readonly Fate[] = ['works', 'tight', 'loose', 'shakes']
+const engine = engineKit({
+  size: [150, 88], high: 40, gap: 0.08, cylinders: [{ at: [-30, 0], radius: 24 }, { at: [30, 0], radius: 24 }],
+  bolts: ([[-64, -32], [0, -32], [64, -32], [-64, 32], [0, 32], [64, 32]] as const).map((at) => ({ at, radius: 4 })),
+  cut: [{ u: [-75, -54], z: [0, 9] }, { u: [54, 75], z: [0, 9] }, { u: [-68, 68], z: [9, 40] }],
+})
 const kits: [string, Kit][] = [
   ['a bucket', bucketKit({ pin: { size: 36, length: 105 }, bushing: { radius: 25, collar: 6, length: 62 }, play: 0.3 })],
   ['a reactor', reactorKit({ tube: 14.2, length: 400 })],
   ['a brake', discBrakeKit({ radius: 100, from: 11.9, to: 12.1, even: 0.03 })],
+  ['an engine', engine],
   // Every machine that is in a puzzle now, with that puzzle's own numbers.
   ...entries.flatMap(({ puzzle }): [string, Kit][] => (puzzle.machine && isKit(puzzle.machine) ? [[puzzle.id, puzzle.machine]] : [])),
 ]
@@ -20,15 +25,24 @@ const moments = (fate: Fate): Now[] => Array.from({ length: 61 }, (_, i) => i / 
 it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(6) })
 
 describe.each(kits)('the pieces of %s', (_name, kit) => {
-  const groups = new Set(kit.pieces.map((p) => p.moves))
+  const groups = new Set([...kit.pieces, ...(kit.flats ?? [])].map((p) => p.moves))
 
   it('are solid, convex and counterclockwise, so that they can be drawn and cut open', () => {
-    for (const { shape, from, to, moves, hole } of kit.pieces) {
+    for (const { shape, from, to, moves, holes = [] } of kit.pieces) {
       expect(to, moves).toBeGreaterThan(from)
-      if (isRound(shape)) { expect(shape.radius).toBeGreaterThan(hole?.radius ?? 0); continue }
+      if (isRound(shape)) { for (const hole of holes) expect(shape.radius).toBeGreaterThan(hole.radius); continue }
       const all = shape.map((b, i) => { const [a, c] = [shape.at(i - 1) as Vec2, shape[(i + 1) % shape.length] as Vec2]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) })
       expect(Math.min(...all), moves).toBeGreaterThan(-1e-6)
-      if (hole) for (let a = 0; a < 6.28; a += 0.5) expect(hull([...shape, [hole.at[0] + hole.radius * Math.cos(a), hole.at[1] + hole.radius * Math.sin(a)]]), moves).toHaveLength(hull(shape).length)
+      for (const hole of holes) for (let a = 0; a < 6.28; a += 0.5) expect(hull([...shape, [hole.at[0] + hole.radius * Math.cos(a), hole.at[1] + hole.radius * Math.sin(a)]]), moves).toHaveLength(hull(shape).length)
+    }
+  })
+
+  it('have flat shapes behind the cut that are convex and counterclockwise as they are seen', () => {
+    for (const { outline, v, moves } of kit.flats ?? []) {
+      expect(v, moves).toBeGreaterThan(0)
+      const turns = outline.map((b, i) => { const [a, c] = [outline.at(i - 1) as Vec2, outline[(i + 1) % outline.length] as Vec2]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) })
+      expect(Math.min(...turns), moves).toBeGreaterThan(-1e-6)
+      expect(Math.min(...outline.map((p) => p[1])), moves).toBeGreaterThanOrEqual(0)
     }
   })
 
@@ -119,6 +133,40 @@ describe('how a machine shows what is wrong', () => {
       const { groups } = brake.moves({ start, run: 0, fate: 'tight', face: () => drawn(12.2), drawn })
       // The right end of the pads, against the left side of the disc.
       expect(-0.8 * 100 + 15 + (groups['upper']?.shift?.[0] ?? 0)).toBeLessThanOrEqual(-100 + 1e-6)
+    }
+  })
+})
+
+describe('how an engine shows a gasket that blows', () => {
+  const at = (fate: Fate, run: number) => engine.moves({ start: 1, run, fate, over: () => 132 }).groups
+  const runs = Array.from({ length: 401 }, (_, i) => i / 400)
+  const seen = (fate: Fate, name: string) => runs.filter((r) => at(fate, r)[name]?.gone === false)
+
+  it('fires each time a piston is at its top, one after the other', () => {
+    for (const fate of ['works', 'leaks'] as const) for (const i of [0, 1]) {
+      const lit = seen(fate, `fire${i}`)
+      expect(lit.length).toBeGreaterThan(5)
+      // Never while the piston is more than a third of the way down.
+      const height = (r: number) => at(fate, r)[`piston${i}`]?.shift?.[2] ?? NaN
+      const top = Math.max(...runs.map(height))
+      for (const r of lit) expect(height(r)).toBeGreaterThan(top - 11)
+    }
+    expect(runs.filter((r) => r > 0 && !at('works', r)['fire0']?.gone && !at('works', r)['fire1']?.gone)).toEqual([])
+  })
+
+  it('lets the flame out only where the face leaves a gap', () => {
+    expect([seen('works', 'jet0'), seen('works', 'jet1')]).toEqual([[], []])
+    expect(seen('leaks', 'jet0').length).toBeGreaterThan(5)
+    expect([at('works', 1)['gasket']?.color, at('leaks', 0)['gasket']?.color]).toEqual([undefined, undefined])
+    expect(at('leaks', 1)['gasket']?.color).toBeDefined()
+  })
+
+  it('puts each bolt down on the head wherever that is', () => {
+    const over = (u: number) => 130 + u / 100
+    const { groups } = engine.moves({ start: 1, run: 0, fate: 'works', over })
+    for (const { moves, from, shape } of engine.pieces.filter((p) => p.moves.startsWith('bolt') && !isRound(p.shape))) {
+      const u = (shape as readonly Vec2[]).reduce((sum, p) => sum + p[0] / 6, 0)
+      expect(from + (groups[moves]?.shift?.[2] ?? NaN)).toBeCloseTo(over(u), 6)
     }
   })
 })

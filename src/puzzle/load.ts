@@ -1,8 +1,8 @@
 import { parse } from 'yaml'
-import type { BatchSpec, Characteristic, Control, CylinderPattern, Part, Problem, Requirement, Segment, SizeLimits, Turned } from '../engine'
+import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
-import { builtPart } from '../parts/built'
-import { bucketKit, discBrakeKit, isKit, type Machine, reactorKit } from '../parts/machines'
+import { builtPart, cutAcross, openingsOf } from '../parts/built'
+import { bucketKit, discBrakeKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -14,6 +14,8 @@ export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'pl
   names: Names
   /** What the part works in, where that has a sheet of its own. */
   machine?: Machine
+  /** What a colleague has already drawn, where the player does not start from a blank callout. */
+  startsFrom?: Answer
 }
 
 /** What to call things when talking about this puzzle: the player's part, and the pin it goes over, the part it must match or what it turns against. */
@@ -45,11 +47,12 @@ export function toControls(answer: Answer, feature: string): Control[] {
 function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
   switch (spec.use) {
     case 'built': {
-      const { thickness, layers, profile } = spec
+      const { thickness, layers, profile, openings, face } = spec
       const top = (thickness.min + thickness.max) / 2
       return builtPart({
         id, thickness, profile, layers: layers.map((l) => ({ ...l, to: l.to ?? top })),
         bores: Object.entries(spec.bores).map(([bore, { at, size, datum, controls }]) => ({ id: bore, at, size, datum, controls: toControls(controls ?? {}, bore) })),
+        openings: openings?.map(({ size, to = top, ...o }) => ({ ...o, radius: size / 2, to })), face: face && toControls(face.controls ?? {}, 'face'),
       })
     }
     case 'plate-with-pins':
@@ -174,6 +177,21 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
       if (!thick || !even || !disc) throw new Error('A disc brake needs a round-spacer with max_variation and thickness_within')
       return discBrakeKit({ radius: half(disc.size), from: thick.from, to: thick.to, even: even.limit })
     }
+    case 'piston-engine': {
+      const sealed = needs.flatMap((r) => ('max_gap' in r ? [r.max_gap] : []))[0]
+      const head = parts.find((p) => p.id === sealed?.part)
+      const [w, h] = (['y', 'x'] as const).map((normal) => head?.features.flatMap((f) => (f.kind === 'plane' && f.normal === normal && f.length !== undefined ? [f.length] : []))[0])
+      const openings = head ? openingsOf(head) : []
+      const pockets = openings.filter((o) => o.from === 0 && openings.some((p) => p.from === o.to && p.at.join() === o.at.join()))
+      if (!sealed || !head?.thickness || !w || !h || pockets.length !== 2) throw new Error('A piston engine needs a max_gap under a built part, with two pockets in its face and a hole for a plug above each of them')
+      const high = 2 * half(head.thickness)
+      // The part is drawn looking at its face, so it is the other way round once that face is down.
+      const over = ({ at: [x, y], radius }: Opening) => ({ at: [x - w / 2, h / 2 - y] as Vec2, radius })
+      return engineKit({
+        size: [w, h], high, cylinders: pockets.map(over), bolts: openings.filter((o) => o.from === 0 && o.to === high).map(over), gap: sealed.limit,
+        cut: cutAcross(head, h / 2).map(({ x, z }) => ({ u: [x[0] - w / 2, x[1] - w / 2], z })),
+      })
+    }
   }
 }
 
@@ -197,14 +215,23 @@ function blankPart(problem: Pick<Problem, 'parts' | 'player'>): Part {
   return blank
 }
 
+/** The player has to be able to change everything that is wrong, so the drawing can only hold what they could have put on it. */
+function couldDraw(drawn: Answer, player: PuzzleFile['player']): void {
+  const [frames, strange] = [framesOf(drawn), framesOf(drawn).find(([name]) => !player.tools.includes(name))]
+  if (!frames.length && !drawn.size && drawn.count === undefined) throw new Error('starts_from has nothing on it. Leave it out for a blank callout')
+  if (strange) throw new Error(`starts_from has ${strange[0]} on it, which the player has no tool for`)
+  if (drawn.size && !player.sets_size) throw new Error('starts_from has a size on it, which the player cannot set')
+}
+
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
-  const { machine: runs, ...file } = puzzleFile.parse(parse(text))
+  const { machine: runs, starts_from: startsFrom, ...file } = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
   if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
     throw new Error('The player can only set the size limits of something round, or a thickness')
   }
+  if (startsFrom) couldDraw(startsFrom, file.player)
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
@@ -215,6 +242,7 @@ export function loadPuzzle(text: string): Puzzle {
     ...file,
     names: { part: player.part.replaceAll('-', ' '), mate },
     ...(machine && { machine }),
+    ...(startsFrom && { startsFrom }),
     problem: {
       parts,
       player,

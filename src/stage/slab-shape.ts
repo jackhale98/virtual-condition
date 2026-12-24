@@ -1,5 +1,6 @@
-import type { SlabState, Vec2 } from '../engine'
+import type { Layer, Opening, SlabState, Vec2 } from '../engine'
 import type { Height } from './solids'
+import { onBench } from './view'
 
 /**
  * A round plate with one face to look at. A cover lies on the bench with its sealing face up, and a housing
@@ -9,19 +10,25 @@ export type SlabBody = {
   form: 'cover' | 'spacer'
   radius: number
   thickness: number
-  /** What a spacer stands on instead of a surface plate: how high that is, how wide, and how far above it the part waits. */
+  /** What it goes on instead of a surface plate: how high that is, how wide, and how far above it the part waits. */
   on?: { height: number; radius: number; waits: number } | undefined
   /** The radius of a hole through its middle, and smaller ones that nothing goes through. */
   bore?: number | undefined
   drilled?: readonly { at: Vec2; radius: number }[] | undefined
+  /** A part made from pieces, which is not round. Its length goes across the view, and `radius` is half of that. */
+  pieces?: { layers: readonly Layer[]; openings: readonly Opening[]; size: Vec2 } | undefined
 }
 
 /** Heights on the stage: the surface plate, how far a spacer waits above it, the housing and its neck, how far it waits above a cover, and the box. */
 export const SLAB = { plate: 8, float: 15, housing: 10, neck: 13, above: 46, crate: 4 } as const
 
 /** Where a spacer stands, above the bench. */
-export const slabFloor = ({ form, on }: SlabBody): number => (form === 'spacer' ? on?.height ?? SLAB.plate : 0)
-export const slabWaits = ({ form, on }: SlabBody): number => (form === 'spacer' ? on?.waits ?? SLAB.float : 0)
+export const slabFloor = ({ form, on }: SlabBody): number => on?.height ?? (form === 'spacer' ? SLAB.plate : 0)
+export const slabWaits = ({ form, on }: SlabBody): number => on?.waits ?? (form === 'spacer' ? SLAB.float : 0)
+/** Whether the part shows its face first, and then turns over to go on what it is for. */
+export const turnsOver = ({ form, on }: SlabBody): boolean => form === 'cover' && on !== undefined
+/** Where a place on the drawing of a part made from pieces is on the bench. The drawing looks at its face, so it lies with that up. */
+export const lieDown = ([w, h]: Vec2) => ([x, y]: Vec2): Vec2 => onBench([x - w / 2, y - h / 2])
 /** Where an indicator stays on a part that turns under it, as a share of its radius. What it is held by is in the way of the middle. */
 export const BESIDE = 0.8
 /** How high the face is at a place beside its middle, once the part has turned this far. */

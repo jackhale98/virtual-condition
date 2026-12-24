@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { requireFeature } from '../../src/engine'
+import { createJudge, findLoose, requireFeature } from '../../src/engine'
 import { isKit } from '../../src/parts/machines'
+import { openingsOf } from '../../src/parts/built'
 import { answerToPart, loadPuzzle, ofThickness } from '../../src/puzzle/load'
+import type { Answer } from '../../src/puzzle/schema'
 
 const read = (id: string) => readFileSync(join(import.meta.dirname, `../../puzzles/${id}/puzzle.yaml`), 'utf8')
 const change = (text: string, from: string | RegExp, to: string) => { const changed = text.replace(from, to); if (changed === text) throw new Error(`Nothing to change: ${String(from)}`); return changed }
@@ -58,5 +60,76 @@ describe('a size that the player sets', () => {
 
   it('stays as it is drawn when the answer says nothing about it', () => {
     expect(requireFeature(answerToPart(loadPuzzle(brake), {}), 'top', 'slab').size).toEqual({ min: 9.8, max: 10.2 })
+  })
+})
+
+describe('a puzzle that starts from a drawing someone else made', () => {
+  const seal = readFileSync(join(import.meta.dirname, '../fixtures/sealing-cover.yaml'), 'utf8')
+  const from = (drawn: string) => loadPuzzle(change(seal, /^reference:/m, `starts_from: ${drawn}\nreference:`))
+
+  it('has that drawing as the first answer', () => {
+    expect(from('{ flatness: { value: 0.05, attach: size, datums: [] } }').startsFrom).toEqual({ flatness: { value: 0.05, attach: 'size', datums: [] } })
+    expect(loadPuzzle(seal).startsFrom).toBeUndefined()
+  })
+
+  it('only has on it what the player could have drawn', () => {
+    expect(() => from('{ parallelism: { value: 0.05, datums: [A] } }')).toThrow(/parallelism/)
+    expect(() => from('{ size: [7.9, 8.1] }')).toThrow(/size/)
+    expect(() => from('{}')).toThrow(/starts_from/)
+  })
+})
+
+describe('a part made from pieces whose seating face is the player\'s', () => {
+  const HEAD = `
+id: p03-head
+title: Head
+standard: ASME-Y14.5-2018
+teaches: [flatness]
+brief: A head.
+parts:
+  head:
+    use: built
+    thickness: [44.8, 45.2]
+    profile: 0.8
+    layers:
+      - { corners: [[0, 0, 0], [160, 0, 12], [160, 92, 12], [0, 92, 12]], to: 12 }
+      - { corners: [[8, 8, 8], [152, 8, 8], [152, 84, 8], [8, 84, 8]], from: 12 }
+    openings:
+      - { at: [48, 46], size: 52, to: 10 }
+      - { at: [48, 46], size: 10, from: 10 }
+    face: {}
+player: { part: head, feature: face, tools: [flatness] }
+must_hold: [{ max_gap: { part: head, feature: face, limit: 0.05 } }]
+batch: { kind: slab, seed: 1, size: [44.8, 45.2], bend_spread: 0.02 }
+reference: { flatness: { value: 0.05, datums: [] } }
+expect: [{ answer: {}, outcome: jams }]
+`
+  const answered = (answer: Answer) => { const puzzle = loadPuzzle(HEAD); return createJudge(puzzle.problem)(answerToPart(puzzle, answer)) }
+
+  it('has a thickness with that face on it, and no frame on the face yet', () => {
+    const part = answerToPart(loadPuzzle(HEAD), {})
+    expect(requireFeature(part, 'face', 'slab').size).toEqual({ min: 44.8, max: 45.2 })
+    expect(part.controls.map((c) => c.id)).not.toContain('flatness-face')
+    expect(findLoose(part)).toEqual([])
+    // Two pockets and holes are only drawn. The top of each is as high as the part, unless it says where it ends.
+    expect(openingsOf(part)).toEqual([{ at: [48, 46], radius: 26, from: 0, to: 10 }, { at: [48, 46], radius: 5, from: 10, to: 45 }])
+  })
+
+  // The sums from the sealing cover: Rule 1 gives the spread, a frame beside the thickness its value and half the spread.
+  it('is judged like any other face', () => {
+    expect(answered({ flatness: { value: 0.05, datums: [] } })).toMatchObject({ outcome: 'solved' })
+    expect(answered({}).margin).toBeCloseTo(-0.35, 6)
+    expect(answered({ flatness: { value: 0.05, datums: [], attach: 'size' } }).margin).toBeCloseTo(-0.2, 6)
+    // Beside the thickness, no value is small enough.
+    expect(answered({ flatness: { value: 0.001, datums: [], attach: 'size' } })).toMatchObject({ outcome: 'jams' })
+  })
+
+  it('has its openings inside it', () => {
+    expect(() => loadPuzzle(change(HEAD, 'at: [48, 46], size: 52', 'at: [300, 46], size: 52'))).toThrow(/opening.*outside/i)
+    expect(() => loadPuzzle(change(HEAD, 'to: 10 }', 'to: 60 }'))).toThrow(/opening/i)
+    // Half in one of the pieces, it would be drawn with a wall that stands in the open.
+    expect(() => loadPuzzle(change(HEAD, 'openings:', 'openings:\n      - { at: [10, 46], size: 9 }'))).toThrow(/opening at 10, 46 .*edge/i)
+    // Clear of the upper piece it is fine. It then only goes through the lower one.
+    expect(openingsOf(answerToPart(loadPuzzle(change(change(HEAD, '[8, 8, 8], [152, 8, 8], [152, 84, 8], [8, 84, 8]', '[20, 8, 8], [152, 8, 8], [152, 84, 8], [20, 84, 8]'), 'openings:', 'openings:\n      - { at: [10, 46], size: 9 }')), {}))).toHaveLength(3)
   })
 })

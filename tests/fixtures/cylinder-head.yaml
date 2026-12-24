@@ -1,0 +1,32 @@
+id: p03-head
+title: Head
+standard: ASME-Y14.5-2018
+teaches: [flatness]
+brief: A head.
+parts:
+  cylinder-head:
+    use: built
+    thickness: [44.8, 45.2]
+    profile: 0.8
+    layers:
+      - { corners: [[0, 0, 12], [160, 0, 12], [160, 92, 12], [0, 92, 12]], to: 12 }
+      - { corners: [[22, 20, 8], [138, 20, 8], [138, 72, 8], [22, 72, 8]], from: 12, to: 18 }
+      - { corners: [[6, 5, 10], [154, 5, 10], [154, 87, 10], [6, 87, 10]], from: 18, to: 21 }
+      - { corners: [[22, 20, 8], [138, 20, 8], [138, 72, 8], [22, 72, 8]], from: 21 }
+    openings:
+      - { at: [48, 46], size: 52, to: 10 }
+      - { at: [112, 46], size: 52, to: 10 }
+      - { at: [48, 46], size: 10, from: 10 }
+      - { at: [112, 46], size: 10, from: 10 }
+      - { at: [14, 14], size: 9 }
+      - { at: [80, 14], size: 9 }
+      - { at: [146, 14], size: 9 }
+      - { at: [14, 78], size: 9 }
+      - { at: [80, 78], size: 9 }
+      - { at: [146, 78], size: 9 }
+    face: {}
+player: { part: cylinder-head, feature: face, tools: [flatness, parallelism] }
+must_hold: [{ max_gap: { part: cylinder-head, feature: face, limit: 0.05 } }]
+batch: { kind: slab, seed: 1, size: [44.8, 45.2], bend_spread: 0.02 }
+reference: { flatness: { value: 0.05, datums: [] } }
+expect: [{ answer: {}, outcome: jams }]

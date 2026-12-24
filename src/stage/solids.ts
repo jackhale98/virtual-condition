@@ -288,6 +288,39 @@ export function column(rings: readonly Ring[], cut?: Cut): Solid {
   return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
 }
 
+/** The same surface in strips across the view, each `wide`, so that it can be bent without its triangles showing. */
+export function strips(from: THREE.BufferGeometry, wide: number): THREE.BufferGeometry {
+  type Corner = [number, number, number, number, number, number]
+  const [position, normal] = [from.getAttribute('position'), from.getAttribute('normal')]
+  const [positions, normals]: [number[], number[]] = [[], []]
+  const across = (c: Corner) => c[0] * RIGHT[0] + c[1] * RIGHT[1]
+  const add = (...corners: Corner[]) => { for (const c of corners) { positions.push(c[0], c[1], c[2]); normals.push(c[3], c[4], c[5]) } }
+  /** What is left of a flat shape on one side of a line across the view. */
+  const side = (shape: Corner[], u: number, right: boolean): Corner[] => shape.flatMap((a, i) => {
+    const b = shape[(i + 1) % shape.length] as Corner
+    const [da, db] = [across(a) - u, across(b) - u]
+    const inside = right ? da >= 0 : da <= 0
+    const crosses = (da < 0 && db > 0) || (da > 0 && db < 0)
+    const k = da / (da - db)
+    return [...(inside ? [a] : []), ...(crosses ? [a.map((v, n) => v + ((b[n] as number) - v) * k) as Corner] : [])]
+  })
+  for (let i = 0; i < position.count; i += 3) {
+    const corner = (n: number): Corner => [position.getX(n), position.getY(n), position.getZ(n), normal.getX(n), normal.getY(n), normal.getZ(n)]
+    const shape = [corner(i), corner(i + 1), corner(i + 2)]
+    const us = shape.map(across)
+    const [first, last] = [Math.floor(Math.min(...us) / wide + 1e-6), Math.ceil(Math.max(...us) / wide - 1e-6) - 1]
+    if (last <= first) { add(...shape); continue }
+    for (let s = first; s <= last; s++) {
+      const cutOff = side(side(shape, s * wide, true), (s + 1) * wide, false)
+      for (let n = 2; n < cutOff.length; n++) add(cutOff[0] as Corner, cutOff[n - 1] as Corner, cutOff[n] as Corner)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  return g
+}
+
 /** The height of a face at a place on it: how far across the view, from -1 to 1, and how far out, from 0 to 1. */
 export type Height = (across: number, out: number) => number
 

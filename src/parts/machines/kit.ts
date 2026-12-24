@@ -16,13 +16,20 @@ export type Piece = {
   shape: readonly Vec2[] | { at: Vec2; radius: number }
   from: number
   to: number
-  /** A round hole straight through it. */
-  hole?: { at: Vec2; radius: number }
+  /** Round holes straight through it. */
+  holes?: readonly { at: Vec2; radius: number }[]
   color: string
 }
 
-/** How it turns out: it works, the part does not go in, there is too much room, or it shakes. */
-export type Fate = 'works' | 'tight' | 'loose' | 'shakes'
+/**
+ * A flat shape that faces the viewer, such as a flame. Its outline runs across and up, convex and counterclockwise, and
+ * `v` is how far away it stands. It is never cut open, and it is not on the sheet.
+ */
+export type Flat = { moves: string; outline: readonly Vec2[]; v: number; color: string }
+
+/** How it turns out: it works, the part does not go in, there is too much room, it shakes, or something gets out past the part. */
+export const FATES = ['works', 'tight', 'loose', 'shakes', 'leaks'] as const
+export type Fate = (typeof FATES)[number]
 
 /** `start` is what happens before the part moves, and `run` what happens once it has. Both from 0 to 1. */
 export type Now = {
@@ -31,6 +38,8 @@ export type Now = {
   fate: Fate
   /** How high the top of the player's part is. */
   top?: number | undefined
+  /** The same at a place across the view, for a part that is bent. */
+  over?: ((u: number) => number) | undefined
   /** Of a disc: how high its face is drawn where the machine holds it, above where it stands, once it has turned this far. */
   face?: ((turn: number) => number) | undefined
   /** How thick something of this size is drawn, because errors are drawn larger than they are. */
@@ -71,6 +80,7 @@ export type Kit = {
   /** What it is called on its tab, in one word. */
   name: string
   pieces: readonly Piece[]
+  flats?: readonly Flat[]
   /** What each group turns about, where that is not the axis of the player's part. */
   about?: Readonly<Record<string, Vec2>>
   /**
@@ -135,7 +145,7 @@ export const blow = (run: number, at: number, lasts = 0.09): number => (run < at
 export { between }
 
 /** Where a piece is cut by the line through the middle, from left to right, in the front view. */
-export function crossed({ shape, hole }: Piece): Vec2[] {
+export function crossed({ shape, holes = [] }: Piece): Vec2[] {
   const across = (points: readonly Vec2[]): Vec2 | undefined => {
     const at = points.flatMap((a, i) => {
       const b = points[(i + 1) % points.length] as Vec2
@@ -149,8 +159,8 @@ export function crossed({ shape, hole }: Piece): Vec2[] {
   }
   const whole = isRound(shape) ? round(shape) : across(shape)
   if (!whole) return []
-  const gap = hole && round(hole)
-  if (!gap || gap[1] <= whole[0] || gap[0] >= whole[1]) return [whole]
-  const parts: Vec2[] = [[whole[0], gap[0]], [gap[1], whole[1]]]
-  return parts.filter(([a, b]) => b - a > 1e-6)
+  return holes.reduce((parts: Vec2[], hole) => {
+    const gap = round(hole)
+    return !gap ? parts : parts.flatMap(([a, b]): Vec2[] => (gap[1] <= a || gap[0] >= b ? [[a, b]] : [[a, gap[0]], [gap[1], b]])).filter(([a, b]) => b - a > 1e-6)
+  }, [whole])
 }

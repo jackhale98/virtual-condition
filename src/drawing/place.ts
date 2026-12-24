@@ -26,7 +26,7 @@ export type Block = {
 }
 
 /** Views and the lines between them and their dimensions can be crossed by a leader but not covered, and `words` can be neither. */
-export type Room = { width: number; height: number; views: readonly Box[]; lines: readonly Box[]; words: readonly Box[]; holes: readonly { of: string; center: Vec2; radius: number }[] }
+export type Room = { width: number; height: number; views: readonly Box[]; lines: readonly Box[]; words: readonly Box[]; holes: readonly { of: string; center: Vec2; radius: number }[]; /** Leaders that are there already. */ paths?: readonly (readonly Vec2[])[] }
 /** `clean`: no leader crosses a hole, or a view, that it is not for. `strict`: no hole. `loose`: only where there is no other way. */
 export type Tidy = 'clean' | 'strict' | 'loose'
 export type Placed = { at: Record<string, Vec2>; leads: Record<string, Vec2[]> }
@@ -146,7 +146,7 @@ function inOrder(blocks: readonly Block[], room: Room, tidy: Tidy): (Placed & { 
   let total = 0
   for (const block of blocks) {
     const { name, width, height } = block
-    const [callouts, paths] = [Object.values(boxes), Object.values(leads)]
+    const [callouts, paths] = [Object.values(boxes), [...(room.paths ?? []), ...Object.values(leads)]]
     const taken = [...room.views, ...room.lines, ...room.words, ...callouts]
     const spots: Spot[] = []
     for (let y = 4; y <= room.height - height - 4; y += STEP) {
