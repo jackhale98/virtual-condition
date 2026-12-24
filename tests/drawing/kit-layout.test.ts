@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { layoutKit } from '../../src/drawing/kit-layout'
+import { entries } from '../../src/app/puzzles'
 import type { Box } from '../../src/drawing/layout'
-import { aileronKit, bucketKit, discBrakeKit, elevatorKit, feedPumpKit, reactorKit } from '../../src/parts/machines'
+import { aileronKit, bucketKit, discBrakeKit, elevatorKit, feedPumpKit, isKit, reactorKit } from '../../src/parts/machines'
+
+/** The machines of the puzzles as they are in the game, under the names that the player sees. */
+const played = Object.fromEntries(entries.flatMap(({ puzzle: { id, machine } }) => (machine && isKit(machine) ? [[`${machine.name} in ${id}`, machine] as const] : [])))
 
 const kits = {
+  ...played,
   bucket: bucketKit({ pin: { size: 36, length: 105 }, bushing: { radius: 25, collar: 6, length: 62 }, play: 0.3 }),
   reactor: reactorKit({ tube: 14.2, length: 400 }),
   wing: aileronKit({ outline: [[-16, 16], [-16, -18], [104, -30], [104, 16]], ledge: 16, spar: 104, straight: 104, high: 24, pin: 12, cut: [{ u: [-16, -6], z: [0, 24] }, { u: [6, 104], z: [0, 24] }] }),

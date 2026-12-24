@@ -3,7 +3,8 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { checkDrawing, createJudge, createTrial, type FeatureState, findLoose, rules, shows, type Verdict } from '../src/engine'
 import { formatLimits, formatMm } from '../src/drawing/format'
-import { answerToPart, loadPuzzle, ofThickness, type Puzzle } from '../src/puzzle/load'
+import { answerToPart, answerToParts, loadPuzzle, ofThickness, type Puzzle } from '../src/puzzle/load'
+import { featuresOf } from '../src/puzzle/answers'
 import { type Answer, type Drawn, framesOf, type PuzzleFile, readFile } from '../src/puzzle/schema'
 import { describeDrawn } from './describe'
 import { type Sweep, sweep } from './sweep'
@@ -113,9 +114,10 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
 
   // The drawings the player is given must be complete, apart from what is the player's own.
   const { problem, reference } = puzzle
-  const { player } = problem
+  const owned = [{ ...problem.player, reference: problem.reference }, ...problem.also ?? []]
   for (const part of problem.parts) {
-    if (part.id !== player.part) {
+    const player = owned.find((o) => o.part === part.id)
+    if (!player) {
       const broken = checkDrawing(part)
       if (broken.length) problems.push(`The ${part.id} breaks ${broken.map((h) => h.rule).join(', ')}, and the player cannot change it.`)
     } else {
@@ -123,7 +125,7 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
       if (loose.length) problems.push(`On the ${part.id}, ${loose.join(', ')} is not fully controlled, and the player cannot change it.`)
     }
   }
-  const broken = checkDrawing(problem.reference)
+  const broken = owned.flatMap((o) => checkDrawing(o.reference))
   if (broken.length) problems.push(`The reference answer is sent back for ${broken.map((h) => h.rule).join(', ')}.`)
   if (problems.some((p) => p.includes('breaks') || p.includes('sent back'))) return done()
 
@@ -134,16 +136,15 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
     problems.push(String(error))
     return done()
   }
-  const judged = (drawn: Drawn) => judge(answerToPart(puzzle, drawn))
+  const judged = (drawn: Drawn) => judge(...answerToParts(puzzle, drawn))
   const says = (drawn: Drawn) => describeDrawn(puzzle, drawn)
   /** The best drawing with something else on one feature, for everything that `change` makes of what is there. */
-  const instead = (change: (answer: Answer) => Answer[]): Drawn[] => Object.entries(reference).flatMap(([feature, answer]) => change(answer).map((other) => ({ ...reference, [feature]: other })))
+  const instead = (change: (answer: Answer, feature: string) => Answer[]): Drawn[] => Object.entries(reference).flatMap(([feature, answer]) => change(answer, feature).map((other) => ({ ...reference, [feature]: other })))
 
   const best = judged(reference)
   if (best.outcome !== 'solved') problems.push(`The reference answer ${said(best)}.`)
-  const bySize = ofThickness(puzzle)
   const known = new Set(puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => says(e.answer)))
-  for (const drawn of instead((answer) => weakened(answer, bySize))) {
+  for (const drawn of instead((answer, feature) => weakened(answer, ofThickness(puzzle, feature)))) {
     if (known.has(says(drawn))) continue
     const verdict = judged(drawn)
     if (verdict.outcome !== 'sent-back') problems.push(`${says(drawn)}: something is missing, yet it ${said(verdict)}.`)
@@ -151,7 +152,7 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
   for (const [feature, answer] of Object.entries(reference)) for (const [name, frame] of framesOf(answer)) {
     const value = Math.round((frame.value + 0.01) * 1000) / 1000
     if (works(judged({ ...reference, [feature]: { ...answer, [name]: { ...frame, value } } }))) {
-      problems.push(`With ${formatMm(value)} in place of ${formatMm(frame.value)}${player.features.length > 1 ? ` on the ${feature.replaceAll('-', ' ')}` : ''} the part still works, so the reference is tighter than it needs to be.`)
+      problems.push(`With ${formatMm(value)} in place of ${formatMm(frame.value)}${featuresOf(problem).length > 1 ? ` on the ${feature.replaceAll('-', ' ')}` : ''} the part still works, so the reference is tighter than it needs to be.`)
     }
   }
   if (puzzle.startsFrom) {
@@ -177,7 +178,7 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
     }
   }
   for (const [feature, { size, ...rest }] of Object.entries(reference)) for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {
-    if (works(judged({ ...reference, [feature]: { ...rest, size: wider } }))) problems.push(`With ${bySize ? '' : '⌀'}${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
+    if (works(judged({ ...reference, [feature]: { ...rest, size: wider } }))) problems.push(`With ${ofThickness(puzzle, feature) ? '' : '⌀'}${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
   }
   const expected = puzzle.expect.map(({ answer, outcome, margin, rule }) => {
     const verdict = judged(answer)

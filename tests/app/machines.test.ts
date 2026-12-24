@@ -4,22 +4,27 @@ import { answerWords } from '../../src/app/answer-words'
 import { entries } from '../../src/app/puzzles'
 import { createJudge } from '../../src/engine'
 import { isKit } from '../../src/parts/machines'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToParts } from '../../src/puzzle/load'
 import type { Fate } from '../../src/parts/machines/kit'
 import type { AimPose } from '../../src/stage/aim-film'
 import type { MountPose } from '../../src/stage/mount-film'
 import type { PlugPose } from '../../src/stage/plug-film'
 import type { RailPose } from '../../src/stage/rail-film'
 import type { Drilled } from '../../src/stage/rail-shape'
+import type { RowPose } from '../../src/stage/row-film'
+import type { RowDrawn } from '../../src/stage/row-shape'
 import type { RotorPose } from '../../src/stage/rotor-film'
 import type { RotorMade } from '../../src/stage/rotor-shape'
 import type { SlabPose } from '../../src/stage/slab-film'
 
 type Pose = PlugPose | SlabPose | MountPose | AimPose | (RailPose & { part: { state: Drilled; lift: number; aside: number } }) | (RotorPose & { part: { state: RotorMade; lift: number; aside: number } })
+  | (RowPose & { left: number; part: { state: RowDrawn; lift: number; aside: number } })
 /** What lies on its side has a film that says how high its feet or its axis are, instead of how far it is lifted. */
-const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose, foot: number): Pose =>
+const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose | RowPose, foot: number): Pose =>
   ('rail' in pose ? { ...pose, part: { state: pose.rail.bore, lift: pose.rail.foot - foot, aside: pose.rail.aside } }
-    : 'rotor' in pose ? { ...pose, part: { state: pose.rotor.made, lift: pose.rotor.height - foot, aside: pose.rotor.aside } } : pose)
+    : 'rotor' in pose ? { ...pose, part: { state: pose.rotor.made, lift: pose.rotor.height - foot, aside: pose.rotor.aside } }
+    // Every part of a row goes in by itself, and none of them can move once it is there.
+    : 'row' in pose ? { ...pose, left: 0, part: { state: pose.row, lift: pose.plates[0], aside: pose.machine.aside } } : pose)
 
 /*
  * Every puzzle whose part works in a machine that is made from pieces, with every answer that its file
@@ -30,19 +35,19 @@ const played = entries.flatMap(({ puzzle }) => {
   if (!machine || !isKit(machine)) return []
   const judge = createJudge(puzzle.problem)
   return [...puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => e.answer), puzzle.reference].map((answer) => {
-    const drawing = answerToPart(puzzle, answer)
-    return { name: `${puzzle.id}: ${answerWords(puzzle, answer)}`, puzzle, machine, drawing, verdict: judge(drawing) }
+    const [drawing, ...also] = answerToParts(puzzle, answer)
+    return { name: `${puzzle.id}: ${answerWords(puzzle, answer)}`, puzzle, machine, drawing, also, verdict: judge(drawing, ...also) }
   })
 })
 
 it('has machines to look at', () => { expect(new Set(played.map((p) => p.puzzle.id)).size).toBeGreaterThanOrEqual(3) })
 
-describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, machine, drawing, verdict }) => {
+describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, machine, drawing, also, verdict }) => {
   const act = actFor(puzzle)
-  const film = act.film(drawing, verdict)
+  const film = act.film(drawing, verdict, ...also)
   if (!film) throw new Error('Nothing to show')
   const scene = film.sceneAt(0, false, false)
-  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor') || scene.mode !== 'release') throw new Error('This act has no machine')
+  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor' && scene.kind !== 'row') || scene.mode !== 'release') throw new Error('This act has no machine')
   const { timeline } = scene
   const poses: Pose[] = Array.from({ length: 901 }, (_, i) => poseOf(timeline.poseAt((i / 900) * timeline.duration), machine.holds.foot))
   const jams = verdict.outcome === 'jams'
@@ -61,7 +66,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   })
 
   it('gives the shop the words of the machine', () => {
-    const { title, lines } = act.verdict(verdict, drawing)
+    const { title, lines } = act.verdict(verdict, drawing, ...also)
     const fate = poses[0]?.fate as Fate
     expect(title).toBe(verdict.outcome === 'wasteful' ? title : machine.says[fate]?.title)
     if (verdict.outcome === 'wasteful') expect(title).toMatch(/wasteful$/)
@@ -92,12 +97,15 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
 })
 
 describe('the sliders of a part whose size the player sets', () => {
-  it.each(played.map((p) => [p.name, p] as const).filter(([, p]) => p.puzzle.player.sets_size))('stay between its limits: %s', (_name, { puzzle, drawing }) => {
+  // Where the player has several parts, the views of each start with what it has.
+  const sized = played.flatMap((p) => p.puzzle.own.flatMap((own, i) => (own.sets_size ? [[p.name, { ...p, feature: own.feature, part: [p.drawing, ...p.also][i] ?? p.drawing, alone: p.also.length === 0 }] as const] : [])))
+  it.each(sized)('stay between its limits: %s', (_name, { puzzle, drawing, also, feature, part, alone }) => {
     const act = actFor(puzzle)
-    const size = drawing.features.find((f) => f.id === puzzle.problem.player.features[0])
+    const size = part.features.find((f) => f.id === feature)
     if (!size || !('size' in size)) throw new Error('No size')
     for (const wild of [-100, 1000]) {
-      const [first] = act.desk(drawing, act.views[0]?.id ?? '', { size: wild }, false).sliders
+      const view = act.views.find((v) => alone || v.on === feature)?.id ?? ''
+      const [first] = act.desk(drawing, view, { [alone ? 'size' : `${feature}/size`]: wild }, false, ...also).sliders
       expect([first?.min, first?.max]).toEqual([size.size.min, size.size.max])
       expect(first?.value).toBe(wild < 0 ? size.size.min : size.size.max)
     }

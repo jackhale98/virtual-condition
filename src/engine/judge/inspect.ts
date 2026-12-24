@@ -1,10 +1,11 @@
 import { controlsOn, findFeature, firstSegment, onlySegment, requireFeature } from '../model/lookup'
 import { placedBy } from '../rules/audit'
 import { measuredFrom, zoneShift } from '../model/measured'
-import type { CylinderPattern, CylinderState, FeatureState, Part } from '../model/types'
+import { behindOf } from '../model/sides'
+import type { CylinderPattern, CylinderState, FeatureState, Part, Vec2 } from '../model/types'
 import { type CheckedControl, conforms } from './conform'
 import { inspectEdge } from './edge'
-import { inspectSlab, type SlabFrame, slabMiss } from './slab'
+import { inspectSlab, sizeMiss, type SlabFrame, slabMiss } from './slab'
 import { inspectTurned, type RunoutFrame, runoutMiss } from './turned'
 
 export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
@@ -31,7 +32,8 @@ export function threadDepth(part: Part): number {
   return part.thickness.min
 }
 
-type Frame = CheckedControl & { measured?: ReturnType<typeof measuredFrom> }
+/** `behind` is the side that the zone is measured from, where that is not the one the part seats against, and which way out of the part it faces. */
+type Frame = CheckedControl & { measured?: ReturnType<typeof measuredFrom>; behind?: { id: string; out: Vec2 } }
 
 /** The frames on a hole or a pattern as the drawing has them, before anything is made. */
 function framesOn(part: Part, featureId: string): Frame[] {
@@ -42,8 +44,10 @@ function framesOn(part: Part, featureId: string): Frame[] {
     if (characteristic !== 'position' && characteristic !== 'perpendicularity') throw new Error(`${characteristic} is not judged on a pattern yet`)
     const { projected } = segment
     const measured = characteristic === 'position' ? measuredFrom(part, featureId, segment) : undefined
+    const behind = characteristic === 'position' ? behindOf(part, segment.datums.map((d) => d.letter)) : undefined
     return {
       characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment), ...(measured && { measured }),
+      ...(behind !== undefined && { behind: { id: behind, out: requireFeature(part, behind, 'plane').normal === 'y' ? [0, 1] : [1, 0] } }),
       // The thread goes all the way through the part, and the shortest one lets a screw lean the most.
       ...(projected !== undefined && { project: { height: projected, depth: threadDepth(part) } }),
     }
@@ -60,8 +64,14 @@ export function meaningOf(part: Part, featureId: string): string {
 }
 
 type Others = Readonly<Record<string, CylinderState>>
-/** Puts the zone of a hole that is measured from another one where that one was made. */
-const placeFrom = (frames: readonly Frame[], others: Others = {}): CheckedControl[] => frames.map(({ measured, ...frame }) => {
+type MadeSides = Readonly<Record<string, number>>
+/** Puts the zone of a hole that is measured from another one, or from a side, where that one was made. */
+const placeFrom = (frames: readonly Frame[], others: Others = {}, sides: MadeSides = {}): CheckedControl[] => frames.map(({ measured, behind, ...frame }) => {
+  if (behind) {
+    const off = sides[behind.id] ?? 0
+    const middle: Vec2 = [behind.out[0] * off, behind.out[1] * off]
+    return { ...frame, from: [middle, middle] }
+  }
   const datum = measured?.by === undefined ? undefined : others[measured.by]
   return measured && datum ? { ...frame, from: zoneShift(measured.how, datum) } : frame
 })
@@ -78,7 +88,9 @@ export function clearestReject(part: Part, featureId: string, states: readonly F
   const [first] = states
   if (first?.kind === 'slab') {
     const frames = slabFrames(part, featureId)
-    const miss = (state: FeatureState) => (state.kind === 'slab' ? slabMiss(frames, state) : -Infinity)
+    const { size } = requireFeature(part, featureId, 'slab')
+    // Without a frame on it, it can only be its size that is wrong.
+    const miss = (state: FeatureState) => (state.kind !== 'slab' ? -Infinity : frames.length ? slabMiss(frames, state) : sizeMiss(size, state))
     return states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
   }
   if (first?.kind !== 'turned') return first
@@ -105,7 +117,9 @@ export function inspector(part: Part, featureId: string): (state: FeatureState) 
       }
       return (state) => {
         if (state.kind !== 'cylinders') return wrong(state)
-        return Object.entries(state.others ?? {}).every(([id, other]) => conforms(...otherwise(id), [other])) && conforms(feature, placeFrom(own, state.others), state.cylinders)
+        return Object.entries(state.others ?? {}).every(([id, other]) => conforms(...otherwise(id), [other]))
+          && Object.entries(state.sides ?? {}).every(([id, off]) => inspectEdge(onlySegment(part, id, 'profile-of-a-surface'), [off]))
+          && conforms(feature, placeFrom(own, state.others, state.sides), state.cylinders)
       }
     }
     case 'edge':

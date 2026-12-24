@@ -104,6 +104,15 @@ const halvesExample = z.strictObject({
   slide: z.literal('place'),
   try: sentence,
 })
+/** Live blocks that stand in a row between two stops. The rule makes all of them thicker or thinner. */
+const rowExample = z.strictObject({
+  /** `size` is how thick one of them is, and `room` how much may be left over. In the middle of its limits, everything leaves the middle of that. */
+  row: z.strictObject({ size: range, count: z.number().int().min(2).max(8), room: range }),
+  callout: answer.default({}),
+  slide: z.literal('size'),
+  try: sentence,
+})
+export type RowExample = z.output<typeof rowExample>
 export type HalvesExample = z.output<typeof halvesExample>
 export type OrderExample = z.output<typeof orderExample>
 export type BoresExample = z.output<typeof boresExample>
@@ -129,7 +138,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

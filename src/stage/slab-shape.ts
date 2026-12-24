@@ -16,7 +16,8 @@ export type SlabBody = {
   bore?: number | undefined
   drilled?: readonly { at: Vec2; radius: number }[] | undefined
   /** A part made from pieces, which is not round. Its length goes across the view, and `radius` is half of that. */
-  pieces?: { layers: readonly Layer[]; openings: readonly Opening[]; size: Vec2 } | undefined
+  pieces?: { layers: readonly Layer[]; openings: readonly Opening[]; size: Vec2; /** Whether it lies the other way round, with the far side of the drawing toward the viewer. */ turned?: boolean | undefined } | undefined
+  color?: string | undefined
 }
 
 /** Heights on the stage: the surface plate, how far a spacer waits above it, the housing and its neck, how far it waits above a cover, and the box. */
@@ -28,7 +29,7 @@ export const slabWaits = ({ form, on }: SlabBody): number => on?.waits ?? (form 
 /** Whether the part shows its face first, and then turns over to go on what it is for. */
 export const turnsOver = ({ form, on }: SlabBody): boolean => form === 'cover' && on !== undefined
 /** Where a place on the drawing of a part made from pieces is on the bench. The drawing looks at its face, so it lies with that up. */
-export const lieDown = ([w, h]: Vec2) => ([x, y]: Vec2): Vec2 => onBench([x - w / 2, y - h / 2])
+export const lieDown = ({ size: [w, h], turned }: { size: Vec2; turned?: boolean | undefined }) => ([x, y]: Vec2): Vec2 => onBench(turned ? [w / 2 - x, h / 2 - y] : [x - w / 2, y - h / 2])
 /** Where an indicator stays on a part that turns under it, as a share of its radius. What it is held by is in the way of the middle. */
 export const BESIDE = 0.8
 /** How high the face is at a place beside its middle, once the part has turned this far. */

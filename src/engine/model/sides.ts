@@ -17,6 +17,18 @@ const planeOf = (part: Part, letter: string): PlanarFace | undefined => {
   return feature?.kind === 'plane' ? feature : undefined
 }
 
+/**
+ * The side that is named in a frame in place of the one across from it, which is the one that the part seats against. It has
+ * to be in the same place in the order, so that the part is held the same way but for where those two sides are.
+ */
+export function behindOf(part: Part, letters: readonly string[]): string | undefined {
+  const named = letters.map((letter) => planeOf(part, letter))
+  const [other, ...more] = named.filter((p) => p?.behind !== undefined)
+  if (!other || more.length) return undefined
+  const across = part.datumFeatures.find((d) => d.feature === other.behind)?.letter
+  return letters.map((letter, i) => (named[i] === other ? across : letter)).join() === part.seating.slice(0, letters.length).join() ? other.id : undefined
+}
+
 /** The faces behind some datum letters, or nothing if one of them is not a flat face. */
 export function axesOf(part: Part, letters: readonly string[]): Axis[] | undefined {
   const axes = letters.flatMap((letter) => planeOf(part, letter)?.normal ?? [])

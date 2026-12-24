@@ -1,0 +1,23 @@
+id: adding-up-a-row
+title: Adding up a row
+order: 25
+symbol: { text: "+ +" }
+short: What small errors come to, one after another
+says: >-
+  Where parts stand in a row, whatever each of them is off by adds up. Start at one end of the space, go from face to
+  face until you are back, and count every part as often as it is there. In the worst case they are all off the same
+  way. So each part has a share of the room, and a part that is there many times can only have a small one.
+example:
+  row: { size: [19.8, 20.2], count: 5, room: [0, 1.6] }
+  slide: size
+  try: Slide all five blocks from the thinnest to the thickest. Each one changes by less than you could see.
+use:
+  - Write down first what is left over when every part is perfect, and how much may be left at the least and at the most.
+  - Follow the faces that really touch. If a frame measures from another face, whatever lies between the two counts as well.
+  - Give the small share to what is there most often, or to what is easy to make exactly.
+mixed_up:
+  - with: Counting on chance
+    but: Parts are rarely all off the same way, so some drawings allow more and rely on statistics. That has to be agreed and marked. This game always takes the worst case.
+  - with: "A count such as 6X"
+    but: That says how many holes on one part a frame is for. It does not say how many of those parts stand in a row.
+see: [size-limits, envelope-rule, space-between-parts]

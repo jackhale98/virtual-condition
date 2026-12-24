@@ -34,26 +34,32 @@ function narrowest(high: readonly number[], low: readonly number[]): number {
 /** How flat a face is, from its heights at evenly spaced places. */
 export const flatWidth = (heights: readonly number[]): number => narrowest(heights, heights)
 
+/** The distance between the two parallel planes that hold a plate best, whichever of its sides is up. */
+export const heldBetween = ({ face, back }: SlabState): number => ((back[0] ?? NaN) > (face[0] ?? NaN) ? narrowest(back, face) : narrowest(face, back))
+
 const range = (heights: readonly number[]) => Math.max(...heights) - Math.min(...heights)
 
-/** Would inspection accept this plate? */
-export function inspectSlab({ size: { min, max } }: Slab, frames: readonly SlabFrame[], { face, back }: SlabState): boolean {
+/** Would inspection accept this plate? `slack` is only there for rounding. */
+export function inspectSlab({ size: { min, max } }: Slab, frames: readonly SlabFrame[], { face, back }: SlabState, slack = EPSILON): boolean {
   const thick = face.map((h, i) => Math.abs(h - (back[i] ?? NaN)))
-  if (!thick.every((t) => t >= min - EPSILON && t <= max + EPSILON)) return false
+  if (!thick.every((t) => t >= min - slack && t <= max + slack)) return false
   const middle = frames.find((f) => !f.surface)?.segment
   // By Rule #1 it has to fit between two perfect planes at its largest size. Flatness on the dimension replaces that.
-  const above = (back[0] ?? NaN) > (face[0] ?? NaN)
-  const envelope = above ? narrowest(back, face) : narrowest(face, back)
-  if (!middle && envelope > max + EPSILON) return false
+  const envelope = heldBetween({ face, back })
+  if (!middle && envelope > max + slack) return false
   // At MMC both faces together stay between two planes that are never further apart than the virtual condition.
-  if (middle && (middle.modifier === 'M' ? envelope > max + middle.value + EPSILON : flatWidth(face.map((h, i) => (h + (back[i] ?? NaN)) / 2)) > middle.value + EPSILON)) return false
-  return slabMiss(frames, { face, back }) <= EPSILON
+  if (middle && (middle.modifier === 'M' ? envelope > max + middle.value + slack : flatWidth(face.map((h, i) => (h + (back[i] ?? NaN)) / 2)) > middle.value + slack)) return false
+  return slabMiss(frames, { face, back }) <= slack
 }
 
 /** How far a face is past the frame on it that it misses by the most. Negative when all are met. */
 export const slabMiss = (frames: readonly SlabFrame[], { face }: SlabState): number =>
   // The back stands on the datum, so its heights are already measured from there.
   Math.max(-Infinity, ...frames.filter((f) => f.surface).map(({ characteristic, segment: { value } }) => (characteristic === 'flatness' ? flatWidth(face) : range(face)) - value))
+
+/** How far a thickness is outside its limits, where it is the furthest. Negative when it is within them everywhere. */
+export const sizeMiss = ({ min, max }: Slab['size'], { face, back }: SlabState): number =>
+  Math.max(...face.map((h, i) => { const thick = Math.abs(h - (back[i] ?? NaN)); return Math.max(thick - max, min - thick) }))
 
 export type SlabWhat = 'gap' | 'variation'
 /** What the requirement measures on one plate. */
@@ -104,11 +110,11 @@ const SIZES = 5
 const shares = (value: number): number[] => (value < 1e-7 ? [0] : [0, value / 2, value])
 const BOTH = [1, -1] as const
 
-/** For several sizes, tries swells, tilts and bends up to where inspection stops them. It knows nothing of the formulas. */
-function searchPlates(slab: Slab, frames: readonly SlabFrame[], marginOf: (state: SlabState) => number, mixed: (shape: Shape) => number): { margin: number; state: SlabState } {
+/** For several sizes, plates with swells, tilts and bends up to where inspection stops them. It knows nothing of the formulas. */
+export function legalPlates(slab: Slab, frames: readonly SlabFrame[], slack?: number): { shape: Shape; state: SlabState }[] {
   const { min, max } = slab.size
-  const upTo = (make: (value: number) => Parameters<typeof plateLike>[1]) => furthest((value) => inspectSlab(slab, frames, plateLike(slab, make(value))))
-  const found: { margin: number; state: SlabState; mixed: number }[] = []
+  const upTo = (make: (value: number) => Parameters<typeof plateLike>[1]) => furthest((value) => inspectSlab(slab, frames, plateLike(slab, make(value)), slack))
+  const found: { shape: Shape; state: SlabState }[] = []
   for (let i = 0; i < SIZES; i++) {
     const size = i === 0 ? max : max - ((max - min) * i) / (SIZES - 1)
     for (const way of BOTH) for (const s of shares(upTo((v) => ({ size, swell: way * v })))) {
@@ -116,12 +122,17 @@ function searchPlates(slab: Slab, frames: readonly SlabFrame[], marginOf: (state
       for (const tilt of shares(upTo((v) => ({ size, swell, tilt: v })))) {
         for (const bow of [0, ...BOTH.map((side) => side * upTo((v) => ({ size, swell, tilt, bow: side * v })))]) {
           const shape = { size, swell, tilt, bow }
-          const state = plateLike(slab, shape)
-          found.push({ margin: marginOf(state), state, mixed: mixed(shape) })
+          found.push({ shape, state: plateLike(slab, shape) })
         }
       }
     }
   }
+  return found
+}
+
+/** The worst of those plates, and of equally bad ones the one that is the least `mixed`. */
+function searchPlates(slab: Slab, frames: readonly SlabFrame[], marginOf: (state: SlabState) => number, mixed: (shape: Shape) => number): { margin: number; state: SlabState } {
+  const found = legalPlates(slab, frames).map(({ shape, state }) => ({ margin: marginOf(state), state, mixed: mixed(shape) }))
   const least = Math.min(...found.map((f) => f.margin))
   // Inspection rounds in its own favor each time it is asked, so the same result can come out a few roundings apart.
   const [worst] = found.filter((f) => f.margin < least + 4 * EPSILON).sort((a, b) => Math.round((a.mixed - b.mixed) * 1e4))

@@ -57,9 +57,9 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     }
   })
 
-  it('have flat shapes behind the cut that are convex and counterclockwise as they are seen', () => {
+  it('have flat shapes, none of them in the plane of the cut, that are convex and counterclockwise as they are seen', () => {
     for (const { outline, v, moves } of kit.flats ?? []) {
-      expect(v, moves).toBeGreaterThan(0)
+      expect(Math.abs(v), moves).toBeGreaterThan(0)
       const turns = outline.map((b, i) => { const [a, c] = [outline.at(i - 1) as Vec2, outline[(i + 1) % outline.length] as Vec2]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) })
       expect(Math.min(...turns), moves).toBeGreaterThan(-1e-6)
       expect(Math.min(...outline.map((p) => p[1])), moves).toBeGreaterThanOrEqual(0)
@@ -92,11 +92,14 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
 
   it.each(FATES)('move without a jump that nobody could follow, and the same every time: %s', (fate) => {
     for (const now of moments(fate)) {
-      const { groups: placed, slide = 0, turn = 0, bangs = [], presses } = kit.moves(now)
-      expect(kit.moves(now)).toEqual({ groups: placed, ...(kit.moves(now).slide !== undefined && { slide }), ...(kit.moves(now).turn !== undefined && { turn }), ...(kit.moves(now).bangs && { bangs }), ...(presses && { presses }) })
-      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, p.roll ?? 0, p.spin ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
+      const { groups: placed, slide = 0, turn = 0, jolt = 0, bangs = [], presses } = kit.moves(now)
+      expect(kit.moves(now)).toEqual(kit.moves(now))
+      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, p.roll ?? 0, p.spin ?? 0, ...(p.shift ?? [])]), slide, turn, jolt, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
       expect(numbers.every(Number.isFinite)).toBe(true)
       expect(Math.abs(slide)).toBeLessThanOrEqual(1 + 1e-9)
+      // It is thrown up from the bench, and never into it.
+      expect(jolt).toBeGreaterThanOrEqual(0)
+      expect(jolt).toBeLessThanOrEqual(3)
       for (const { hard } of bangs) { expect(hard).toBeGreaterThanOrEqual(0); expect(hard).toBeLessThanOrEqual(1) }
     }
   })

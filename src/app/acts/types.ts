@@ -1,4 +1,4 @@
-import type { Control, Fault, FeatureState, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Fault, FeatureState, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRoom, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { AimPose } from '../../stage/aim-film'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
@@ -14,6 +14,8 @@ import type { MountShape } from '../../stage/mount-shape'
 import type { HalfBody } from '../../parts/halves'
 import type { RailBody } from '../../parts/rails'
 import type { RailPose, RailSeat } from '../../stage/rail-film'
+import type { RowPose } from '../../stage/row-film'
+import type { RowMade, RowPlan, RowShape } from '../../stage/row-shape'
 import type { RotorPose } from '../../stage/rotor-film'
 import type { RotorPlan, RotorShape } from '../../stage/rotor-shape'
 import type { RailShape } from '../../stage/rail-shape'
@@ -81,10 +83,11 @@ export type Film = {
   scale: string
 }
 
+/** Where the player's features are on several parts, `part` and `drawing` are the first of those, and `also` the others. */
 export type Act = {
   /** The first view is where the screen starts, and where it goes back to. */
   views: readonly ActView[]
-  /** The view that shows what a frame does. `on` is the feature that a locked frame is about. */
+  /** The view that shows what a frame does. `on` is the feature that a locked frame is about, or the player's own on that part where they have several parts. */
   viewOf: (frame: FrameName | Control['characteristic'], locked: boolean, on?: string) => string
   /** Whether callouts on this feature say how many of it there are. */
   counted: boolean
@@ -92,9 +95,9 @@ export type Act = {
   whereTo: string
   /** `on` is the feature it is on, where the player controls several. */
   placeName: (attach: 'size' | 'surface', on?: string) => string
-  desk: (part: Part, view: string, chosen: Chosen, small: boolean) => Desk
-  film: (drawing: Part, verdict: Verdict) => Film | undefined
-  verdict: (verdict: Verdict, drawing: Part) => ShopNote
+  desk: (part: Part, view: string, chosen: Chosen, small: boolean, ...also: readonly Part[]) => Desk
+  film: (drawing: Part, verdict: Verdict, ...also: readonly Part[]) => Film | undefined
+  verdict: (verdict: Verdict, drawing: Part, ...also: readonly Part[]) => ShopNote
   step: (step: ReleaseStep) => string
   /** For puzzles where the player chooses between finished drawings, and shows what is wrong with one by making a part. */
   proves?: {
@@ -150,7 +153,7 @@ export type AimPlan = BuiltPlan & { machine: Kit & { beam: NonNullable<Kit['beam
 export type AimScene = { kind: 'aim'; plan: AimPlan; shape: BuiltShape } & (Live | (Release<AimPose> & { worst: WorstAim; zone: BuiltZone | undefined }))
 
 /** One bracket of a row, the hole that one pin goes through in all of them, and what they are on. */
-export type MountPlan = { shape: MountShape; letters: PlateLetters; /** Left out in the handbook, where nothing is made. */ machine?: Kit | undefined }
+export type MountPlan = { shape: MountShape; letters: PlateLetters & { readonly /** The side across from the long one, where that is a datum too. */ behind?: string }; /** Left out in the handbook, where nothing is made. */ machine?: Kit | undefined }
 export type MountScene = { kind: 'mount'; plan: MountPlan; shape: MountShape } & (Live | (Release<MountPose> & { worst: WorstRow; zone: number }))
 
 /**
@@ -168,7 +171,15 @@ export type RailScene = { kind: 'rail'; plan: RailPlan; shape: RailShape } & ((L
 /** A shaft with several lengths. In the live view, `view` and `feature` name the surface that the rules are about, or one of the other views. */
 export type RotorScene = { kind: 'rotor'; plan: RotorPlan } & (Live | (Release<RotorPose> & { shape: RotorShape; needs: Extract<ReleaseStep, { kind: 'turn-each' }>['needs'] }))
 
-export type Scene = RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/** A row of parts between two others in one machine. Where the player has both, `cell` is one part of the row by itself, and `plate` what stands at its ends. */
+export type RowBenchPlan = { row: RowPlan; cell?: SlabPlan; plate?: MountPlan; /** The two sides of a plate that it can be measured from. */ letters?: { near: string; behind?: string | undefined } }
+/** `solo` is one of the parts by itself, as its own act shows it. `loose` is there when nothing holds the plates. */
+export type RowScene = { kind: 'row'; plan: RowBenchPlan } & (
+  | (Live & { solo: Extract<SlabScene | MountScene, { mode: 'live' }> } )
+  | (Live & { solo?: undefined; shape: RowShape; row: RowMade; loose: boolean })
+  | (Release<RowPose> & { shape: RowShape; worst: WorstRoom }))
+
+export type Scene = RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

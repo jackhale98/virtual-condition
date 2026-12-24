@@ -39,7 +39,7 @@ export class MountScenery implements Scenery<MountLook> {
   readonly objects: readonly THREE.Object3D[]
   private readonly parts = [0, 1, 2].map(() => ({ mesh: new PartMesh(METAL), holder: new THREE.Group(), line: new THREE.Mesh(new THREE.BufferGeometry(), wash('#2b1e16')) }))
   private readonly base = new PartMesh(FIXTURE, 201)
-  private readonly stops = { long: new PartMesh(FIXTURE, 202), end: new PartMesh(FIXTURE, 202) }
+  private readonly stops = { long: new PartMesh(FIXTURE, 202), end: new PartMesh(FIXTURE, 202), behind: new PartMesh(FIXTURE, 202) }
   private readonly fixture = new THREE.Group()
   private readonly stub = new THREE.Group()
   private readonly pin = new PartMesh(STEEL, 203)
@@ -53,7 +53,7 @@ export class MountScenery implements Scenery<MountLook> {
       holder.matrixAutoUpdate = false
       holder.add(mesh.group, line)
     }
-    this.fixture.add(this.base.group, this.stops.long.group, this.stops.end.group)
+    this.fixture.add(this.base.group, this.stops.long.group, this.stops.end.group, this.stops.behind.group)
     // Its ribs run along the brackets, so the wing stands as they lie and not square to the view.
     this.machine = machine && new KitProps(machine, ([u, v]) => [-v, u])
     const [cx = 0, cy = 0] = shape.centers[0] ?? []
@@ -63,6 +63,7 @@ export class MountScenery implements Scenery<MountLook> {
     const flat = (x: Vec2, y: Vec2) => box(x, y).map(shape.toStage)
     this.base.update('base', () => curvedPlate(flat([-6, w + 8], [-6, h + 8]), 0, MOUNT.base))
     this.stops.long.update('long', () => curvedPlate(flat([10, shape.flat[0] - 8], [-STOP, 0]), 0, shape.stops))
+    this.stops.behind.update('behind', () => curvedPlate(flat([10, w - 10], [h, h + STOP]), 0, shape.stops))
     this.stops.end.update('end', () => curvedPlate(flat([-STOP, 0], [4, h - 4]), 0, shape.stops))
     const paint = machine?.pieces[0]?.color ?? FIXTURE
     const clear = w - shape.flat[0] + 14
@@ -78,7 +79,9 @@ export class MountScenery implements Scenery<MountLook> {
   get room() {
     const { wide, cut } = this.view
     const mix = (near: number, far: number, close: number) => near + (far + (close - far) * cut - near) * wide
-    return { width: mix(206, 246, 130), height: mix(176, 268, 206), middle: mix(38, 98, 98), cutMiddle: mix(38, 98, 98) }
+    // A part that stands high needs more room above it.
+    const tall = Math.max(0, this.plan.shape.depth - 60)
+    return { width: mix(206, 246, 130), height: mix(176 + 0.7 * tall, 268, 206), middle: mix(38 + 0.5 * tall, 98, 98), cutMiddle: mix(38, 98, 98) }
   }
 
   /** Through the pin, straight across the brackets, so that the cut shows whether their holes are in line. */
@@ -118,6 +121,7 @@ export class MountScenery implements Scenery<MountLook> {
     this.base.group.visible = pose.stops.face
     this.stops.long.group.visible = pose.stops.long
     this.stops.end.group.visible = pose.stops.end
+    this.stops.behind.group.visible = pose.behind === true
     this.stub.visible = pose.stub !== undefined
     slideAside(this.crate, pose.crate.aside)
 
@@ -140,13 +144,13 @@ export class MountScenery implements Scenery<MountLook> {
     if (pose.check > 0.5 && pose.largest) this.paintLargest(pose.largest, [cx, cy], cut, paint)
   }
 
-  private shift(shape: MountShape, { made, turn, away }: Lying): Point3 {
-    const by = contact(shape, made.skew, turn)
+  private shift(shape: MountShape, { made, turn, away, far }: Lying): Point3 {
+    const by = contact(shape, made.skew, turn, far)
     return [by[0] + away[0], by[1] + away[1], by[2] + away[2]]
   }
 
   /** Marking blue wherever the bracket touches a support: all over, along a line, or only at one point. */
-  private paintTouch(shape: MountShape, bracket: Lying, { stops, touch, stub }: MountPose, paint: Paint): void {
+  private paintTouch(shape: MountShape, bracket: Lying, { stops, touch, stub, behind }: MountPose, paint: Paint): void {
     const { made, turn, foot } = bracket
     const { flat: [w, h], depth } = shape
     const shift = this.shift(shape, bracket)
@@ -155,10 +159,12 @@ export class MountScenery implements Scenery<MountLook> {
     const at = (points: readonly Vec2[], z: number) => points.map((p) => placed([...p, z], turn, shift))
     const near = (points: readonly Vec2[], [x, y]: Vec2) => points.reduce((a, b) => (Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a), points[0] ?? [0, 0])
     const side = (list: readonly Vec2[]) => [...at(list.map((p) => near(under, p)), 0), ...at(list.map((p) => near(over, p)), depth)]
-    const faces: [MountSeat, 0 | 1 | 2, Point3[]][] = [['face', 2, at(under, 0)], ['long', 1, side([[0, 0], [w, 0]])], ['end', 0, side([[0, 0], [0, h]])]]
+    const [, deep] = shape.body.size
+    const faces: [MountSeat | 'behind', 0 | 1 | 2, Point3[]][] = [['face', 2, at(under, 0)], ['long', 1, side([[0, 0], [w, 0]])], ['end', 0, side([[0, 0], [0, h]])], ['behind', 1, side([[0, deep], [shape.body.size[0], deep]])]]
     for (const [seat, k, points] of faces) {
-      if (!stops[seat] && !stub) continue
-      const on = points.filter((p) => Math.abs(p[k]) < TOUCHES)
+      if (seat === 'behind' ? !behind : !stops[seat] && !stub) continue
+      const wall = seat === 'behind' ? deep : 0
+      const on = points.filter((p) => Math.abs(p[k] - wall) < TOUCHES)
       if (!on.length) continue
       const flat = hull(on.map((p): Vec2 => (k === 2 ? [p[0], p[1]] : k === 1 ? [p[0], p[2]] : [p[1], p[2]])))
       const wide = Math.max(...on.flatMap((p) => on.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))))
@@ -167,7 +173,7 @@ export class MountScenery implements Scenery<MountLook> {
       const stage = (p: Point3): Point3 => [...shape.toStage([p[0], p[1]]), foot + p[2]]
       if (area > 40) {
         if (k === 2) paint(slab(offsetOutline(flat.map(shape.toStage), 1.3 * touch), foot - 0.7, 1.4))
-        else paint(mergeGeometries(flat.map((p, i) => { const q = flat[(i + 1) % flat.length] as Vec2; const put = ([m, z]: Vec2): Point3 => stage(k === 1 ? [m, 0, z] : [0, m, z]); return rod(put(p), put(q), 1.1 * touch) })))
+        else paint(mergeGeometries(flat.map((p, i) => { const q = flat[(i + 1) % flat.length] as Vec2; const put = ([m, z]: Vec2): Point3 => stage(k === 1 ? [m, wall, z] : [0, m, z]); return rod(put(p), put(q), 1.1 * touch) })))
       } else if (a && b && wide > 6) paint(rod(stage(a), stage(b), 1.6 * touch))
       else if (a) paint(new THREE.SphereGeometry(3.4 * touch, 20, 14).translate(...stage(a)))
     }

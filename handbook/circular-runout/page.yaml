@@ -1,6 +1,6 @@
 id: circular-runout
 title: Circular runout
-order: 25
+order: 26
 symbol: { characteristic: circular-runout }
 short: How far each ring may wobble as the part turns
 says: >-

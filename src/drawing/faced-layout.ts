@@ -22,6 +22,8 @@ export type FacedLayout = {
   seat: readonly [Vec2, Vec2]
   /** What can be seen of the part in the first view, and its pieces in the second. */
   outline: Vec2[]
+  /** Pieces further back that stand out past it. */
+  beyond: Vec2[][]
   steps: Box[]
   openings: { at: Vec2; radius: number }[]
   hidden: Vec2[][]
@@ -182,7 +184,7 @@ function layoutAt(part: Part, width: number, height: number, { way, shrink, leas
   const [roomX, rowsY] = spot('surface')
   const [leaves, ends] = [placed.leads.surface?.[0]?.[0] ?? roomX, roomX + frames.width]
   const onSurface = pointed.flatMap((one, i) => { const { width: wide } = one.shape; return put([one], Math.min(ends - wide, Math.max(roomX, leaves + (leaves < ends ? 14 : 0) - wide)), rowsY + i * line) })
-  const beyond = sides.flatMap((f) => put([f], ...spot(f.control.id)))
+  const onSides = sides.flatMap((f) => put([f], ...spot(f.control.id)))
   const { note, box: noteBox } = remark.at(...spot('note'))
   // Its frame can be ringed by itself, so the words above it have a box of their own.
   boxes.note = { ...noteBox, height: note.size + 6 }
@@ -194,15 +196,18 @@ function layoutAt(part: Part, width: number, height: number, { way, shrink, leas
   const cross = ([x, y]: Vec2, r: number): Vec2[][] => [[[x - r, y], [x + r, y]], [[x, y - r], [x, y + r]]]
   const wide = (o: { radius: number }) => 2 * o.radius * scale >= NARROW
   const middles = [...new Set(openings.map((o) => alongEdge(o.at)))]
+  const [base = []] = outlines
+  const reachOf = (points: readonly Vec2[], k: 0 | 1): Vec2 => { const all = points.map((p) => p[k]); return [Math.min(...all), Math.max(...all)] }
+  const standsOut = (points: readonly Vec2[]) => ([0, 1] as const).some((k) => { const [[least, most], [from, to]] = [reachOf(points, k), reachOf(base, k)]; return least < from || most > to })
   return {
-    width, height, text, scale, face, edge, seat, outline: (outlines[0] ?? []).map(onFace), steps,
+    width, height, text, scale, face, edge, seat, outline: (outlines[0] ?? []).map(onFace), beyond: outlines.slice(1).filter(standsOut).map((o) => o.map(onFace)), steps,
     openings: seen.map((o) => ({ at: onFace(o.at), radius: o.radius * scale })),
     hidden: openings.filter(wide).flatMap((o): Vec2[][] => {
       const [a, b] = [alongEdge(o.at) - o.radius, alongEdge(o.at) + o.radius]
       return [[onEdge(a, o.from), onEdge(a, o.to)], [onEdge(b, o.from), onEdge(b, o.to)], ...(o.to < Math.max(...layers.map((l) => l.to)) ? [[onEdge(a, o.to), onEdge(b, o.to)]] : [])]
     }),
     centers: [...openings.filter((o) => o.from === 0).flatMap((o) => cross(onFace(o.at), o.radius * scale + 5)), ...middles.map((at): Vec2[] => [onEdge(at, -6 / scale), onEdge(at, depth + 6 / scale)])],
-    callout: { x: own.x, y: own.y + text, words }, along, extensions, onSize, onSurface, datums, locked: beyond, note, boxes,
+    callout: { x: own.x, y: own.y + text, words }, along, extensions, onSize, onSurface, datums, locked: onSides, note, boxes,
     leads: { callout: lead, ...others, ...(surface && onSurface.length > 0 && { surface }) },
   }
 }

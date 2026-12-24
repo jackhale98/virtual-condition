@@ -1,5 +1,6 @@
 import { formatLimits, formatMm } from '../src/drawing/format'
 import { ofThickness, type Puzzle, usualForm } from '../src/puzzle/load'
+import { featuresOf } from '../src/puzzle/answers'
 import { type Answer, type Drawn, framesOf } from '../src/puzzle/schema'
 
 const CIRCLED = { M: 'Ⓜ', L: 'Ⓛ' } as const
@@ -23,9 +24,14 @@ export function describeAnswer(answer: Answer, thick: boolean, as?: { value: str
   return [count !== undefined && `${count}X`, size && (thick ? `${formatLimits(size)} thick` : `⌀${formatLimits(size)}`), words.join(' + ') || 'no frame'].filter(Boolean).join(' ')
 }
 
-/** What an answer on one feature is called: by itself where the player has only that one, and otherwise after its name. */
-export const about = ({ problem: { player: { features } } }: Puzzle, feature: string, words: string): string => (features.length > 1 ? `${feature.replaceAll('-', ' ')}: ${words}` : words)
+/** What an answer on one feature is called: by itself where the player has only that one, and otherwise after its name, or after its part's name where there are several of those. */
+export const about = ({ problem, own }: Puzzle, feature: string, words: string): string =>
+  (featuresOf(problem).length > 1 ? `${((problem.also && own.find((o) => o.feature === feature)?.part) ?? feature).replaceAll('-', ' ')}: ${words}` : words)
 
 /** Everything on a drawing, on one line. */
 export const describeDrawn = (puzzle: Puzzle, drawn: Drawn): string =>
-  puzzle.problem.player.features.map((f) => about(puzzle, f, describeAnswer(drawn[f] ?? {}, ofThickness(puzzle)))).join(', ')
+  featuresOf(puzzle.problem).map((f) => {
+    const words = describeAnswer(drawn[f] ?? {}, ofThickness(puzzle, f))
+    // Where only the size can be set, there is no frame to leave out.
+    return about(puzzle, f, puzzle.own.some((o) => o.feature === f && !o.tools.length) ? words.replace(/ no frame$/, '') : words)
+  }).join(', ')

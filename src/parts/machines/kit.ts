@@ -29,7 +29,7 @@ export type Lying = { moves: string; u: Vec2; section: readonly Vec2[] | { at: V
 
 /**
  * A flat shape that faces the viewer, such as a flame. Its outline runs across and up, convex and counterclockwise, and
- * `v` is how far away it stands. It is never cut open, and it is not on the sheet.
+ * `v` is how far away it stands. It is never cut in two: what is nearer than the cut goes with it. It is not on the sheet.
  */
 export type Flat = { moves: string; outline: readonly Vec2[]; v: number; color: string }
 
@@ -70,6 +70,8 @@ export type Moves = {
   /** The player's part: how far it is to one side of its play, from -1 to 1, and how far it has turned. */
   slide?: number
   turn?: number
+  /** How far all of it has jumped up, such as on a bad road. */
+  jolt?: number
 }
 
 export type KitSheet = {

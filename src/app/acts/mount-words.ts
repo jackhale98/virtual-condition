@@ -15,8 +15,10 @@ const nameOf = (seat: MountSeat, letters: MountPlan['letters']) => `${seat === '
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 /** What to write on the paper tags beside the part while the player edits. */
-export function mountNotes(part: Part, feature: string, made: MountMade, plan: MountedPlan, view: MountView, { seats, room }: Pick<MountLive, 'seats' | 'room'>): Note[] {
-  const { letters, shape: { body, pin } } = plan
+export function mountNotes(part: Part, feature: string, made: MountMade, plan: MountPlan, view: MountView, { seats, room, far }: Pick<MountLive, 'seats' | 'room' | 'far'>): Note[] {
+  const { shape: { body, pin }, machine } = plan
+  // Where it is held by the side behind, that stands in for the long one.
+  const letters = far ? { ...plan.letters, long: plan.letters.behind ?? '' } : plan.letters
   if (view !== 'measured' && view !== 'wing') return plateNotes(part, view, letters)
   const notes = boreNotes(part, feature, made.size, { letters, body: { form: 'housing', size: body.size, at: body.bores[0]?.at ?? [0, 0], thickness: body.thickness } }, 'place')
   const [first, second, third] = seats
@@ -26,10 +28,10 @@ export function mountNotes(part: Part, feature: string, made: MountMade, plan: M
     head: `${nameOf(first, letters)} first, then ${letters[second] ?? ''}`, about: 'held',
     body: `${nameOf(first, letters)} lies flat on its support. ${nameOf(second, letters)} touches along a line${third ? `, and ${lower(nameOf(third, letters))} may only touch at one point` : ''}.`,
   }
-  if (view === 'measured') return [...notes.filter((n) => n.about === 'zone'), order]
+  if (view === 'measured' || !machine) return [...notes.filter((n) => n.about === 'zone'), order]
   return [
     { head: `Leaves ⌀${mm(room)} for the pin`, body: `The pin is ⌀${mm(pin)}. It belongs right here, in line with the other brackets.`, about: 'zone' },
-    { head: `Now it sits on the ${plan.machine.name}`, body: 'Flat on its rib, back against the ledge, and then along that to the spar.', about: 'held' },
+    { head: `Now it sits on the ${machine.name}`, body: 'Flat on its rib, back against the ledge, and then along that to the spar.', about: 'held' },
   ]
 }
 

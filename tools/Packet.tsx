@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { answerToPart, type Puzzle, type Quote } from '../src/puzzle/load'
+import { answerToParts, type Puzzle, type Quote } from '../src/puzzle/load'
 import type { Page } from '../src/handbook/schema'
 import type { Drawn } from '../src/puzzle/schema'
 import { controlsOn, createJudge, type Part, rules, type Verdict } from '../src/engine'
@@ -20,10 +20,11 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 
 function Drawings({ puzzle }: { puzzle: Puzzle }) {
   const { problem } = puzzle
-  const { player } = problem
-  const parts = [problem.reference, ...problem.parts.filter((p) => p.id !== player.part)]
+  const own = [{ ...problem.player, reference: problem.reference }, ...problem.also ?? []]
+  const mine = (id: string) => own.find((o) => o.part === id)?.features
+  const parts = [...own.map((o) => o.reference), ...problem.parts.filter((p) => !mine(p.id))]
   if (parts.every(shapeOf)) {
-    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(part.id === player.part && { own: player.features })} /><figcaption>The {part.id.replaceAll('-', ' ')}{part.id === player.part ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
+    return <div className="side-by-side">{parts.map((part) => <figure key={part.id}><PartDrawing part={part} width={440} height={370} {...(mine(part.id) && { own: mine(part.id) ?? [] })} /><figcaption>The {part.id.replaceAll('-', ' ')}{mine(part.id) ? ', with the reference answer in blue' : ', locked'}</figcaption></figure>)}</div>
   }
   return (
     <>
@@ -50,7 +51,7 @@ function Callouts({ part }: { part: Part }) {
 }
 
 function Worked({ puzzle, answer, verdict }: { puzzle: Puzzle; answer: Drawn; verdict: Verdict }) {
-  const calculations = explain(puzzle.problem, answerToPart(puzzle, answer))
+  const calculations = explain(puzzle.problem, ...answerToParts(puzzle, answer))
   return calculations.map((c, i) => (
     <div key={c.asks} className="worked">
       <p>{c.asks}</p>
@@ -74,6 +75,9 @@ function Forms({ forms }: { forms: readonly Form[] }) {
   )
 }
 
+const mayDo = ({ tools, sets_size }: { tools: readonly string[]; sets_size?: boolean | undefined }) =>
+  (tools.length ? `may use ${tools.map((t) => t.replaceAll('-', ' ')).join(', ')}${sets_size ? ', and sets the size limits' : ''}` : 'only sets the size limits')
+
 const record = (content: string) => `status: approved\nreviewer: Your name\ndate: ${new Date().toISOString().slice(0, 10)}\ncontent: "${content}"`
 
 function Approve({ path, content }: { path: string; content: string }) {
@@ -93,6 +97,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   : 'bores' in example ? `two ⌀${formatMm(example.bores.size.min)} to ⌀${formatMm(example.bores.size.max)} bores in a housing, the first of them datum D`
   : 'pushed' in example ? `a ${example.pushed.plate.map(formatMm).join(' × ')} plate with a ⌀${formatMm(example.pushed.size.min)} to ⌀${formatMm(example.pushed.size.max)} hole, whose end is out of square by as much as it may be`
   : 'halves' in example ? `two halves, each with an R${formatMm(example.halves.radius)} groove, that close around a ⌀${formatMm(example.halves.around.min)} to ⌀${formatMm(example.halves.around.max)} shaft`
+  : 'row' in example ? `${example.row.count} blocks in a row, each ${formatMm(example.row.size.min)} to ${formatMm(example.row.size.max)} thick, with ${formatMm(example.row.room.min)} to ${formatMm(example.row.room.max)} of room allowed`
   : 'round' in example ? `a ⌀${formatMm(example.round.size.min)} to ⌀${formatMm(example.round.size.max)} ${example.round.part}${example.round.into === undefined ? '' : ` in a ⌀${formatMm(example.round.into)} hole`}`
   : 'screws' in example ? `two ${example.screws.thread} threads, with a part up to ${formatMm(example.screws.through)} thick on top whose holes leave ⌀${formatMm(example.screws.opening)} open`
   : 'flat' in example ? `a ${example.flat.part}, ${formatMm(example.flat.size.min)} to ${formatMm(example.flat.size.max)} thick`
@@ -180,7 +185,7 @@ export type PacketProps = { puzzle: Puzzle; sweep: Sweep; content: string; statu
 /** Everything the reviewer needs to approve a puzzle or send it back, on one page. */
 export function Packet({ puzzle, sweep, content, status, questions, pages, missing }: PacketProps) {
   const judge = createJudge(puzzle.problem)
-  const judged = (answer: Drawn) => judge(answerToPart(puzzle, answer))
+  const judged = (answer: Drawn) => judge(...answerToParts(puzzle, answer))
   const { reference, expect } = puzzle
   const used = new Set([...sweep.sentBack.map((s) => s.rule), ...expect.flatMap((e) => e.rule ?? [])])
   const [single, double] = [sweep.forms.filter((f) => f.exact), sweep.forms.filter((f) => !f.exact)]
@@ -190,7 +195,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
         <p>Review packet, {status.replace('-', ' ')}</p>
         <h1>{puzzle.title}</h1>
         <p className="brief">{puzzle.brief}</p>
-        <p className="aside">{puzzle.id}. The player {puzzle.player.tools.length ? `may use ${puzzle.player.tools.map((t) => t.replaceAll('-', ' ')).join(', ')}${puzzle.player.sets_size ? ', and sets the size limits' : ''}` : puzzle.quotes ? 'draws nothing, and chooses between three quotes' : 'only sets the size limits'}.</p>
+        <p className="aside">{puzzle.id}. {puzzle.problem.also ? puzzle.own.map((o) => `On the ${o.part.replaceAll('-', ' ')} the player ${mayDo(o)}.`).join(' ') : `The player ${puzzle.quotes ? 'draws nothing, and chooses between three quotes' : mayDo(puzzle.player)}.`}</p>
       </header>
 
       {questions.length > 0 && <Section title="For you to decide"><ol>{questions.map((q) => <li key={q}>{q}</li>)}</ol></Section>}

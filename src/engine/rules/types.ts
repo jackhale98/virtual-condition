@@ -24,6 +24,8 @@ export type Finding = { control?: string; feature?: string; datum?: string; deta
 export type Able = {
   /** What a hole does when its frame names the three flat datums in another order than the part seats in. */
   anyOrder?: boolean
+  /** What a hole does when its frame names the side behind the one that the part seats against. */
+  anySide?: boolean
 }
 
 export type Rule = {

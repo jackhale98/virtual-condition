@@ -82,7 +82,7 @@ export class KitProps {
       if (!holder.visible) continue
       for (const { piece, mesh, order } of parts) {
         // Whatever is cut open stands still, so the cut is where it would be on the bench.
-        if ('outline' in piece) mesh.update([], () => standing(piece))
+        if ('outline' in piece) mesh.update([cut !== undefined], () => flatSolid(piece, cut !== undefined))
         else if ('u' in piece) mesh.update([cut !== undefined], () => lyingSolid(piece, this.onto, cut ? 0.02 * (order + 1) : undefined))
         else mesh.update([cut], () => solidOf(piece, this.onto, cut && behind(cut, 0.02 * (order + 1))))
         mesh.paint(color(tint ?? piece.color))
@@ -106,7 +106,9 @@ const behind = ({ through: [x, y], toward }: Cut, by: number): Cut => ({ through
 
 /** Local x to the right, y up and z toward the viewer. */
 const FACING = new THREE.Matrix4().makeBasis(new THREE.Vector3(...RIGHT, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-AWAY[0], -AWAY[1], 0))
-function standing({ outline, v }: Flat): Solid {
+/** What is flat and faces the viewer. Nearer than the middle, it goes with what is cut away. */
+export function flatSolid({ outline, v }: Flat, open: boolean): Solid | undefined {
+  if (open && v < 0) return undefined
   const { body } = curvedPlate(outline, -v - 1, 1)
   return { body: body.applyMatrix4(FACING) }
 }
@@ -117,7 +119,7 @@ function solidOf({ shape, holes = [], from, to }: Piece, onto: (p: Vec2) => Vec2
 }
 
 /** What lies along the view. `cut` is how far behind the middle it is cut open, if it is, and then everything nearer than that is gone. */
-function lyingSolid({ u, section }: Lying, onto: (p: Vec2) => Vec2, cut: number | undefined): Solid | undefined {
+export function lyingSolid({ u, section }: Lying, onto: (p: Vec2) => Vec2, cut: number | undefined): Solid | undefined {
   const [along, side] = [onto([1, 0]), onto([0, -1])]
   if ('radius' in section) {
     const { at: [v, z], radius, bore = 0 } = section

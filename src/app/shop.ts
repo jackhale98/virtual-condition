@@ -2,7 +2,7 @@ import type { Part, Problem, Verdict } from '../engine'
 import type { Ask, Reply } from './judge.worker'
 
 /** The shop judges drawings away from the page, so that sliders and pictures stay smooth. */
-export function openShop(problem: Problem): { judge: (drawing: Part) => Promise<Verdict>; close: () => void } {
+export function openShop(problem: Problem): { judge: (...drawings: readonly [Part, ...Part[]]) => Promise<Verdict>; close: () => void } {
   const worker = new Worker(new URL('./judge.worker.ts', import.meta.url), { type: 'module' })
   const send = (message: Ask) => { worker.postMessage(message) }
   const waiting = new Map<number, { resolve: (verdict: Verdict) => void; reject: (error: Error) => void }>()
@@ -23,14 +23,14 @@ export function openShop(problem: Problem): { judge: (drawing: Part) => Promise<
   send({ problem })
 
   return {
-    judge: (drawing) => new Promise((resolve, reject) => {
+    judge: (...drawings) => new Promise((resolve, reject) => {
       if (broken) {
         reject(broken)
         return
       }
       const id = ++count
       waiting.set(id, { resolve, reject })
-      send({ id, drawing })
+      send({ id, drawings })
     }),
     close: () => { worker.terminate() },
   }

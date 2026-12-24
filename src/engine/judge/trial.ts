@@ -13,9 +13,9 @@ export type Fault = 'unsafe' | 'wasteful'
 export const shows = ({ passes, works }: Trial, fault: Fault): boolean => (fault === 'unsafe' ? passes && !works : works && !passes)
 
 /** Whether a part works depends on what it has to do, never on the drawing it is held against. */
-export function createTrial({ parts, player, reference, requirements }: Problem): (drawing: Part, state: FeatureState) => Trial {
+export function createTrial({ parts, player, also, reference, requirements }: Problem): (drawing: Part, state: FeatureState) => Trial {
   const [feature, ...others] = player.features
-  if (others.length) throw new Error('A part can only be tried where the player controls one feature')
+  if (others.length || also?.length) throw new Error('A part can only be tried where the player controls one feature')
   requirePlayable(reference, feature)
   const all = new Map([...parts.filter((p) => p.id !== player.part), reference].map((p) => [p.id, p]))
   const checks = requirements.map((r) => prepareCheck(r, all))

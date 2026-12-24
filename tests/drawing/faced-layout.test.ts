@@ -7,6 +7,8 @@ import { crosses, through } from '../../src/drawing/place'
 import type { Vec2 } from '../../src/engine'
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { HEAD } from '../fixtures/cylinder-head'
 
 const puzzle = loadPuzzle(HEAD)
@@ -19,12 +21,19 @@ const answers: [string, Answer][] = [
 // What the paper measures on a desktop, a tablet and a phone, upright and on its side, and when it is enlarged.
 const sizes = [[512, 480], [560, 560], [420, 340], [340, 420], [700, 340], [460, 344], [330, 400], [540, 268], [560, 480], [860, 560], [1100, 700]] as const
 const all = answers.flatMap(([name, answer]) => sizes.map(([w, h]) => [`${name} at ${w} × ${h}`, answerToPart(puzzle, answer), w, h] as const))
+/** One with pieces that stand out past its face. */
+const cell = answerToPart(loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles/p17-battery-module/puzzle.yaml'), 'utf8')), {})
+const cells = sizes.map(([w, h]) => [`a battery cell at ${w} × ${h}`, cell, w, h] as const)
 const overlap = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 describe('the sheet of a part whose seating face is the player\'s', () => {
   it('is its own kind of drawing', () => { expect(shapeOf(answerToPart(puzzle, {}))).toBe('faced') })
 
-  it.each(all)('keeps everything on it, clear of the rest, with leaders that are easy to tell apart: %s', (_name, part, width, height) => {
+  it('shows what stands out past the face, and nothing that is hidden behind it', () => {
+    expect([layoutFaced(cell, 512, 480).beyond.length, layoutFaced(answerToPart(puzzle, {}), 512, 480).beyond.length]).toEqual([2, 0])
+  })
+
+  it.each([...all, ...cells])('keeps everything on it, clear of the rest, with leaders that are easy to tell apart: %s', (_name, part, width, height) => {
     const { boxes, leads, face, edge, width: w, height: h, scale } = layoutFaced(part, width, height)
     expect(width / w).toBeGreaterThan(0.6)
     expect(scale).toBeGreaterThan(0.6)

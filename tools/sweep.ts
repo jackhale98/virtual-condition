@@ -1,6 +1,7 @@
 import { formatMm } from '../src/drawing/format'
 import { createJudge, requireFeature, type Verdict } from '../src/engine'
-import { answerToPart, ofThickness, type Puzzle, usualForm } from '../src/puzzle/load'
+import { answerToParts, ofThickness, type Puzzle, usualForm } from '../src/puzzle/load'
+import { featuresOf } from '../src/puzzle/answers'
 import { type Answer, type FrameName as Name, framesOf, type FrameSpec as Frame } from '../src/puzzle/schema'
 import { about, describeAnswer } from './describe'
 
@@ -64,7 +65,7 @@ const inOrder = (forms: readonly Form[]): Form[] => forms.toSorted((a, b) => Num
 /** Tries a wide grid of answers, sensible and not, and sorts them by what happens. With several features, each has its own grid, with the reference on the others. */
 export function sweep(puzzle: Puzzle): Sweep {
   const judge = createJudge(puzzle.problem)
-  const all = puzzle.problem.player.features.map((feature) => sweepOne(puzzle, feature, judge))
+  const all = featuresOf(puzzle.problem).map((feature) => sweepOne(puzzle, feature, judge))
   const rules = new Map<string, Sweep['sentBack'][number]>()
   for (const { sentBack } of all) for (const found of sentBack) rules.set(found.rule, { ...found, ...rules.get(found.rule), count: found.count + (rules.get(found.rule)?.count ?? 0) })
   return {
@@ -76,9 +77,10 @@ export function sweep(puzzle: Puzzle): Sweep {
 }
 
 function sweepOne(puzzle: Puzzle, featureId: string, judge: ReturnType<typeof createJudge>): Sweep {
-  const { player } = puzzle
+  const player = { only: puzzle.player.only, tools: puzzle.own.find((o) => o.feature === featureId)?.tools ?? [] }
   const reference = puzzle.reference[featureId] ?? {}
-  const part = answerToPart(puzzle, {})
+  const blank = answerToParts(puzzle, {})
+  const part = blank.find((p) => p.features.some((f) => f.id === featureId)) ?? blank[0]
   const feature = part.features.find((f) => f.id === featureId)
   const { count, size } = reference
   // A reference of zero says nothing about which values to try, so those are taken from the bonus it can earn.
@@ -99,7 +101,7 @@ function sweepOne(puzzle: Puzzle, featureId: string, judge: ReturnType<typeof cr
   const heights = (name: Name) => (name === 'position' && projected !== undefined ? [undefined, round(projected / 2), projected, round(projected * 1.5)] : [undefined])
   const shareWords: Partial<Record<number, string>> = { 0.25: 'v/4', 0.5: 'v/2', 1: 'v' }
 
-  const thick = ofThickness(puzzle)
+  const thick = ofThickness(puzzle, featureId)
   const say = (answer: Answer, as?: { value: string; unequal?: string | undefined }) => about(puzzle, featureId, describeAnswer(answer, thick, as))
   const sign = thick ? '' : '⌀'
   let tried = 0
@@ -111,7 +113,7 @@ function sweepOne(puzzle: Puzzle, featureId: string, judge: ReturnType<typeof cr
     const known = verdicts.get(key)
     if (known) return known
     tried++
-    const verdict = judge(answerToPart(puzzle, { ...puzzle.reference, [featureId]: answer }))
+    const verdict = judge(...answerToParts(puzzle, { ...puzzle.reference, [featureId]: answer }))
     const rule = verdict.rules[0]?.rule
     if (rule) {
       const seen = sentBack.get(rule)
@@ -144,7 +146,7 @@ function sweepOne(puzzle: Puzzle, featureId: string, judge: ReturnType<typeof cr
   }
 
   const found = (): Sweep => ({ tried, forms: inOrder(forms), sentBack: [...sentBack.values()].sort((a, b) => b.count - a.count), better })
-  const { tools, only } = puzzle.player
+  const { tools, only } = player
   /** One answer as it stands, with no value in it to follow. */
   const alone = (answer: Answer, value = main) => {
     const { outcome, score = 0 } = attempt(answer)

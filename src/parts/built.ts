@@ -14,6 +14,8 @@ export type Recipe = {
   thickness: SizeLimits
   /** The letters of the face, of the side along its bottom and of the one along its left, in the order that it seats on them. A, B and C if they are left out. */
   letters?: { face: string; long: string; end: string } | undefined
+  /** The side across from the long one, where that is a datum as well: its letter, and the profile that places it. */
+  behind?: { letter: string; profile: number } | undefined
   /** For every surface that no other frame is on. */
   profile: number
   bores: readonly BuiltBore[]
@@ -24,7 +26,7 @@ export type Recipe = {
 }
 
 /** A flat part on its face, against its bottom side and then its left side. All its bores go right through. */
-export function builtPart({ id, layers, thickness, letters = { face: 'A', long: 'B', end: 'C' }, profile: general, bores, openings = [], face }: Recipe): Part {
+export function builtPart({ id, layers, thickness, letters = { face: 'A', long: 'B', end: 'C' }, behind, profile: general, bores, openings = [], face }: Recipe): Part {
   const [base] = layers
   if (!base || !('corners' in base)) throw new Error(`${id} needs an outline with corners first`)
   const corners = base.corners.map(([x, y]): Vec2 => [x, y])
@@ -43,6 +45,7 @@ export function builtPart({ id, layers, thickness, letters = { face: 'A', long: 
   const { face: A, long: B, end: C } = letters
   const datums = [
     { letter: A, feature: 'face', attach: 'surface' as const }, { letter: B, feature: 'long-stop', attach: 'surface' as const }, { letter: C, feature: 'end-stop', attach: 'surface' as const },
+    ...(behind ? [{ letter: behind.letter, feature: 'behind', attach: 'surface' as const }] : []),
     ...bores.flatMap((b) => (b.datum ? [{ letter: b.datum, feature: b.id, attach: 'size' as const }] : [])),
   ].sort((a, b) => (a.letter < b.letter ? -1 : 1))
   if (new Set(datums.map((d) => d.letter)).size < datums.length) throw new Error(`Two datums of ${id} have the same letter`)
@@ -54,6 +57,7 @@ export function builtPart({ id, layers, thickness, letters = { face: 'A', long: 
       face ? { kind: 'slab', id: 'face', size: thickness } : { kind: 'plane', id: 'face', normal: 'z' },
       { kind: 'plane', id: 'long-stop', normal: 'y', length: w, ...flat(0, w) },
       { kind: 'plane', id: 'end-stop', normal: 'x', length: h, ...flat(1, h) },
+      ...(behind ? [{ kind: 'plane' as const, id: 'behind', normal: 'y' as const, length: w, behind: 'long-stop' }] : []),
       ...bores.map((b) => ({ kind: 'cylinders' as const, id: b.id, material: 'internal' as const, centers: [b.at], size: b.size, statedCount: 1, squareTo: 'face' })),
       { kind: 'edge', id: 'edge', stations: corners.slice(1), squareTo: 'face' },
     ],
@@ -63,6 +67,7 @@ export function builtPart({ id, layers, thickness, letters = { face: 'A', long: 
     looks: { layers: [...layers], ...(openings.length && { openings }) },
     controls: [
       ...(face ? [] : [flatness('face', 0.05)]), squareTo('long-stop', 0.05, A), squareTo('end-stop', 0.05, A, B), profile('edge', general, A, B, C),
+      ...(behind ? [profile('behind', behind.profile, A, B, C)] : []),
       ...bores.flatMap((b) => b.controls), ...(face ?? []),
     ],
   }

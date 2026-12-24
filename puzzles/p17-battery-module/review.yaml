@@ -1,0 +1,9 @@
+# Only the project owner changes the status to approved.
+status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "Cells in a real module are usually pressed together by a set force, and the room is what the plates give way. Is a fixed room of 0 to 2, held by foam under the lid, a fair way to make the same point?"
+  - "Every cell is taken at its worst in the same direction. Real modules with twelve cells would often use statistics instead, and the handbook page says so. Is the worst case the right thing to ask for here?"
+  - "The cells vary by 0.1 as they come off the line, and the best answer leaves them exactly that. The two holes get the rest. Is that a fair reason not to ask more of the cells, and is 0.1 believable for a 26 thick prismatic cell?"
+  - "The end plate stands on face A with side D toward the cells and side B away from them. Both are datums, and only D gives the holes the reach they need. Would a real drawing have both, or is B only there as a trap?"
+  - "Only A|D|C is judged as good. A|C|D gets the answer that the game cannot judge it yet, because the plate would then touch D at one point and turn a little. Would anybody write that here, so that it has to be judged as well?"

@@ -5,7 +5,7 @@ import { loadPuzzle } from '../../src/puzzle/load'
 import { explain } from '../../tools/explain'
 import { followed, sweep } from '../../tools/sweep'
 import { createJudge } from '../../src/engine'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToPart, answerToParts } from '../../src/puzzle/load'
 
 const load = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles', id, 'puzzle.yaml'), 'utf8'))
 
@@ -69,15 +69,15 @@ describe('a sweep of quotes', () => {
 })
 
 describe('the calculation in the packet', () => {
-  it.each(['p04-aileron-hinge', 'p05-survey-laser', 'p08-dowel-cover', 'p12-fuel-rail', 'p13-flush-edge', 'p14-never-proud', 'p15-wiped-roller', 'p16-feed-pump'])('ends with the margin the judge gives: %s', (id) => {
+  it.each(['p04-aileron-hinge', 'p05-survey-laser', 'p08-dowel-cover', 'p12-fuel-rail', 'p13-flush-edge', 'p14-never-proud', 'p15-wiped-roller', 'p16-feed-pump', 'p17-battery-module'])('ends with the margin the judge gives: %s', (id) => {
     const puzzle = load(id)
     const judge = createJudge(puzzle.problem)
     for (const answer of [puzzle.reference, ...puzzle.expect.map((e) => e.answer)]) {
-      const part = answerToPart(puzzle, answer)
-      const verdict = judge(part)
+      const parts = answerToParts(puzzle, answer)
+      const verdict = judge(...parts)
       if (verdict.margin === undefined) continue
       // How a bracket lies is found by pushing a real one against real stops, which leaves less than a millionth of a micron.
-      expect(Math.min(...explain(puzzle.problem, part).map((c) => c.margin))).toBeCloseTo(verdict.margin, id === 'p04-aileron-hinge' ? 8 : 9)
+      expect(Math.min(...explain(puzzle.problem, ...parts).map((c) => c.margin))).toBeCloseTo(verdict.margin, id === 'p04-aileron-hinge' ? 8 : 9)
     }
   })
 

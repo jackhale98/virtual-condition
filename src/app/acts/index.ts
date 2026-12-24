@@ -11,6 +11,7 @@ import { mountAct } from './mount'
 import { plugAct } from './plug'
 import { railAct } from './rail'
 import { rotorAct } from './rotor'
+import { rowAct } from './row'
 import { screwsAct } from './screws'
 import { shaftAct } from './shaft'
 import { shellsAct } from './shells'
@@ -24,6 +25,7 @@ export function actFor(puzzle: Puzzle): Act {
   const kind = own?.kind
   if (puzzle.problem.requirements.some((r) => r.type === 'lines-up')) return mountAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'aims-at')) return aimAct(puzzle)
+  if (puzzle.problem.requirements.some((r) => r.type === 'leaves-room')) return rowAct(puzzle)
   if (railOf(reference)) return railAct(puzzle)
   if (steppedOf(reference)) return rotorAct(puzzle)
   if (isBuilt(reference) && kind === 'cylinders') return builtAct(puzzle)

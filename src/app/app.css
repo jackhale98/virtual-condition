@@ -85,6 +85,12 @@ a { color: inherit; }
 .phone .three .tabs, .tall .three .tabs { gap: 0; }
 .phone .three .tabs button, .tall .three .tabs button { padding: 0 8px; font-size: 1rem; }
 .phone .three small, .tall .three small { font-size: 0.8rem; }
+/* With four there is no room for a word beside each name either. A dot says which are the player's. */
+.page-top.four .tabs button { padding: 0 9px; font-size: 1rem; }
+.page-top.four .tabs { gap: 0; }
+.four small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.four .tabs .mine::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--blue); vertical-align: 1px; }
+.phone .page-top.four .tabs button { padding: 0 7px; font-size: 0.94rem; }
 .page-zoom { transform-origin: 0 0; }
 .large.wide .bench-side, .large.tall .bench-side { visibility: hidden; }
 .large.wide .paper { left: 24px; right: 24px; width: auto; }
@@ -114,6 +120,8 @@ a { color: inherit; }
 @media (max-height: 699px) {
   .wide .panel:has(.which) { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
   .wide .panel:has(.which) .tools { grid-column: 1 / -1; order: 1; }
+  /* With nothing else to pick, the two limits say enough, and the drawing gets the room. */
+  .wide .tools.only-size { display: none; }
   .wide .which { gap: 6px; }
   .wide .which small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -373,6 +381,8 @@ a { color: inherit; }
   .phone .page-top { gap: 0; padding-inline: 8px; }
   .phone .tabs { gap: 0; }
   .phone .tabs button { padding: 0 8px; font-size: 1rem; }
+  .phone .page-top.four .tabs button { padding: 0 4px; font-size: 0.9rem; }
+  .phone .page-top.four .tabs .mine::before { margin-right: 4px; }
 }
 .phone .fresh { margin-left: 5px; padding: 1px 5px; min-width: 19px; }
 .phone .header-slip { right: 12px; left: 12px; top: 100%; width: auto; }

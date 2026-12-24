@@ -15,6 +15,7 @@ import { mountDirector } from './acts/mount-bench'
 import { plugDirector } from './acts/plug-bench'
 import { railDirector } from './acts/rail-bench'
 import { rotorDirector } from './acts/rotor-bench'
+import { rowDirector } from './acts/row-bench'
 import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import { shellsDirector } from './acts/shells-bench'
@@ -55,6 +56,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         : scene.kind === 'mount' ? <Picture scene={scene} director={mountDirector} calm={calm} />
         : scene.kind === 'plug' ? <Picture scene={scene} director={plugDirector} calm={calm} />
         : scene.kind === 'rail' ? <Picture scene={scene} director={railDirector} calm={calm} />
+        : scene.kind === 'row' ? <Picture scene={scene} director={rowDirector} calm={calm} />
         : scene.kind === 'rotor' ? <Picture scene={scene} director={rotorDirector} calm={calm} />
         : scene.kind === 'slab' ? <Picture scene={scene} director={slabDirector} calm={calm} />
         : scene.kind === 'screws' ? <Picture scene={scene} director={screwDirector} calm={calm} />

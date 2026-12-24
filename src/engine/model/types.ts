@@ -42,9 +42,10 @@ export type Control = {
 /**
  * `normal` is the axis the face looks along. z is square to the plate, or along the shaft. `length` is for
  * the sides of a plate. It decides how much an error of the side turns a part that is measured from it first. Where the
- * corner at its far end is rounded, only `flat` of it touches anything.
+ * corner at its far end is rounded, only `flat` of it touches anything. `behind` is the side straight across the part from
+ * it, for one that is a datum as well but that nothing seats against.
  */
-export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z'; length?: number; flat?: number }
+export type PlanarFace = { kind: 'plane'; id: string; normal: 'x' | 'y' | 'z'; length?: number; flat?: number; behind?: string }
 
 /** One or more equal, parallel cylinders at basic locations. A single hole is a pattern of one. */
 export type CylinderPattern = {
@@ -180,8 +181,11 @@ export type SlabState = { face: readonly number[]; back: readonly number[] }
 
 /** The manufactured condition of one feature that the player controls. */
 export type FeatureState =
-  /** `others` are the locked holes of the same part that this one is judged with, by feature. */
-  | { kind: 'cylinders'; cylinders: CylinderState[]; others?: Readonly<Record<string, CylinderState>> }
+  /**
+   * `others` are the locked holes of the same part that this one is judged with, by feature. `sides` are its locked sides,
+   * and how far each is outside its true profile. Where the holes are is always measured from the sides that the part seats against.
+   */
+  | { kind: 'cylinders'; cylinders: CylinderState[]; others?: Readonly<Record<string, CylinderState>>; sides?: Readonly<Record<string, number>> }
   | { kind: 'edge'; offsets: EdgeState }
   | { kind: 'turned'; sections: Section[] }
   | ({ kind: 'slab' } & SlabState)
@@ -197,6 +201,14 @@ export type StepLimit = { proud: number; recessed: number }
 
 /** Full indicator movement allowed as the part turns: at any one section, or as the indicator travels. */
 export type FimLimit = { over: 'any-one-section' | 'whole-surface'; limit: number }
+
+/**
+ * One step along a chain of parts, and how many there are of it. One that `gives` makes the room, and the others take
+ * some of it up. It is either the thickness of a part that stands upright between the others, or from a hole that a pin
+ * centers to another hole or to a side of the same part. A part stands on its seating face, so a hole counts where it
+ * meets the pin: at that face when it is measured to a side, and on top of the part when it is measured to another hole.
+ */
+export type ChainLink = { part: string; times: number; gives: boolean } & ({ across: string } | { from: string; to: string })
 
 export type Requirement =
   | { type: 'assembles'; parts: readonly [string, string] }
@@ -228,6 +240,8 @@ export type Requirement =
   | { type: 'max-variation'; part: string; feature: string; limit: number }
   /** How thick a part may be anywhere, for what it goes into. It stands on its other face. */
   | { type: 'thickness-within'; part: string; feature: string; from: number; to: number }
+  /** Parts in a row, and how much room they may leave. With less than `from` the last one does not go in, and with more than `to` they are loose. */
+  | { type: 'leaves-room'; links: readonly ChainLink[]; from: number; to: number }
 
 /**
  * The spread of simulated parts used for the score. A stated assumption, not process data.
@@ -235,7 +249,7 @@ export type Requirement =
  */
 export type BatchSpec = { seed: number; count: number } & (
   /** With `after`, another hole is made first and this one from there, so both are off by what the first one is. */
-  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number; after?: { feature: string; size: SizeLimits; locationSpread: number; tiltSpread: number } }
+  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number; after?: { feature: string; size: SizeLimits; locationSpread: number; tiltSpread: number }; /** A side that the hole could be measured from, and how far off that is made. */ side?: { feature: string; spread: number } }
   /** One pin, rod or boss. It can be bent, and one that stands on a face can lean. */
   | { kind: 'pin'; size: SizeLimits; bendSpread: number; leanSpread: number }
   | { kind: 'edge'; offsetMean: number; offsetSpread: number; waviness: number }
@@ -244,11 +258,16 @@ export type BatchSpec = { seed: number; count: number } & (
   | { kind: 'slab'; size: SizeLimits; bendSpread: number; tiltSpread: number }
 )
 
+/** A part that is the player's, and which of its features. */
+export type Owned = { part: string; features: Features }
+
 export type Problem = {
   parts: Part[]
-  /** The part the player controls, and which of its features. */
-  player: { part: string; features: Features }
-  /** With several features, each of these is about one of them. */
+  /** The part the player controls, or the first of several. */
+  player: Owned
+  /** The other parts that are the player's too, each completed with the reference answer. No two features of the player's have the same name. */
+  also?: readonly (Owned & { reference: Part })[]
+  /** With several features, each of these is about one of them, unless it is about all the parts in a row. */
   requirements: Requirement[]
   /** What the shop makes of each of those features. The first part has the first state of each, and so on. */
   batch: Readonly<Record<string, BatchSpec>>

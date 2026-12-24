@@ -6,6 +6,7 @@ import type { CylinderPattern, FeatureState, Part, Requirement } from '../model/
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
 import { type Aimed, aimClosedForm, missOf, searchAim, type WorstAim } from './aim'
+import { type MadeParts, partIn, readChain, roomClosedForm, roomWorks, searchRoom, type WorstRoom } from './chain'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
 import { apart, distanceClosedForm, type Gears, searchDistance, type WorstDistance } from './distance'
@@ -36,6 +37,7 @@ export type WorstCase =
   | ({ type: 'max-fim' } & WorstFim)
   | ({ type: 'max-gap' | 'max-variation' } & WorstSlab)
   | ({ type: 'thickness-within' } & WorstThickness)
+  | ({ type: 'leaves-room' } & WorstRoom)
 
 /** What every kind of requirement must be able to answer. Add new kinds here. */
 export type Check = {
@@ -45,14 +47,12 @@ export type Check = {
   search: () => WorstCase
   /** Does this one manufactured part work, whatever legal parts it meets? Used for the score. */
   works: (state: FeatureState) => boolean
+  /** The same for what several of the player's parts do together. No one of them then works or fails by itself. */
+  together?: (made: MadeParts) => boolean
 }
 
 export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string, Part>): Check {
-  const part = (id: string): Part => {
-    const found = parts.get(id)
-    if (!found) throw new Error(`No part called "${id}"`)
-    return found
-  }
+  const part = partIn(parts)
   const wrongState = (state: FeatureState): never => {
     throw new Error(`"${requirement.type}" cannot be checked on a ${state.kind} feature`)
   }
@@ -241,6 +241,15 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         closedForm: () => thicknessClosedForm(slab, between),
         search: () => ({ type: 'thickness-within', ...searchThickness(slab, frames, between) }),
         works: (state) => (state.kind === 'slab' ? thicknessWorks(state, between) : wrongState(state)),
+      }
+    }
+    case 'leaves-room': {
+      const chain = readChain(requirement.links, part, requirement)
+      return {
+        closedForm: () => roomClosedForm(chain),
+        search: () => ({ type: 'leaves-room', ...searchRoom(chain) }),
+        works: () => { throw new Error('One part by itself leaves no room. It takes all of the row') },
+        together: roomWorks(chain),
       }
     }
     case 'max-fim': {

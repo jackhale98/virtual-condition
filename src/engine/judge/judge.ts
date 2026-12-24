@@ -1,15 +1,16 @@
 import { requirePlayable } from '../model/lookup'
-import type { FeatureState, Features, Made, Part, Problem, Requirement } from '../model/types'
+import type { FeatureState, Made, Owned, Part, Problem, Requirement } from '../model/types'
 import { checkDrawing } from '../rules/check'
 import type { RuleHit } from '../rules/types'
 import { makeBatch } from './batch'
 import { EPSILON } from './conform'
 import { clearestReject, inspector, meaningOf } from './inspect'
+import type { MadeParts } from './chain'
 import { type Check, prepareCheck, type WorstCase } from './requirements'
 
 export type Outcome = 'sent-back' | 'jams' | 'wasteful' | 'solved'
 
-/** How one thing that must hold comes out, and the feature it is about. */
+/** How one thing that must hold comes out, and the feature it is about, or the first one of those that share it. */
 export type Need = { feature: string; margin: number; worst: WorstCase }
 
 export type Verdict = {
@@ -45,52 +46,66 @@ export function requireAgreement(closedForm: number, search: number): void {
   if (!(Math.abs(closedForm - search) <= AGREEMENT)) throw new JudgeDisagreement(closedForm, search)
 }
 
-/** Prepares a puzzle once, then judges as many drawings of the player's part as needed. */
-export function createJudge(problem: Problem): (drawing: Part) => Verdict {
-  const { player, reference, requirements, solvedAt } = problem
-  const { features } = player
-  const fixed = problem.parts.filter((p) => p.id !== player.part)
-  for (const part of [...fixed, reference]) {
+/** One feature that is the player's, and the part it is on: the first of the player's parts is number 0. */
+type Own = { part: string; feature: string; nth: number }
+
+/**
+ * Prepares a puzzle once, then judges as many drawings as needed. Where the player has several parts, it takes a drawing
+ * of each of them at once.
+ */
+export function createJudge(problem: Problem): (drawing: Part, ...others: Part[]) => Verdict {
+  const { player, also = [], reference, requirements, solvedAt } = problem
+  const parts: readonly Owned[] = [player, ...also]
+  const own = parts.flatMap(({ part, features }, nth) => features.map((feature): Own => ({ part, feature, nth })))
+  const twice = own.find((o, i) => own.findIndex((other) => other.feature === o.feature) !== i)
+  if (twice) throw new Error(`Two of the player's features are called ${twice.feature}`)
+  const fixed = problem.parts.filter((p) => !parts.some((o) => o.part === p.id))
+  const references = [reference, ...also.map((o) => o.reference)]
+
+  const able = { anyOrder: requirements.every((r) => r.type === 'lines-up'), anySide: requirements.every((r) => r.type === 'leaves-room') }
+  for (const part of [...fixed, ...references]) {
     const hits = checkDrawing(part)
     if (hits.length) throw new Error(`${part.id} breaks ${hits.map((h) => h.rule).join(', ')}`)
   }
 
-  const able = { anyOrder: requirements.every((r) => r.type === 'lines-up') }
-
-  const about = requirements.map((r) => featureOf(r, player))
-  const idle = features.find((f) => !about.includes(f))
-  if (idle !== undefined) throw new Error(`Nothing depends on ${idle}, so there is no reason to control it`)
-  const checksFor = (drawing: Part): { feature: string; check: Check }[] => {
-    const parts = new Map([...fixed, drawing].map((p) => [p.id, p]))
-    return requirements.map((r, i) => ({ feature: about[i] as string, check: prepareCheck(r, parts) }))
+  const about = requirements.map((r) => featuresOf(r, own))
+  const idle = own.find(({ feature }) => !about.some((of) => of.includes(feature)))
+  if (idle) throw new Error(`Nothing depends on ${idle.feature}, so there is no reason to control it`)
+  const checksFor = (drawings: readonly Part[]): { feature: string; check: Check }[] => {
+    const all = new Map([...fixed, ...drawings].map((p) => [p.id, p]))
+    return requirements.map((r, i) => ({ feature: about[i]?.[0] as string, check: prepareCheck(r, all) }))
   }
 
   // Whether a simulated part works depends on the parts it meets, never on the player's drawing.
-  const referenceChecks = checksFor(reference)
-  const working = makeParts(problem).filter((made) => referenceChecks.every(({ feature, check }) => check.works(made[feature] as FeatureState)))
-  const accepts = (drawing: Part) => {
-    const inspectors = features.map((f) => [f, inspector(drawing, f)] as const)
-    return (made: Made) => inspectors.every(([f, passes]) => passes(made[f] as FeatureState))
+  const referenceChecks = checksFor(references)
+  const works = (made: MadeParts) => referenceChecks.every(({ feature, check }) => (check.together ? check.together(made) : made[feature]?.every(check.works)))
+  const working = makeParts(problem, own, references).filter(works)
+  const accepts = (drawings: readonly Part[]) => {
+    const inspectors = own.map(({ feature, nth }) => [feature, inspector(drawings[nth] as Part, feature)] as const)
+    return (made: MadeParts) => inspectors.every(([f, passes]) => made[f]?.every(passes))
   }
-  const good = working.filter(accepts(reference))
+  const good = working.filter(accepts(references))
   if (good.length === 0) throw new Error('The reference answer accepts no part in the batch')
 
   // The distance between two holes depends on nothing but what the frames come to, and it is slow to search for.
-  const known = features.length === 1 && requirements.every((r) => r.type === 'center-distance') ? new Map<string, Verdict>() : undefined
+  const known = own.length === 1 && requirements.every((r) => r.type === 'center-distance') ? new Map<string, Verdict>() : undefined
 
-  return (drawing) => {
-    const rules = checkDrawing(drawing, able)
+  return (drawing, ...others) => {
+    const drawings = [drawing, ...others]
+    const missing = parts.find((_, nth) => !drawings[nth])
+    if (missing) throw new Error(`There is no drawing of the ${missing.part}`)
+    const rules = drawings.flatMap((d) => checkDrawing(d, able))
     if (rules.length) return { outcome: 'sent-back', rules }
-    if (!known) return judge(drawing)
-    const meaning = meaningOf(drawing, features[0])
-    const verdict = known.get(meaning) ?? judge(drawing)
+    if (!known) return judge(drawings)
+    const meaning = meaningOf(drawing, player.features[0])
+    const verdict = known.get(meaning) ?? judge(drawings)
     if (known.size > 5000) known.clear()
     known.set(meaning, verdict)
     return verdict
   }
 
-  function judge(drawing: Part): Verdict {
-    const needs = checksFor(drawing).map(({ feature, check }): Need => {
+  function judge(drawings: readonly Part[]): Verdict {
+    const needs = checksFor(drawings).map(({ feature, check }): Need => {
       const [margin, worst] = [check.closedForm(), check.search()]
       requireAgreement(margin, worst.margin)
       return { feature, margin, worst }
@@ -99,42 +114,54 @@ export function createJudge(problem: Problem): (drawing: Part) => Verdict {
     if (!first) throw new Error('The puzzle has no requirements')
     const { margin, worst } = others.reduce((least, need) => (need.margin < least.margin ? need : least), first)
 
-    const passes = accepts(drawing)
+    const passes = accepts(drawings)
     const score = working.filter(passes).length / good.length
     const outcome = margin < -EPSILON ? 'jams' : score < solvedAt ? 'wasteful' : 'solved'
-    const rejectedPart = outcome === 'wasteful' ? clearestPart(drawing, features, good.filter((made) => !passes(made))) : undefined
+    const rejectedPart = outcome === 'wasteful' ? clearestPart(drawings, own, good.filter((made) => !passes(made))) : undefined
     const rejected = rejectedPart?.made[rejectedPart.feature]
     return { outcome, rules: [], margin, worst, needs, score, ...(rejectedPart && rejected && { rejected, rejectedPart }) }
   }
 }
 
-/** The feature that a requirement is about. With several that are the player's, it has to name one of them. */
-function featureOf(requirement: Requirement, { part, features }: Problem['player']): string {
-  const named = 'feature' in requirement && requirement.part === part ? requirement.feature : undefined
-  if (named === undefined && features.length === 1) return features[0]
-  if (named === undefined || !features.includes(named)) throw new Error(`"${requirement.type}" is about ${named ?? 'no feature'}, and it has to be about ${features.join(' or ')}`)
-  return named
+/** The player's features that a requirement is about. With several that are the player's, it has to name one of them, unless it is about a row of parts. */
+function featuresOf(requirement: Requirement, own: readonly Own[]): readonly string[] {
+  if (requirement.type === 'leaves-room') {
+    const found = own.filter((o) => requirement.links.some((l) => l.part === o.part && ('across' in l ? [l.across] : [l.from, l.to]).includes(o.feature)))
+    if (!found.length) throw new Error('"leaves-room" is about none of the parts that are the player\'s')
+    return found.map((o) => o.feature)
+  }
+  const named = 'feature' in requirement && own.some((o) => o.part === requirement.part) ? requirement : undefined
+  const [first] = own
+  if (!named && own.length === 1 && first) return [first.feature]
+  if (!named || !own.some((o) => o.part === named.part && o.feature === named.feature)) throw new Error(`"${requirement.type}" is about ${named?.feature ?? 'no feature'}, and it has to be about ${own.map((o) => o.feature).join(' or ')}`)
+  return [named.feature]
 }
 
-/** The simulated parts, with every feature that is the player's. */
-function makeParts({ batch, player: { features }, reference }: Problem): Made[] {
-  const states = features.map((f) => {
-    const spec = batch[f]
-    if (!spec) throw new Error(`There is no batch for ${f}`)
-    return [f, makeBatch(spec, requirePlayable(reference, f))] as const
+/** How many of a part the thing takes that has to work. */
+const timesOf = (part: string, requirements: readonly Requirement[]): number =>
+  Math.max(1, ...requirements.flatMap((r) => (r.type === 'leaves-room' ? r.links.flatMap((l) => (l.part === part ? [l.times] : [])) : [])))
+
+/** The simulated parts, with every feature that is the player's. Where it takes several of one part, there are as many of that. */
+function makeParts({ batch, requirements }: Problem, own: readonly Own[], references: readonly Part[]): MadeParts[] {
+  const states = own.map(({ part, feature, nth }) => {
+    const spec = batch[feature]
+    if (!spec) throw new Error(`There is no batch for ${feature}`)
+    const times = timesOf(part, requirements)
+    return { feature, count: spec.count, times, all: makeBatch({ ...spec, count: spec.count * times }, requirePlayable(references[nth] as Part, feature)) }
   })
-  const count = states[0]?.[1].length ?? 0
-  if (states.some(([, of]) => of.length !== count)) throw new Error(`Every feature needs as many simulated parts as the first, which has ${count}`)
-  return Array.from({ length: count }, (_, i) => Object.fromEntries(states.map(([f, of]) => [f, of[i] as FeatureState])))
+  const count = states[0]?.count ?? 0
+  if (states.some((s) => s.count !== count)) throw new Error(`Every feature needs as many simulated parts as the first, which has ${count}`)
+  return Array.from({ length: count }, (_, i) => Object.fromEntries(states.map(({ feature, times, all }) => [feature, all.slice(i * times, (i + 1) * times)])))
 }
 
 /** Of some parts that inspection rejected, the one to show the player, and what it is rejected for: the feature that costs the most of them. */
-function clearestPart(drawing: Part, features: Features, parts: readonly Made[]): Verdict['rejectedPart'] {
-  const [most] = features.map((feature) => {
+function clearestPart(drawings: readonly Part[], own: readonly Own[], parts: readonly MadeParts[]): Verdict['rejectedPart'] {
+  const [most] = own.map(({ feature, nth }) => {
+    const drawing = drawings[nth] as Part
     const passes = inspector(drawing, feature)
-    return { feature, lost: parts.filter((made) => !passes(made[feature] as FeatureState)) }
+    return { feature, drawing, lost: parts.filter((made) => !made[feature]?.every(passes)), bad: parts.flatMap((made) => made[feature]?.filter((s) => !passes(s)) ?? []) }
   }).sort((a, b) => b.lost.length - a.lost.length)
-  const clearest = most && clearestReject(drawing, most.feature, most.lost.map((made) => made[most.feature] as FeatureState))
-  const made = clearest && most.lost.find((m) => m[most.feature] === clearest)
-  return made && { feature: most.feature, made }
+  const clearest = most && clearestReject(most.drawing, most.feature, most.bad)
+  const set = clearest && most.lost.find((m) => m[most.feature]?.includes(clearest))
+  return set && { feature: most.feature, made: Object.fromEntries(Object.entries(set).map(([f, states]): [string, FeatureState] => [f, f === most.feature ? clearest : states[0] as FeatureState])) }
 }

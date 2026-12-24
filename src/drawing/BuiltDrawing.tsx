@@ -25,8 +25,10 @@ export function BuiltDrawing(props: DrawingProps) {
       {at.outlines.map((o, i) => <path key={i} d={closed(o)} className="view" />)}
       {at.steps.map((s, i) => <rect key={i} {...s} className="view" />)}
       <path d={paths(at.hidden)} className="hidden" />
+      {at.open.map((o, i) => <circle key={i} cx={o.at[0]} cy={o.at[1]} r={o.radius} className="hole" />)}
       {at.holes.map((b) => <circle key={b.id} cx={b.at[0]} cy={b.at[1]} r={b.radius} className="hole" />)}
       <path d={paths(at.centers)} className="center" />
+      <path d={paths(at.extensions)} className="thin" />
 
       {at.basics.map((b) => <BasicDimension key={b.name} from={b.from} to={b.to} at={b.at} text={b.text} size={text} upright={b.upright} />)}
       {at.sizes.map((s) => <SizeAcross key={s.name} {...s} top={at.side.y} size={text} />)}

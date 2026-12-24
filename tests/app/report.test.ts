@@ -4,8 +4,8 @@ import form from '../../.github/ISSUE_TEMPLATE/puzzle.yml?raw'
 import { reportLink } from '../../src/app/report'
 import { entries } from '../../src/app/puzzles'
 import { createJudge } from '../../src/engine'
-import { answerToPart } from '../../src/puzzle/load'
-import { asWritten } from '../../src/puzzle/answers'
+import { answerToParts } from '../../src/puzzle/load'
+import { asWritten, featuresOf } from '../../src/puzzle/answers'
 import { type Answer, answer as answerForm } from '../../src/puzzle/schema'
 
 type Field = { type: string; id?: string; attributes: { label?: string; options?: string[] }; validations?: { required?: boolean } }
@@ -15,7 +15,8 @@ const open = (link: string) => { const url = new URL(link); return { url, get: (
 describe.each(entries.map((e) => [e.puzzle.id, e] as const))('a report about %s', (id, entry) => {
   const { puzzle } = entry
   const { answer } = puzzle.expect[0] ?? { answer: puzzle.reference }
-  const verdict = createJudge(puzzle.problem)(answerToPart(puzzle, answer))
+  const [part, ...others] = answerToParts(puzzle, answer)
+  const verdict = createJudge(puzzle.problem)(part, ...others)
   const { url, get } = open(reportLink(entry, answer, { verdict }))
 
   it('opens the form on the project itself, and only fills in boxes that the form has', () => {
@@ -35,7 +36,7 @@ describe.each(entries.map((e) => [e.puzzle.id, e] as const))('a report about %s'
     const [, written = ''] = get('drawing').split('\n')
     // A size is a pair in the file, and has names once it is read.
     const inFile = ({ size, ...frames }: Answer) => answerForm.parse({ ...frames, ...(size && { size: [size.min, size.max] }) })
-    const { features } = puzzle.problem.player
+    const features = featuresOf(puzzle.problem)
     const file = parse(written) as Record<string, unknown>
     if (features.length === 1) expect(answerForm.parse(file)).toEqual(inFile(asWritten(features, answer) as Answer))
     else expect(Object.fromEntries(features.map((f) => [f, answerForm.parse(file[f] ?? {})]))).toEqual(Object.fromEntries(features.map((f) => [f, inFile(answer[f] ?? {})])))

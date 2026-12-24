@@ -10,7 +10,7 @@ export type MountSeat = 'face' | 'long' | 'end'
 export const AXIS_OF: Readonly<Record<MountSeat, Axis>> = { face: 'z', long: 'y', end: 'x' }
 
 /** One bracket on the bench: how it is turned, how far it still is from its three supports along x, y and z, and how high the one under it is. */
-export type Lying = { made: Made; turn: Turn; away: Point3; foot: number; aside: number }
+export type Lying = { made: Made; turn: Turn; away: Point3; foot: number; aside: number; /** Whether it is pushed against the side behind, and not against its long side. */ far?: boolean }
 
 export type MountPose = {
   /** The bracket that is measured first, and that then goes on the rib in the middle. The others only come in for the wing. */
@@ -19,6 +19,8 @@ export type MountPose = {
   part: { state: CylinderState; lift: number; aside: number }
   /** Which of the fixture's three supports are there. */
   stops: Readonly<Record<MountSeat, boolean>>
+  /** Whether there is one behind it, for a part that is measured from that side. */
+  behind?: boolean
   fixture: { aside: number }
   /** One rib with its ledge and its spar in place of the fixture, for a bracket by itself. `pin` is how large the pin in it is drawn. */
   stub?: { pin: number } | undefined

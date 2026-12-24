@@ -10,10 +10,12 @@ import type { ShopNote } from './words'
 
 /** What the two puzzle screens have in common: the handbook, the shop that judges, and the show that follows. */
 
+/** A drawing of each part that is the player's, the first part first. */
+export type Drawings = readonly [Part, ...Part[]]
 export type Shop =
   | { at: 'desk' }
   | { at: 'judging' }
-  | { at: 'back'; drawing: Part; verdict: Verdict }
+  | { at: 'back'; drawings: Drawings; verdict: Verdict }
   | { at: 'broken'; message: string }
 export const DESK: Shop = { at: 'desk' }
 
@@ -55,15 +57,19 @@ export function useJudge(problem: Problem) {
     worker.current = opened
     return () => { opened.close() }
   }, [problem])
-  return useCallback((drawing: Part, then: (verdict: Verdict) => void, fail: (message: string) => void) => {
-    worker.current?.judge(drawing).then(then, (error: unknown) => { fail(error instanceof Error ? error.message : String(error)) })
+  return useCallback((drawings: Drawings, then: (verdict: Verdict) => void, fail: (message: string) => void) => {
+    worker.current?.judge(...drawings).then(then, (error: unknown) => { fail(error instanceof Error ? error.message : String(error)) })
   }, [])
 }
 
 /** What plays once a verdict is back, what is on the bench at this moment, and the shop's note once the picture has shown what it says. */
-export function useShow(act: Act, shop: Shop, desk: Desk, calm: boolean, noteOf: (back: { drawing: Part; verdict: Verdict }) => ShopNote) {
+export function useShow(act: Act, shop: Shop, desk: Desk, calm: boolean, noteOf: (back: { drawings: Drawings; verdict: Verdict }) => ShopNote) {
   const result = shop.at === 'back' ? shop : undefined
-  const film = useMemo(() => result && act.film(result.drawing, result.verdict), [result, act])
+  const film = useMemo(() => {
+    if (!result) return undefined
+    const [first, ...also] = result.drawings
+    return act.film(first, result.verdict, ...also)
+  }, [result, act])
   const play = usePlayer(film, calm)
   const note: ShopNote | undefined = useMemo(() => {
     if (shop.at === 'broken') return { title: 'The game made a mistake', tone: 'fair', lines: ['This is our fault, not yours. Your drawing is safe.', shop.message] }

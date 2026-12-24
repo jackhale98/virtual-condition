@@ -9,6 +9,9 @@ const WIDTHS: Record<string, number> = {
 export const textWidth = (text: string, size: number): number =>
   [...text].reduce((sum, c) => sum + (WIDTHS[c] ?? 0.656), 0) * size
 
+/** A word in small letters, which are narrower than numbers and capitals. */
+export const wordWidth = (text: string, size: number): number => [...text].reduce((sum, c) => sum + ('mw'.includes(c) ? 0.85 : 0.5), 0) * size
+
 /** A line across that has no straight edge, for where a thing is broken off. */
 export const wavy = ([x0, y0]: Vec2, [x1, y1]: Vec2, by = 2.4): Vec2[] => {
   const long = Math.hypot(x1 - x0, y1 - y0) || 1

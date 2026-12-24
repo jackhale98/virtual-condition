@@ -1,4 +1,4 @@
-import type { Features } from '../engine'
+import type { Features, Owned } from '../engine'
 import type { Answer, Drawn } from './schema'
 
 /*
@@ -6,6 +6,12 @@ import type { Answer, Drawn } from './schema'
  * reports leave its name out and write its answer by itself. Everything else keeps it by its name, so that no part of the
  * game has to know how many there are.
  */
+
+/** All the features that are the player's, on whichever part. */
+export function featuresOf({ player, also = [] }: { player: Owned; also?: readonly Owned[] }): Features {
+  const [first, ...others] = player.features
+  return [first, ...others, ...also.flatMap((o) => o.features)]
+}
 
 /** An answer in either form, by feature. Whatever it leaves out is blank. */
 export function drawnOn(features: Features, answer: Answer | Drawn): Drawn {

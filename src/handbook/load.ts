@@ -10,7 +10,7 @@ import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type BoresExample, type EdgeExample, type HalvesExample, type HolesExample, type OrderExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type HalvesExample, type HolesExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -48,6 +48,11 @@ export function splitHalf({ halves: { long, wide, thickness, radius }, callout }
     controls: toControls(callout, CRADLE),
   })
 }
+
+/** One of the blocks on a page that stand in a row. Nothing on it is the player's but how thick it is. */
+export const rowBlock = ({ row: { size }, callout }: RowExample): Part => builtPart({
+  id: 'block', thickness: size, profile: 0.6, layers: [{ corners: [[0, 0, 0], [44, 0, 3], [44, 34, 3], [0, 34, 3]], from: 0, to: (size.min + size.max) / 2 }], bores: [], face: toControls(callout, 'face'),
+})
 
 /** The plate on a page that is pushed against its stops, with the last two letters of its frame swapped or not. */
 export function pushedPlate({ pushed: { plate: [w, h], hole, size }, callout }: OrderExample, swapped = false): Part {
@@ -114,6 +119,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
     : 'bores' in example ? { part: twoBores(example), feature: 'second' }
     : 'pushed' in example ? { part: pushedPlate(example), feature: 'hole' }
     : 'halves' in example ? { part: splitHalf(example), feature: CRADLE }
+    : 'row' in example ? { part: rowBlock(example), feature: 'face' }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

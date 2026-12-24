@@ -1,5 +1,5 @@
 import type { Verdict } from '../engine'
-import { asWritten } from '../puzzle/answers'
+import { asWritten, featuresOf } from '../puzzle/answers'
 import type { Drawn } from '../puzzle/schema'
 import { answerWords } from './answer-words'
 import type { Entry } from './puzzles'
@@ -37,7 +37,7 @@ export function reportLink(entry: Entry | undefined, drawn: Drawn, shop: Shop): 
   return issue('puzzle.yml', {
     title: `${puzzle.title}: `,
     puzzle: `${puzzle.id} (${approved ? 'approved' : 'draft'})`,
-    drawing: [answerWords(puzzle, drawn), JSON.stringify(asWritten(puzzle.problem.player.features, drawn), inFile), ...(shop.order ? [shop.order] : [])].join('\n'),
+    drawing: [answerWords(puzzle, drawn), JSON.stringify(asWritten(featuresOf(puzzle.problem), drawn), inFile), ...(shop.order ? [shop.order] : [])].join('\n'),
     shop: shopWords(shop),
     build: BUILD,
   })

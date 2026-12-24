@@ -67,6 +67,10 @@ const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
   turn: 'Turn it',
   'turn-section': 'Cut it',
   'turn-each': 'Cut it',
+  stand: 'Plates in',
+  fill: 'Cells in',
+  'shut-lid': 'Lid on',
+  'shut-lid-section': 'Cut through',
   scrap: 'Scrap bin',
 }
 export const labelOf = (step: ReleaseStep): string => (step.kind === 'seat' ? `Seat on ${step.datum}` : step.kind === 'indicate' && step.feature ? `Check ${step.feature.replaceAll('-', ' ')}` : LABELS[step.kind])

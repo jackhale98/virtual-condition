@@ -43,9 +43,9 @@ export function FrameShapes({ placed }: { placed: PlacedFrame }) {
 }
 
 export function DatumSymbol({ letter, at, toward, size }: PlacedDatum & { size: number }) {
-  const turn = { down: 0, left: 90, right: -90 }[toward]
+  const turn = { down: 0, left: 90, right: -90, up: 180 }[toward]
   const box = DATUM_SIZE - 13
-  const center: Vec2 = toward === 'down' ? [at[0], at[1] + box] : [at[0] + (toward === 'right' ? box : -box), at[1]]
+  const center: Vec2 = toward === 'down' || toward === 'up' ? [at[0], at[1] + (toward === 'up' ? -box : box)] : [at[0] + (toward === 'right' ? box : -box), at[1]]
   return (
     <g>
       <g transform={`translate(${at[0]},${at[1]}) rotate(${turn})`}>

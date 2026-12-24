@@ -71,6 +71,8 @@ const part = z.discriminatedUnion('use', [
     bores: z.record(z.string(), z.strictObject({ at: place, size: range, datum: z.string().regex(/^[D-H]$/, 'A letter after C').optional(), controls: controls.optional() })).default({}),
     openings: z.array(z.strictObject({ at: place, size: z.number().positive(), ...heights })).optional(),
     face: z.strictObject({ controls: controls.optional() }).optional(),
+    /** The side across from B, or from whatever its long side is called, where that is a datum too. `profile` places it. */
+    behind: z.strictObject({ letter: single, profile: z.number().positive() }).optional(),
   }),
   z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern.extend({ called: z.string().regex(/^[a-z]+$/, 'One word, for one of them, such as stud').default('pin') }) }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
@@ -135,6 +137,7 @@ const part = z.discriminatedUnion('use', [
 
 const pair = z.tuple([z.string(), z.string()])
 const limit = z.number().positive()
+const reaches = z.strictObject({ part: z.string(), from: z.string(), to: z.string(), times: count.default(1) })
 /** What the part works in, with a sheet of its own. What it needs is in `must_hold`. */
 const machine = z.discriminatedUnion('use', [
   /** The gear in the bore that `center_distance` is `from` comes first. */
@@ -157,6 +160,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('feed-pump') }),
   /** For a `molded-half` with `closes_on`. Two of them close around the motor of a drill, and it drives a screw. */
   z.strictObject({ use: z.literal('cordless-drill') }),
+  /** For `leaves_room` with a `built` base that has two bores, two `built` end plates and any number of `built` cells. `cells_vary` is how much their thickness differs as they come off the line. */
+  z.strictObject({ use: z.literal('battery-module'), cells_vary: z.number().positive() }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
@@ -182,6 +187,12 @@ const requirement = z.union([
   z.strictObject({ max_variation: z.strictObject({ part: z.string(), feature: z.string(), limit }) }),
   /** How thick a part that stands on its other face may be anywhere, for what it goes into. */
   z.strictObject({ thickness_within: z.strictObject({ part: z.string(), feature: z.string(), from: limit, to: limit }).refine((r) => r.from < r.to, 'The thinnest comes first') }),
+  /**
+   * Parts in a row between two others. `between` is the room there is, from one hole to another, and each entry of `less`
+   * takes up some of it, so many times: either its thickness, or from a hole to a side, by its datum letter, or to another
+   * hole. What is left in the end has to be at least `from` and at most `to`.
+   */
+  z.strictObject({ leaves_room: z.strictObject({ between: reaches, less: z.array(z.union([reaches, z.strictObject({ part: z.string(), across: z.string(), times: count.default(1) })])).min(1), from: z.number().nonnegative(), to: limit }).refine((r) => r.from < r.to, 'The least room comes first') }),
   z.strictObject({
     max_step: z.strictObject({
       part: z.string(), against: z.string(), feature: z.string(),
@@ -199,8 +210,8 @@ const requirement = z.union([
 const sampling = { seed: z.number().int(), count: count.default(2000) }
 const spread = z.number().nonnegative()
 const batch = z.discriminatedUnion('kind', [
-  /** With `after`, another bore of the part is made first and this one from there. */
-  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread, after: z.strictObject({ feature: z.string(), size: range, location_spread: spread, tilt_spread: spread }).optional() }),
+  /** With `after`, another bore of the part is made first and this one from there. With `side`, so is a side that it could be measured from. */
+  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread, after: z.strictObject({ feature: z.string(), size: range, location_spread: spread, tilt_spread: spread }).optional(), side: z.strictObject({ feature: z.string(), spread }).optional() }),
   z.strictObject({ kind: z.literal('pin'), ...sampling, size: range, bend_spread: spread.default(0), lean_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('slab'), ...sampling, size: range, bend_spread: spread.default(0), tilt_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('edge'), ...sampling, offset_mean: z.number().default(0), offset_spread: spread, waviness: spread }),
@@ -210,25 +221,33 @@ const batch = z.discriminatedUnion('kind', [
 const featureName = z.string().min(1)
 
 /**
- * A puzzle file. Most puzzles give the player one feature of a part, and then every answer and the batch are about that
- * one. With several features in `player`, each answer and the batch say which one they are about: `neck: { ... }`.
+ * What is the player's: one feature of a part, or several of them, and what there is to put on it.
  */
-const fileOf = <Feature extends z.ZodType, Drawn extends z.ZodType, Batch extends z.ZodType>(feature: Feature, drawn: Drawn, batches: Batch) => z.strictObject({
+const owned = <Feature extends z.ZodType>(feature: Feature) => z.strictObject({
+  part: z.string(), feature,
+  /** The symbols they may use. None, where the size limits are all there is to set. */
+  tools: z.array(characteristic),
+  /** Whether the player also sets the size limits. The part's own limits are then only where they start. */
+  sets_size: z.boolean().optional(),
+})
+/** For one part there can also be one thing alone that the player can change, where the rest of the frame is agreed already. It then needs `starts_from`. */
+const onePart = <Feature extends z.ZodType>(feature: Feature) => owned(feature).extend({ only: z.literal('datums').optional() })
+  .refine((p) => !p.only || (p.tools.length === 1 && !p.sets_size), 'Where only the datums can be changed, there is one tool and no size to set')
+const severalParts = z.array(owned(featureName)).min(2)
+
+/**
+ * A puzzle file. Most puzzles give the player one feature of a part, and then every answer and the batch are about that
+ * one. With several features in `player`, or a list of several parts, each answer and the batch say which feature they are
+ * about: `neck: { ... }`.
+ */
+const fileOf = <Player extends z.ZodType, Drawn extends z.ZodType, Batch extends z.ZodType>(player: Player, drawn: Drawn, batches: Batch) => z.strictObject({
   id: z.string().regex(/^p\d{2}-[a-z0-9-]+$/),
   title: z.string().min(1),
   standard: z.literal('ASME-Y14.5-2018'),
   teaches: z.array(z.string()).min(1),
   brief: z.string().min(1).max(200),
   parts: z.record(z.string(), part),
-  player: z.strictObject({
-    part: z.string(), feature,
-    /** The symbols they may use. None, where the size limits are all there is to set. */
-    tools: z.array(characteristic),
-    /** Whether the player also sets the size limits. The part's own limits are then only where they start. */
-    sets_size: z.boolean().optional(),
-    /** The one thing the player can change, where the rest of the frame is agreed already. It then needs `starts_from`. */
-    only: z.literal('datums').optional(),
-  }).refine((p) => !p.only || (p.tools.length === 1 && !p.sets_size), 'Where only the datums can be changed, there is one tool and no size to set'),
+  player,
   must_hold: z.array(requirement).min(1),
   machine: machine.optional(),
   batch: batches,
@@ -253,16 +272,20 @@ const fileOf = <Feature extends z.ZodType, Drawn extends z.ZodType, Batch extend
     rule: z.string().optional(),
   })).min(1),
   hints: z.array(z.string()).default([]),
-}).refine(({ player, quotes }) => player.tools.length > 0 || player.sets_size || quotes, 'The player needs a tool, the size limits to set, or quotes to choose from')
+})
 
-const oneFeature = fileOf(featureName, answer, batch)
-const severalFeatures = fileOf(z.array(featureName).min(2), z.record(featureName, answer), z.record(featureName, batch))
+const [byFeature, batches] = [z.record(featureName, answer), z.record(featureName, batch)]
+const oneFeature = fileOf(onePart(featureName), answer, batch)
+const severalFeatures = fileOf(onePart(z.array(featureName).min(2)), byFeature, batches)
+const parts = fileOf(severalParts, byFeature, batches)
 
 /** Reads the values in a puzzle file. Throws a `ZodError` if anything in it is missing or misspelled. */
-export const readFile = (values: unknown): PuzzleFile => (isSeveral(values) ? severalFeatures : oneFeature).parse(values)
-const isSeveral = (values: unknown): boolean => z.object({ player: z.object({ feature: z.array(z.unknown()) }) }).safeParse(values).success
+export const readFile = (values: unknown): PuzzleFile => (has(values, z.array(z.unknown())) ? parts : has(values, z.object({ feature: z.array(z.unknown()) })) ? severalFeatures : oneFeature).parse(values)
+const has = (values: unknown, player: z.ZodType): boolean => z.object({ player }).safeParse(values).success
 
-export type PuzzleFile = z.output<typeof oneFeature> | z.output<typeof severalFeatures>
+export type PuzzleFile = z.output<typeof oneFeature> | z.output<typeof severalFeatures> | z.output<typeof parts>
+/** What the player may put on one of their features, and the part that it is on. */
+export type Own = { part: string; feature: string; tools: readonly z.output<typeof characteristic>[]; sets_size?: boolean | undefined }
 /** What the player has put on one feature. */
 export type Answer = z.output<typeof answer>
 /** The same for every feature that is theirs, by its name. */

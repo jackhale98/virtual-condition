@@ -1,5 +1,5 @@
 import { type Control, controlsOn, type CylinderPattern, type Part, type SizeLimits, type Vec2 } from '../engine'
-import { layersOf, outlineOf } from '../parts/built'
+import { layersOf, openingsOf, outlineOf } from '../parts/built'
 import { type FrameShape, frameShape } from './cells'
 import { formatAbout, formatLimits, formatMm } from './format'
 import { textWidth } from './glyphs'
@@ -24,8 +24,12 @@ export type BuiltLayout = {
   outlines: Vec2[][]
   steps: Box[]
   holes: BuiltHole[]
+  /** Holes that only have to be there, so they have no callout. */
+  open: { at: Vec2; radius: number }[]
   hidden: Vec2[][]
   centers: Vec2[][]
+  /** Lines that carry a side on to its letter. */
+  extensions: Vec2[][]
   basics: BuiltBasic[]
   sizes: PlacedSize[]
   datums: PlacedDatum[]
@@ -50,6 +54,10 @@ const ZOOMS = [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64]
 /** The views may shrink this far to make room for the callouts, before the whole sheet does. */
 const SHRINK = [1, 0.86, 0.72, 0.6]
 const LEAST = 104
+/** Pixels per mm at the most, so that a small part does not fill the sheet. */
+const LARGEST = 3.4
+/** A view lower than this has no room for a letter and a dimension on its end. */
+const FLAT = 60
 const CLEAN = [1, 0.88, 0.76, 0.66]
 
 /** Places the views of a part made from pieces, and all its callouts, on a sheet of this size. */
@@ -64,7 +72,7 @@ export function layoutBuilt(part: Part, width: number, height: number, own?: str
     if (made) break
   }
   // A drawing that is hard to read can still be made larger by hand. One that is not there cannot.
-  for (let zoom = 0.58; !made && zoom > 0.05; zoom *= 0.9) for (const shrink of SHRINK) made ??= layoutAt(part, width / zoom, height / zoom, { own, shrink, least: 60, tidy: 'loose' })
+  for (let zoom = 0.61; !made && zoom > 0.05; zoom *= 0.95) for (const shrink of SHRINK) made ??= layoutAt(part, width / zoom, height / zoom, { own, shrink, least: 60, tidy: 'loose' })
   if (!made) throw new Error(`There is no room for the drawing of ${part.id} on a sheet of ${width} × ${height}`)
   return made
 }
@@ -85,12 +93,19 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
   // Rows of dimensions stand below and to the left, the nearest first.
   const [rowsX, rowsY] = [0, 1].map((k) => [...new Set(centers.map((c) => c[k as 0 | 1]))].sort((a, b) => a - b)) as [number[], number[]]
   const [LEFT, BOTTOM] = [16 + 42 * rowsY.length, 10 + 31 * rowsX.length]
-  const [BETWEEN, TOP, RIGHT] = [44, 44, DATUM_SIZE + 6]
+  /** The side across from the long one, where that is a datum too. A basic dimension beside the view says how far away it is. */
+  const long = part.features.find((f) => f.kind === 'plane' && f.normal === 'y')?.id ?? ''
+  const behind = part.features.find((f) => f.kind === 'plane' && f.behind === long)?.id
+  const [BETWEEN, TOP, RIGHT] = [behind === undefined ? 44 : 64, 44, DATUM_SIZE + 6]
   const room = Math.min((height - BOTTOM - TOP) / up, (width - LEFT - BETWEEN - RIGHT) / (across + depth))
-  const scale = Math.min(room, 3.4) * shrink
-  if (up * scale < Math.min(least, up * room)) return undefined
+  const most = Math.min(room, LARGEST)
+  const scale = most * shrink
+  // A long and narrow part is never high, however large it is drawn. It may still make some room.
+  if (up * scale < Math.min(least, up * most * (up < 0.3 * across ? 0.7 : 1))) return undefined
   const [w, h] = [across * scale, up * scale]
-  const floor = height - BOTTOM - (height - BOTTOM - TOP - h) * 0.12
+  const above = height - BOTTOM - TOP - h
+  // Low on the sheet, so that there is room for callouts above it. A flat part leaves so much that it would look lost there.
+  const floor = height - BOTTOM - above * (above > 2 * h ? 0.36 : 0.12)
   const front: Box = { x: LEFT + (width - LEFT - BETWEEN - RIGHT - w - depth * scale) * 0.12, y: floor - h, width: w, height: h }
   const side: Box = { x: front.x + w + BETWEEN + (width - RIGHT - front.x - w - BETWEEN - depth * scale) * 0.3, y: floor - h, width: depth * scale, height: h }
   const onFront = ([x, y]: Vec2): Vec2 => [front.x + x * scale, floor - y * scale]
@@ -116,14 +131,18 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
     return both.filter(({ upright }) => (upright ? nearest(1, 0) : nearest(0, 1)))
   })
   const letter = (feature: string) => part.datumFeatures.find((d) => d.feature === feature)?.letter
-  const plane = (normal: 'x' | 'y' | 'z') => part.features.find((f) => f.kind === 'plane' && f.normal === normal)?.id ?? ''
-  const [face, long, end] = [plane('z'), plane('y'), plane('x')]
+  const plane = (normal: 'x' | 'z') => part.features.find((f) => f.kind === 'plane' && f.normal === normal)?.id ?? ''
+  const [face, end] = [plane('z'), plane('x')]
+  if (behind !== undefined) basics.push({ name: 'across to behind', from: [front.x + w, front.y], to: [front.x + w, floor], at: front.x + w + 24, text: formatMm(up), upright: true })
   // Past the last dimension, where the side is still straight.
   const [pastX, pastY] = [(rowsX.at(-1) ?? 0) * scale, (rowsY.at(-1) ?? 0) * scale]
+  // On a flat part there is no room on the end itself, beside its dimension. Its letter goes on a line that carries it on.
+  const carried = h < FLAT
   const datums = [
     { letter: letter(long), at: [front.x + Math.min(w - 16, Math.max(pastX + 20, w * 0.84)), floor] as Vec2, toward: 'down' as const },
-    { letter: letter(end), at: [front.x, floor - Math.min(h - 13, pastY + 17)] as Vec2, toward: 'left' as const },
+    { letter: letter(end), at: [front.x, carried ? front.y - 19 : floor - Math.min(h - 13, pastY + 17)] as Vec2, toward: 'left' as const },
     { letter: letter(face), at: [side.x + side.width, floor - h * 0.5] as Vec2, toward: 'right' as const },
+    { letter: behind && letter(behind), at: [front.x + Math.min(w - 16, w * 0.84), front.y] as Vec2, toward: 'up' as const },
   ].flatMap((d): PlacedDatum[] => (d.letter ? [{ ...d, letter: d.letter }] : []))
   const sizes = sizeRow(front.y, text, [{ name: 'thickness', from: side.x, to: side.x + side.width, limits: thickness }], front.x + w + 6, width - 4)
   const basicBox = ({ from, to, at, text: words, upright }: BuiltBasic): Box => {
@@ -155,6 +174,7 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
   const faces = [
     ...flat(long, straight([front.x + w * 0.1, floor], [front.x + w * 0.72, floor], [0, 1])),
     ...flat(end, straight([front.x, floor - h * 0.95], [front.x, floor - h * 0.3], [-1, 0])),
+    ...(behind === undefined ? [] : flat(behind, straight([front.x + w * 0.1, front.y], [front.x + w * 0.72, front.y], [0, -1]))),
     ...flat(face, straight([side.x + side.width, floor - h * 0.92], [side.x + side.width, floor - h * 0.08], [1, 0])),
   ]
   const general = part.controls.find((c) => part.features.some((f) => f.kind === 'edge' && f.id === c.target.feature))
@@ -172,6 +192,7 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
   const lines: Box[] = [
     { x: front.x, y: floor, width: Math.max(...rowsX) * scale + 6, height: BOTTOM - 6 },
     { x: front.x - LEFT + 6, y: floor - pastY - 6, width: LEFT - 6, height: pastY + 6 },
+    ...sizes.map(({ from, to, at }) => ({ x: from, y: at - 8, width: to - from, height: side.y - at + 8 })),
   ]
   const placed = placeBlocks(blocks, {
     width, height, views: [front, side], lines, words: Object.values(fixed),
@@ -209,8 +230,9 @@ function layoutAt(part: Part, width: number, height: number, { own, shrink, leas
   const cross = ([x, y]: Vec2, r: number): Vec2[][] => [[[x - r, y], [x + r, y]], [[x, y - r], [x, y + r]]]
   const [near, far] = [side.x, side.x + side.width]
   return {
-    width, height, text, scale, front, side, outlines: outlines.map((o) => o.map(onFront)), steps, holes: drawn, basics, sizes, datums, locked, boxes, leads: placed.leads,
+    width, height, text, scale, front, side, outlines: outlines.map((o) => o.map(onFront)), steps, holes: drawn, open: openingsOf(part).map(({ at, radius }) => ({ at: onFront(at), radius: radius * scale })), basics, sizes, datums, locked, boxes, leads: placed.leads,
     note,
+    extensions: carried && letter(end) ? [[[front.x, front.y - 3], [front.x, front.y - 30]]] : [],
     hidden: drawn.flatMap(({ at: [, y], radius }) => [-radius, radius].map((by): Vec2[] => [[near, y + by], [far, y + by]])),
     centers: drawn.flatMap(({ at, radius }): Vec2[][] => [...cross(at, radius + 8), [[near - 8, at[1]], [far + 8, at[1]]]]),
   }

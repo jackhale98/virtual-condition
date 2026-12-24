@@ -1,0 +1,129 @@
+id: p17-battery-module
+title: Battery module
+standard: ASME-Y14.5-2018
+teaches: [adding-up-a-row, envelope-rule]
+brief: Twelve cells stand between two end plates. Sometimes the last cell won't go in, and sometimes they rattle. Set limits for the cells and place the holes in the plates.
+
+parts:
+  cell:
+    use: built
+    # The player sets these limits. This is only where they start.
+    thickness: [25.8, 26.2]
+    profile: 0.6
+    layers:
+      - { corners: [[0, 0, 3], [148, 0, 3], [148, 96, 3], [0, 96, 3]] }
+      # The two terminals.
+      - { corners: [[22, 95, 0], [46, 95, 0], [46, 101, 0], [22, 101, 0]], from: 7, to: 19 }
+      - { corners: [[102, 95, 0], [126, 95, 0], [126, 101, 0], [102, 101, 0]], from: 7, to: 19 }
+    face: {}
+  end-plate:
+    use: built
+    # It stands on face A, with side D against the cells. Side B is on the outside of the module.
+    letters: { face: A, long: D, end: C }
+    behind: { letter: B, profile: 0.4 }
+    thickness: [103.8, 104.2]
+    profile: 0.6
+    layers:
+      - { corners: [[0, 0, 0], [148, 0, 0], [148, 24, 5], [0, 24, 5]] }
+    bores:
+      bolt-hole: { at: [74, 12], size: [12, 12.1] }
+    openings:
+      # They only make it lighter.
+      - { at: [26, 12], size: 12 }
+      - { at: [50, 12], size: 12 }
+      - { at: [98, 12], size: 12 }
+      - { at: [122, 12], size: 12 }
+  cooling-plate:
+    use: built
+    thickness: [11.9, 12.1]
+    profile: 0.8
+    layers:
+      - { corners: [[0, 0, 0], [401, 0, 8], [401, 160, 8], [0, 160, 8]] }
+    bores:
+      left: { at: [32, 80], size: [12, 12.02], controls: { position: { value: 0.1, datums: [A, B, C] } } }
+      right: { at: [369, 80], size: [12, 12.02], controls: { position: { value: 0.1, datums: [A, B, C] } } }
+
+# Two parts are the player's, and each has something else to set.
+player:
+  - { part: cell, feature: face, tools: [], sets_size: true }
+  - { part: end-plate, feature: bolt-hole, tools: [position, perpendicularity] }
+
+must_hold:
+  # What is left of the room between the end plates once all the cells stand in it.
+  - leaves_room:
+      between: { part: cooling-plate, from: left, to: right }
+      less:
+        - { part: end-plate, from: bolt-hole, to: D, times: 2 }
+        - { part: cell, across: face, times: 12 }
+      from: 0
+      to: 2
+machine: { use: battery-module, cells_vary: 0.1 }
+
+# Simulated modules used for the score, each with twelve cells and two end plates of its own.
+# An assumption for the game, not real process data. Spreads are one standard deviation, in mm.
+batch:
+  face: { kind: slab, seed: 17, count: 400, size: [25.955, 26.045], bend_spread: 0.001, tilt_spread: 0.002 }
+  bolt-hole: { kind: cylinders, seed: 18, count: 400, size: [12.02, 12.08], location_spread: 0.04, tilt_spread: 0.008, side: { feature: behind, spread: 0.06 } }
+
+reference:
+  face: { size: [25.95, 26.05] }
+  bolt-hole: { position: { value: 0.3, datums: [A, D, C] } }
+
+# margin is how much more, or less, room there could be. Negative means that a cell stays out, or that they rattle.
+expect:
+  # The hole is placed from the outside of the plate, so how thick the plate is counts too, twice.
+  - answer:
+      face: { size: [25.95, 26.05] }
+      bolt-hole: { position: { value: 0.3, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.4
+  # A tight hole does not make up for that.
+  - answer:
+      face: { size: [25.95, 26.05] }
+      bolt-hole: { position: { value: 0.05, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.15
+  # All that is left, given to each of the two plates.
+  - answer:
+      face: { size: [25.95, 26.05] }
+      bolt-hole: { position: { value: 0.6, datums: [A, D, C] } }
+    outcome: jams
+    margin: -0.3
+  # Limits that look tight for one cell add up to more than all the room there is.
+  - answer:
+      face: { size: [25.9, 26.1] }
+      bolt-hole: { position: { value: 0.3, datums: [A, D, C] } }
+    outcome: jams
+    margin: -0.6
+  # The same share for all fourteen parts. The holes are held tighter than the drill holds them, and the cells looser than they need.
+  - answer:
+      face: { size: [25.936, 26.064] }
+      bolt-hole: { position: { value: 0.128, datums: [A, D, C] } }
+    outcome: wasteful
+    margin: 0.004
+  - answer:
+      face: { size: [25.97, 26.03] }
+      bolt-hole: { position: { value: 0.3, datums: [A, D, C] } }
+    outcome: wasteful
+    margin: 0.24
+  - answer:
+      face: { size: [25.95, 26.05] }
+      bolt-hole: { position: { value: 0.2, modifier: M, datums: [A, D, C] } }
+    outcome: solved
+    margin: 0
+  - answer:
+      face: { size: [25.95, 26.05] }
+      bolt-hole: { position: { value: 0.3, datums: [A, D] } }
+    outcome: sent-back
+    rule: uncontrolled
+  # Square to the base, but it could be anywhere.
+  - answer:
+      face: { size: [25.95, 26.05] }
+      bolt-hole: { perpendicularity: { value: 0.1, datums: [A] } }
+    outcome: sent-back
+    rule: uncontrolled
+
+hints:
+  - Start from the sheet of the module. How far apart are the insides of the two end plates when everything is perfect, and what do twelve cells leave of that?
+  - Whatever a cell may be off by counts twelve times. Work out what the cells take of the room first, then the base, and see what is left for the two plates.
+  - Follow the row from hole to hole. Which side of an end plate do the cells touch, and which side does your frame measure from?

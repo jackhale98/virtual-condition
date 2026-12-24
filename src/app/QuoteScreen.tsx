@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Part, Verdict } from '../engine'
+import type { Verdict } from '../engine'
 import { formatMm } from '../drawing/format'
 import { isKit } from '../parts/machines'
 import { answerToPart, type Quote } from '../puzzle/load'
@@ -97,17 +97,17 @@ export function QuoteScreen({ entry, quotes }: { entry: Entry; quotes: readonly 
     setFrom(ordered.from)
     setSheet(`quote-${ordered.from}`)
     setShop({ at: 'judging' })
-    judge(drawing, (verdict) => {
+    judge([drawing], (verdict) => {
       const { outcome, margin, score } = verdict
       const { solved: proven } = orderNote(puzzle, act, order, verdict)
-      setShop({ at: 'back', drawing, verdict })
+      setShop({ at: 'back', drawings: [drawing], verdict })
       const said = JSON.stringify(order)
       setTries((old) => [...old.filter((t) => JSON.stringify(t.order) !== said), { answer: ordered.answer, outcome, order, ...(outcome === 'solved' && { proven }), ...(margin !== undefined && { margin }), ...(score !== undefined && { score }) }].slice(-20))
       if (proven) setSolved(true)
       if (arrangement === 'phone') turnTo('bench')
     }, (message) => { setShop({ at: 'broken', message }) })
   }
-  const noteOf = useCallback(({ verdict }: { drawing: Part; verdict: Verdict }) => orderNote(puzzle, act, order, verdict).note, [puzzle, act, order])
+  const noteOf = useCallback(({ verdict }: { verdict: Verdict }) => orderNote(puzzle, act, order, verdict).note, [puzzle, act, order])
   const show = useShow(act, shop, desk, calm, noteOf)
   const { result, film, note } = show
   const right = result && orderNote(puzzle, act, order, result.verdict).solved

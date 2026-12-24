@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, roundPart, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
-import type { BoreExample, BoresExample, EdgeExample, HalvesExample, HolesExample, OrderExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, roundPart, rowBlock, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, HalvesExample, HolesExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { CRADLE } from '../../parts/halves'
 import { edgeMiddle, edgeZone } from '../../stage/edge-example'
@@ -23,6 +23,8 @@ import { seatsOf, usualMount } from './mount-live'
 import { orderWords } from './mount-words'
 import { plugPlan, plugShapeFor, plugSliders, usualPlug } from './plug'
 import { plugExampleWords } from './plug-words'
+import { rowStanding } from './row-live'
+import { rowExampleWords } from './row-words'
 import { screwPlan, screwShapeFor, usualScrews } from './screws'
 import { mostOff } from './screws-live'
 import { screwExampleWords } from './screws-words'
@@ -47,7 +49,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -197,6 +199,22 @@ function halvesOn(example: HalvesExample): Example {
       return {
         part, slider: { kind: 'part', ...(depth as Slider) }, words: shellsExampleWords(offset, { size: around.max, ...closing(plan, offset, around.max) }, play),
         scene: { kind: 'shells', plan, shape, mode: 'live', part, feature: CRADLE, made, view: 'closed', alone: true },
+      }
+    },
+  }
+}
+
+function rowOn({ row: { size, count, room }, ...example }: RowExample): Example {
+  const part = rowBlock({ row: { size, count, room }, ...example })
+  const { plan, shape, made } = rowStanding(part, size, count, { from: room.min, to: room.max })
+  return {
+    feature: 'face', modifiers: false, start: { value: (size.min + size.max) / 2, modifier: undefined },
+    show(value) {
+      const row = made(value)
+      return {
+        part, words: rowExampleWords(row, 'block', plan.room),
+        slider: { kind: 'part', key: 'size', label: 'Every block, as made', value, ...size, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: value.toFixed(2) },
+        scene: { kind: 'row', plan: { row: plan }, mode: 'live', part, feature: 'face', made: { size: value }, view: 'row', shape, row, loose: false },
       }
     },
   }

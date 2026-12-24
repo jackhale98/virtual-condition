@@ -44,7 +44,7 @@ describe('a part made from pieces that lies on its back', () => {
   it('has few enough triangles to follow a slider', () => { expect(flexible(pieces, 45).body.getAttribute('position').count).toBeLessThan(200_000) })
 
   it('lies the way its drawing shows it: side B toward the viewer, and side C on the left', () => {
-    const on = lieDown([160, 92])
+    const on = lieDown({ size: [160, 92] })
     expect(on([80, 46]).map((n) => Math.abs(n) < 1e-9)).toEqual([true, true])
     expect(on([160, 0])).toEqual(onBench([80, -46]))
     expect(edgeOf(pieces).length).toBeGreaterThan(60)

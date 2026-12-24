@@ -4,10 +4,10 @@ import { EPSILON } from './conform'
 
 export type ProfileFrame = Pick<Segment, 'value' | 'unequal'>
 
-/** Would inspection accept this edge? The part is held by all of its seating datums, so the zone is fixed. */
-export function inspectEdge(frame: ProfileFrame, offsets: EdgeState): boolean {
+/** Would inspection accept this edge? The part is held by all of its seating datums, so the zone is fixed. `slack` is only there for rounding. */
+export function inspectEdge(frame: ProfileFrame, offsets: EdgeState, slack = EPSILON): boolean {
   const { outside, inside } = profileZone(frame)
-  return offsets.every((d) => d <= outside + EPSILON && d >= -inside - EPSILON)
+  return offsets.every((d) => d <= outside + slack && d >= -inside - slack)
 }
 
 /** Distance left before the step between two edges reaches a limit. Both parts sit on the same stops. */

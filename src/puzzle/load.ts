@@ -1,21 +1,23 @@
 import { parse } from 'yaml'
 import { profileZone, shellWorks } from '../engine'
-import type { BatchSpec, Characteristic, Control, CylinderPattern, Features, Opening, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
+import type { BatchSpec, ChainLink, Characteristic, Control, CylinderPattern, Features, Layer, Opening, Owned, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
-import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, type Machine, reactorKit } from '../parts/machines'
+import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, type Machine, moduleKit, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { pressureRail, railOf } from '../parts/rails'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings, steppedOf, steppedShaft } from '../parts/shafts'
-import { drawnOn } from './answers'
-import { type Answer, type Drawn, framesOf, type PuzzleFile, readFile } from './schema'
+import { drawnOn, featuresOf } from './answers'
+import { type Answer, type Drawn, framesOf, type Own, type PuzzleFile, readFile } from './schema'
 
 export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'hints'> & {
-  /** What the player has to work with. Which part and which features are theirs is in `problem`. */
-  player: Pick<PuzzleFile['player'], 'tools' | 'sets_size' | 'only'>
+  /** What the player has to work with, on whichever of their features. */
+  player: { tools: Own['tools']; sets_size?: boolean | undefined; only?: 'datums' | undefined }
+  /** The same for each of their features by itself, and the part that it is on. */
+  own: readonly Own[]
   reference: Drawn
   expect: readonly (Omit<PuzzleFile['expect'][number], 'answer'> & { answer: Drawn })[]
   problem: Problem
@@ -62,10 +64,10 @@ export function toControls(answer: Answer, feature: string): Control[] {
 function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
   switch (spec.use) {
     case 'built': {
-      const { thickness, letters, layers, profile, openings, face } = spec
+      const { thickness, letters, layers, profile, openings, face, behind } = spec
       const top = (thickness.min + thickness.max) / 2
       return builtPart({
-        id, thickness, letters, profile, layers: layers.map((l) => ({ ...l, to: l.to ?? top })),
+        id, thickness, letters, behind, profile, layers: layers.map((l) => ({ ...l, to: l.to ?? top })),
         bores: Object.entries(spec.bores).map(([bore, { at, size, datum, controls }]) => ({ id: bore, at, size, datum, controls: toControls(controls ?? {}, bore) })),
         openings: openings?.map(({ size, to = top, ...o }) => ({ ...o, radius: size / 2, to })), face: face && toControls(face.controls ?? {}, 'face'),
       })
@@ -123,7 +125,22 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
   }
 }
 
-function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
+/** A link of a row. A side goes by its datum letter in the file, and by its feature everywhere else. */
+function toLink(spec: Extract<PuzzleFile['must_hold'][number], { leaves_room: unknown }>['leaves_room']['less'][number], parts: readonly Part[], gives: boolean): ChainLink {
+  const { part, times } = spec
+  const own = parts.find((p) => p.id === part)
+  if (!own) throw new Error(`There is no part called "${part}" to go in the row`)
+  if ('across' in spec) return { part, across: spec.across, times, gives }
+  const to = own.features.find((f) => f.id === spec.to)?.id ?? own.datumFeatures.find((d) => d.letter === spec.to)?.feature
+  if (to === undefined) throw new Error(`The ${part} has no hole called ${spec.to}, and no side with that letter`)
+  return { part, from: spec.from, to, times, gives }
+}
+
+function toRequirement(spec: PuzzleFile['must_hold'][number], parts: readonly Part[]): Requirement {
+  if ('leaves_room' in spec) {
+    const { between, less, from, to } = spec.leaves_room
+    return { type: 'leaves-room', links: [toLink(between, parts, true), ...less.map((l) => toLink(l, parts, false))], from, to }
+  }
   if ('lines_up' in spec) return { type: 'lines-up', ...spec.lines_up }
   if ('aims_at' in spec) return { type: 'aims-at', part: spec.aims_at.part, feature: spec.aims_at.feature, distance: spec.aims_at.distance, limit: spec.aims_at.within }
   if ('closes_on' in spec) return { type: 'closes-on', ...spec.closes_on }
@@ -148,7 +165,7 @@ function toBatch(spec: OneBatch): BatchSpec {
   switch (spec.kind) {
     case 'cylinders':
       return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread,
-        ...(spec.after && { after: { feature: spec.after.feature, size: spec.after.size, locationSpread: spec.after.location_spread, tiltSpread: spec.after.tilt_spread } }) }
+        ...(spec.after && { after: { feature: spec.after.feature, size: spec.after.size, locationSpread: spec.after.location_spread, tiltSpread: spec.after.tilt_spread } }), ...(spec.side && { side: spec.side }) }
     case 'pin':
       return { kind: spec.kind, seed, count, size: spec.size, bendSpread: spec.bend_spread, leanSpread: spec.lean_spread }
     case 'slab':
@@ -262,6 +279,23 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
         cut: cutAcross(mount, y).map(({ x: [a, b], z }) => ({ u: [x - b, x - a], z })),
       })
     }
+    case 'battery-module': {
+      const row = needs.flatMap((r) => ('leaves_room' in r ? [r.leaves_room] : []))[0]
+      const [stands, fills] = [row?.less.flatMap((l) => ('across' in l ? [] : [l]))[0], row?.less.flatMap((l) => ('across' in l ? [l] : []))[0]]
+      const [under, plate, cell] = [row?.between.part, stands?.part, fills?.part].map((id) => parts.find((p) => p.id === id))
+      const hole = (part: Part | undefined, id: string | undefined) => part?.features.find((f): f is CylinderPattern => f.id === id && f.kind === 'cylinders')
+      const [first, last, own] = [hole(under, row?.between.from), hole(under, row?.between.to), hole(plate, stands?.from)]
+      const [body, outline, shape] = [under, plate, cell].map((p) => (p ? layersOf(p) ?? [] : [])) as [readonly Layer[], readonly Layer[], readonly Layer[]]
+      if (!row || row.less.length !== 2 || stands?.times !== 2 || !fills || !under?.thickness || !plate?.thickness || !cell?.thickness || !first || !last || !own || !body[0] || !outline[0] || !shape[0]) throw new Error('A battery module needs leaves_room between two holes of a built base, less two built end plates and any number of built cells')
+      const most = (layer: Layer, k: 0 | 1) => Math.max(...outlineOf(layer).map((p) => p[k]))
+      const [[ax, ay] = [0, 0], [bx, by] = [0, 0], [x, y] = [0, 0]] = [first.centers[0], last.centers[0], own.centers[0]]
+      const [deep, tall] = [most(shape[0], 0), most(shape[0], 1)]
+      return moduleKit({
+        base: { size: [most(body[0], 0), most(body[0], 1)], high: 2 * half(under.thickness), holes: Math.hypot(bx - ax, by - ay) },
+        plate: { outline: outlineOf(outline[0]).map(([a, b]): Vec2 => [y - b, a - x]), high: 2 * half(plate.thickness), hole: 2 * half(own.size) },
+        cell: { thick: 2 * half(cell.thickness), deep, high: tall, tip: Math.max(...shape.map((l) => most(l, 1))) }, count: fills.times, room: { from: row.from, to: row.to }, vary: spec.cells_vary,
+      })
+    }
     case 'aileron': {
       const row = needs.flatMap((r) => ('lines_up' in r ? [r.lines_up] : []))[0]
       const bracket = parts.find((p) => p.id === row?.part)
@@ -296,8 +330,8 @@ function toGears(spec: Extract<MachineSpec, { use: 'gear-pair' }>, parts: readon
   return { ...spec, distance, limit: need.limit, bearing: { min: from.size.min, max: from.size.min }, bores: [need.from, need.to] }
 }
 
-/** The player's part as it is before they start. */
-function blankPart({ parts, player }: Pick<Problem, 'parts' | 'player'>): Part {
+/** One of the player's parts as it is before they start. */
+function blankPart(parts: readonly Part[], player: Owned): Part {
   const blank = parts.find((p) => p.id === player.part)
   const lost = player.features.find((f) => !blank?.features.some((other) => other.id === f))
   if (!blank || lost !== undefined) throw new Error(`The player's feature "${player.part}/${lost ?? player.features[0]}" is not in the parts list`)
@@ -363,13 +397,16 @@ function sortable(rejects: readonly number[], parts: readonly Part[], { must_hol
   if (rejects.every(best) || !rejects.some(best)) throw new Error('Some of the rejects have to be good, and some of them bad')
 }
 
-/** The features that are the player's. */
-function featuresOf({ feature }: PuzzleFile['player']): Features {
-  const [first, ...others] = typeof feature === 'string' ? [feature] : feature
+function listed([first, ...others]: readonly string[]): Features {
   if (first === undefined) throw new Error('The player needs a feature')
-  const twice = [first, ...others].find((f, i, all) => all.indexOf(f) !== i)
-  if (twice !== undefined) throw new Error(`The player has ${twice} twice`)
   return [first, ...others]
+}
+
+/** The parts that are the player's, with the features of each, in the order of the file. */
+function ownedIn(own: readonly Own[]): Owned[] {
+  const twice = own.find((o, i) => own.findIndex((other) => other.feature === o.feature) !== i)
+  if (twice) throw new Error(`The player has ${twice.feature} twice`)
+  return [...new Set(own.map((o) => o.part))].map((part) => ({ part, features: listed(own.filter((o) => o.part === part).map((o) => o.feature)) }))
 }
 
 /** A batch for each of the player's features. */
@@ -384,19 +421,24 @@ function toBatches(batch: PuzzleFile['batch'], features: Features): Problem['bat
 export function loadPuzzle(text: string): Puzzle {
   const file = readFile(parse(text))
   const { id, title, teaches, brief, hints, must_hold, rejects } = file
-  const { part, tools, sets_size, only } = file.player
-  const features = featuresOf(file.player)
+  const own = Array.isArray(file.player) ? file.player : (typeof file.player.feature === 'string' ? [file.player.feature] : file.player.feature).map((feature): Own => ({ ...file.player as Own, feature }))
+  const only = Array.isArray(file.player) ? undefined : file.player.only
+  const [player, ...also] = ownedIn(own)
+  if (!player) throw new Error('The player needs a feature')
+  const { part } = player
+  const features = featuresOf({ player, also })
+  if (!file.quotes && own.some((o) => !o.tools.length && !o.sets_size)) throw new Error('The player needs a tool, the size limits to set, or quotes to choose from')
+  const [tools, sets_size] = [[...new Set(own.flatMap((o) => o.tools))], own.some((o) => o.sets_size)]
   const drawn = (answer: Answer | Drawn) => drawnOn(features, answer)
   const parts = Object.entries(file.parts).map(([name, spec]) => buildPart(name, spec))
-  const player = { part, features }
-  const blank = blankPart({ parts, player })
-  if (sets_size && blank.features.some((f) => features.includes(f.id) && f.kind !== 'cylinders' && f.kind !== 'slab')) {
+  const [blank, ...blanks] = [player, ...also].map((o) => blankPart(parts, o)) as [Part, ...Part[]]
+  if (own.some((o) => o.sets_size && [blank, ...blanks].find((p) => p.id === o.part)?.features.some((f) => o.feature === f.id && f.kind !== 'cylinders' && f.kind !== 'slab'))) {
     throw new Error('The player can only set the size limits of something round, or a thickness')
   }
   const startsFrom = file.starts_from && drawn(file.starts_from)
   const quotes = file.quotes?.map((q) => ({ from: q.from, answer: drawn(q.answer) }))
   const whole: Whole = {
-    must_hold, part, player: { tools, sets_size, only }, reference: drawn(file.reference), expect: file.expect.map((e) => ({ ...e, answer: drawn(e.answer) })),
+    must_hold, part, player: { tools, ...(sets_size && { sets_size }), only }, reference: drawn(file.reference), expect: file.expect.map((e) => ({ ...e, answer: drawn(e.answer) })),
     ...(startsFrom && { startsFrom }),
   }
   const nothing = features.length > 1 ? features.find((f) => !Object.keys(whole.reference[f] ?? {}).length) : undefined
@@ -413,7 +455,7 @@ export function loadPuzzle(text: string): Puzzle {
   const mate = (machine && !isKit(machine) ? { 'gear-pair': 'gears', 'cordless-drill': 'motor' }[machine.use] : undefined) ?? pin ?? other ?? against ?? 'pin'
   const { reference, expect } = whole
   return {
-    id, title, teaches, brief, hints, player: whole.player, reference, expect,
+    id, title, teaches, brief, hints, player: whole.player, own: own.map(({ part: on, feature, tools: with_, sets_size: size }) => ({ part: on, feature, tools: with_, sets_size: size })), reference, expect,
     names: { part: part.replaceAll('-', ' '), mate },
     ...(machine && { machine }),
     ...(startsFrom && { startsFrom }),
@@ -422,28 +464,34 @@ export function loadPuzzle(text: string): Puzzle {
     problem: {
       parts,
       player,
-      requirements: must_hold.map(toRequirement),
+      requirements: must_hold.map((need) => toRequirement(need, parts)),
       batch: toBatches(file.batch, features),
-      reference: withAnswers(blank, reference),
+      reference: withAnswers(blank, player, reference),
+      ...(also.length && { also: also.map((o, i) => ({ ...o, reference: withAnswers(blanks[i] as Part, o, reference) })) }),
       solvedAt: file.solved_at,
     },
   }
 }
 
-const withAnswers = (part: Part, drawn: Drawn): Part => Object.entries(drawn).reduce((so, [feature, answer]) => withAnswer(so, feature, answer), part)
+const withAnswers = (part: Part, { features }: Owned, drawn: Drawn): Part => Object.entries(drawn).filter(([feature]) => features.includes(feature)).reduce((so, [feature, answer]) => withAnswer(so, feature, answer), part)
 
-/** The player's part with an answer filled in: one for each of their features, or one by itself where they have only one. */
-export function answerToPart({ problem }: Pick<Puzzle, 'problem'>, answer: Answer | Drawn): Part {
-  return withAnswers(blankPart(problem), drawnOn(problem.player.features, answer))
+/** Every part of the player's with an answer filled in: one for each of their features, or one by itself where they have only one. */
+export function answerToParts({ problem }: Pick<Puzzle, 'problem'>, answer: Answer | Drawn): [Part, ...Part[]] {
+  const { parts, player, also = [] } = problem
+  const drawn = drawnOn(featuresOf(problem), answer)
+  return [player, ...also].map((o) => withAnswers(blankPart(parts, o), o, drawn)) as [Part, ...Part[]]
 }
+
+/** The first of those, which in most puzzles is the only one. */
+export const answerToPart = (puzzle: Pick<Puzzle, 'problem'>, answer: Answer | Drawn): Part => answerToParts(puzzle, answer)[0]
 
 /** Every handbook page a puzzle needs: what it teaches, and the controls it offers. */
 export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>): string[] => [...new Set([...teaches, ...player.tools])]
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'closes-on': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'closes-on': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true, 'leaves-room': true }
 
-/** Whether the size on the player's callout is a thickness and not a diameter. */
-export const ofThickness = ({ problem: { reference, player } }: Pick<Puzzle, 'problem'>): boolean =>
-  reference.features.some((f) => player.features.includes(f.id) && f.kind === 'slab')
+/** Whether the size on the player's callout is a thickness and not a diameter. Without a name it is about the first of their features. */
+export const ofThickness = ({ problem: { reference, player, also = [] } }: Pick<Puzzle, 'problem'>, feature: string = player.features[0]): boolean =>
+  [{ ...player, reference }, ...also].some((o) => o.features.includes(feature) && o.reference.features.some((f) => f.id === feature && f.kind === 'slab'))

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Puzzle } from '../puzzle/load'
-import { asWritten, drawnOn } from '../puzzle/answers'
+import { asWritten, drawnOn, featuresOf } from '../puzzle/answers'
 import { type Answer, answer as answerInFile, type Drawn } from '../puzzle/schema'
 
 /** A puzzle file writes a size as [min, max], but an answer in play holds it by name. */
@@ -59,7 +59,8 @@ export const writeSave = (save: Save): string => JSON.stringify(save)
 const KEY = 'virtual-condition'
 
 /** How far the player is with a puzzle, or where it starts: a blank callout, or what a colleague has drawn. */
-export function progressIn(save: Save, { id, startsFrom = {}, problem: { player: { features } } }: Saved): Progress {
+export function progressIn(save: Save, { id, startsFrom = {}, problem }: Saved): Progress {
+  const features = featuresOf(problem)
   const kept = save.puzzles[id]
   const on = (written: Answer | Drawn) => drawnOn(features, written)
   try {
@@ -70,10 +71,11 @@ export function progressIn(save: Save, { id, startsFrom = {}, problem: { player:
   return { draft: on(startsFrom), tries: [], solved: false }
 }
 
-type Saved = Pick<Puzzle, 'id' | 'startsFrom'> & { problem: Pick<Puzzle['problem'], 'player'> }
+type Saved = Pick<Puzzle, 'id' | 'startsFrom'> & { problem: Pick<Puzzle['problem'], 'player' | 'also'> }
 
 /** The save with this in it. */
-export function withProgress(save: Save, { id, problem: { player: { features } } }: Saved, { draft, tries, ...rest }: Progress): Save {
+export function withProgress(save: Save, { id, problem }: Saved, { draft, tries, ...rest }: Progress): Save {
+  const features = featuresOf(problem)
   const kept: Kept = { ...rest, draft: asWritten(features, draft), tries: tries.map((t) => ({ ...t, answer: asWritten(features, t.answer) })) }
   return { ...save, puzzles: { ...save.puzzles, [id]: kept } }
 }

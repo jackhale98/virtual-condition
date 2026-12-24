@@ -52,13 +52,50 @@ function lostInRow(seat: Reseated, letter: (axis: Axis) => string): [number, Ste
   return [lost, [...parts, { says: 'Two brackets that are off opposite ways put the ends of their bores this far apart.', sum: mm(lost) }]]
 }
 
+type Link = Extract<Problem['requirements'][number], { type: 'leaves-room' }>['links'][number]
+/** The shortest and the longest that one part of a row can be, from the numbers on its drawing. */
+function linkOf(own: Part, link: Link): { link: Link; ends: [number, number]; steps: Step[] } {
+  const name = own.id.replaceAll('-', ' ')
+  if ('across' in link) {
+    const { size: { min, max } } = requireFeature(own, link.across, 'slab')
+    const bent = controlsOn(own, link.across).find((c) => c.target.attach === 'size')
+    const more = bent ? firstSegment(bent).value : 0
+    return { link, ends: [min, max + more], steps: [{ says: bent ? `One ${name}. The frame on its thickness replaces Rule #1, so a thick one can be bent as well.` : `One ${name}, by its limits. By Rule #1 a bent one takes no more room than a thick one.`, sum: `${mm(min)} to ${mm(max + more)}` }] }
+  }
+  const pattern = requireFeature(own, link.from, 'cylinders')
+  const [x = 0, y = 0] = pattern.centers[0] ?? []
+  const widest = (id: string) => { const p = requireFeature(own, id, 'cylinders'); return Math.max(...[p.size.min, p.size.max].map((s) => zoneDiameter(p, frameOn(own, id, 'position'), s))) }
+  const [zone, end] = [widest(link.from), own.features.find((f) => f.id === link.to)]
+  const hole = link.from.replaceAll('-', ' ')
+  if (end?.kind === 'cylinders') {
+    const [to = 0, up = 0] = end.centers[0] ?? []
+    const [basic, other] = [Math.hypot(to - x, up - y), widest(end.id)]
+    const off = zone / 2 + other / 2
+    return { link, ends: [basic - off, basic + off], steps: [{ says: `From hole to hole on the ${name}. Each of the two can be off by half of its zone of ⌀${mm(zone)}${other === zone ? '' : ` or ⌀${mm(other)}`}.`, sum: `${mm(basic)} ± ${mm(off)}` }] }
+  }
+  if (end?.kind !== 'plane') throw new Error(`Nothing on the ${own.id} is called ${link.to}`)
+  const letter = (id: string) => own.datumFeatures.find((d) => d.feature === id)?.letter ?? ''
+  const basic = end.normal === 'y' ? y : x
+  const named = frameOn(own, link.from, 'position').datums.map((d) => d.letter)
+  // The frame can start from the side across from the one that touches the others.
+  const behind = own.features.find((f) => f.kind === 'plane' && f.behind === end.id && named.includes(letter(f.id)))
+  const zoneSays = `The axis of its ${hole} can be off by half of its zone of ⌀${mm(zone)}.`
+  if (!behind) return { link, ends: [basic - zone / 2, basic + zone / 2], steps: [{ says: `From the ${hole} to side ${letter(end.id)} of one ${name}. ${zoneSays}`, sum: `${mm(basic)} ± ${mm(zone / 2)}` }] }
+  const { outside, inside } = profileZone(frameOn(own, behind.id, 'profile-of-a-surface'))
+  const ends: [number, number] = [basic - zone / 2 - inside, basic + zone / 2 + outside]
+  return { link, ends, steps: [
+    { says: `The frame on the ${hole} of the ${name} starts from side ${letter(behind.id)}, but the others touch side ${letter(end.id)}. Between the two is the whole ${name}, and its profile lets that be ${mm(outside)} thicker or ${mm(inside)} thinner.`, sum: `${mm(outside)} and ${mm(inside)}` },
+    { says: `From the ${hole} to side ${letter(end.id)}. ${zoneSays}`, sum: `${mm(ends[0])} to ${mm(ends[1])}` },
+  ] }
+}
+
 /**
  * The worst case for each requirement, worked by hand in small steps for the reviewer to follow. It is
  * written apart from the judge, and a test checks that both end with the same margin.
  */
-export function explain(problem: Problem, drawing: Part): Calculation[] {
+export function explain(problem: Problem, ...drawings: Part[]): Calculation[] {
   const part = (id: string): Part => {
-    const found = id === drawing.id ? drawing : problem.parts.find((p) => p.id === id)
+    const found = [...drawings, ...problem.parts].find((p) => p.id === id)
     if (!found) throw new Error(`No part called ${id}`)
     return found
   }
@@ -389,6 +426,24 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           steps: [...steps, { says: 'Left of what is allowed.', sum: sum(need.limit, '−', movement(tightest)) }],
           margin: need.limit - movement(tightest),
           means: 'the indicator movement still allowed',
+        }
+      }
+      case 'leaves-room': {
+        const rows = need.links.map((link) => linkOf(part(link.part), link))
+        const [least, most] = (['least', 'most'] as const).map((which) => rows.reduce((left, { link, ends }) => left + (link.gives ? 1 : -1) * link.times * ends[(which === 'least') === link.gives ? 0 : 1], 0)) as [number, number]
+        // The room there is comes first, and everything that takes some of it follows.
+        const row = (which: 0 | 1) => rows.map(({ link, ends }, i) => `${i ? (link.gives ? ' + ' : ' − ') : ''}${link.times > 1 ? `${link.times} × ` : ''}${mm(ends[link.gives ? which : which ? 0 : 1])}`).join('')
+        return {
+          asks: `When all of them stand in a row, ${mm(need.from)} to ${mm(need.to)} of room must be left over.`,
+          steps: [
+            ...rows.flatMap((r) => r.steps),
+            { says: 'The least room that is left: the gap as short as it may be, and everything in it as long.', sum: `${row(0)} = ${mm(least)}` },
+            { says: `More than the ${mm(need.from)} it needs. Below zero, the last one doesn't go in.`, sum: sum(least, '−', need.from) },
+            { says: 'The most room that is left: the gap as long as it may be, and everything in it as short.', sum: `${row(1)} = ${mm(most)}` },
+            { says: `Left of the ${mm(need.to)} it may be. The smaller of the two decides.`, sum: sum(need.to, '−', most) },
+          ],
+          margin: Math.min(least - need.from, need.to - most),
+          means: 'how much less, or how much more, room there could be',
         }
       }
     }

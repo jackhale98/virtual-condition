@@ -6,12 +6,14 @@ import type { Machine } from '../parts/machines'
 import { Guard } from './Guard'
 import { useSize } from './hooks'
 
-/** A quote is one of several drawings of the same part. Each goes by the name of the shop that sent it. */
-export type SheetName = 'own' | 'mate' | 'machine' | `quote-${string}`
+/** A quote is one of several drawings of the same part. Each goes by the name of the shop that sent it. Where the player has several parts, each goes by its own name. */
+export type SheetName = 'own' | 'mate' | 'machine' | `quote-${string}` | `part-${string}`
 
 type Props = {
   /** The drawing in play, which with quotes is the one whose tab is open. */
   own: Part
+  /** The names of the player's parts. With more than one, each has a tab. */
+  parts?: readonly string[]
   /** The names of the shops, where there are drawings to choose from. */
   quotes?: readonly string[]
   /** The part it must fit. A part that only has to work by itself has none. */
@@ -65,21 +67,21 @@ export function sheetSize(width: number, height: number, large: false | 'fits' |
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, quotes = [], mate, machine, features, active, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
+export function Sheet({ own, parts = [], quotes = [], mate, machine, features, active, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const paper = sheetSize(width, height, large)
   const shown = sheet === 'mate' && mate ? 'mate' : sheet === 'machine' && machine ? 'machine' : 'own'
   const tab = (name: SheetName, called: string, note?: string) => (
-    <button key={name} type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
+    <button key={name} type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} className={note === 'yours' ? 'mine' : undefined} onClick={() => { onSheet(name) }}>
       {title(called.replaceAll('-', ' '))}{note && <> <small>{note}</small></>}
     </button>
   )
   return (
     <div className="page">
-      <div className={`page-top${(mate && machine) || quotes.length ? ' three' : ''}`}>
+      <div className={`page-top${(mate && machine) || quotes.length || parts.length > 1 ? ' three' : ''}${mate && machine && parts.length > 1 ? ' four' : ''}`}>
         <div className="tabs" role="tablist" aria-label="Drawings">
-          {quotes.length ? quotes.map((shop) => tab(`quote-${shop}`, shop)) : tab('own', own.id, 'yours')}
+          {quotes.length ? quotes.map((shop) => tab(`quote-${shop}`, shop)) : parts.length > 1 ? parts.map((id) => tab(`part-${id}`, id, 'yours')) : tab('own', own.id, 'yours')}
           {mate && tab('mate', mate.id, 'locked')}
           {machine && tab('machine', machine.name, 'locked')}
         </div>

@@ -103,8 +103,9 @@ function seatGlass({ shape: { body: { radius, thickness, on } }, rest }: SlabLoo
 }
 
 /** The letters of the datums on a part made from pieces, which lies with face A up. */
-function lettered({ body, letters = {}, letter }: SlabPlan, { size: [w, h], layers }: NonNullable<SlabBody['pieces']>, base: number): NonNullable<Moment<SlabLook>['flags']> {
-  const on = lieDown([w, h])
+function lettered({ body, letters = {}, letter }: SlabPlan, pieces: NonNullable<SlabBody['pieces']>, base: number): NonNullable<Moment<SlabLook>['flags']> {
+  const { size: [w, h], layers } = pieces
+  const on = lieDown(pieces)
   const side = base + body.thickness - (layers[0]?.to ?? 8) / 2
   return [
     { letter, at: [...on([w * 0.92, h * 0.5]), base + body.thickness] },
@@ -123,7 +124,7 @@ function closeUps({ body, letters = {} }: SlabPlan, view: SlabView, base: number
   return plateCloseUps(view, [w, h], letters, ([x, y]) => {
     const beside = view === 'sides' ? past + 3 : 0.29 * past
     const at: Vec2 = view === 'sides' ? (y === 0 ? [w - beside, 0] : [0, h - beside]) : y === h ? [x - beside, y - beside] : [x, y]
-    return [...lieDown([w, h])(at), base + body.thickness - (first?.to ?? 8) / 2]
+    return [...lieDown(pieces)(at), base + body.thickness - (first?.to ?? 8) / 2]
   })
 }
 

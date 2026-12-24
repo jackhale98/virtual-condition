@@ -5,7 +5,7 @@ import { layoutBuilt } from '../../src/drawing/built-layout'
 import type { Box } from '../../src/drawing/layout'
 import { crowded } from '../../src/drawing/leaders'
 import { crosses, through } from '../../src/drawing/place'
-import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
+import { answerToPart, answerToParts, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 
 const source = readFileSync(join(import.meta.dirname, '../../puzzles/p07-robot-wrist/puzzle.yaml'), 'utf8')
@@ -28,11 +28,19 @@ const other = loadPuzzle(source
   .replaceAll('[54, 28]', '[72, 28]').replaceAll('[30, 60]', '[32, 28]'))
 const variants = sizes.map(([w, h]) => [`another housing at ${w} × ${h}`, answerToPart(other, answers[1]?.[1] ?? {}), w, h] as const)
 
+// An end plate that is far wider than it is deep, with a letter on the side across from another, and the plate that it goes on.
+const module = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles/p17-battery-module/puzzle.yaml'), 'utf8'))
+const placed = (letters: string, extra = {}) => answerToParts(module, { 'bolt-hole': { position: { value: 0.125, modifier: 'M', datums: to(letters) }, ...extra } })[1]
+const plate = module.problem.parts.find((p) => p.id === 'cooling-plate')
+if (!plate) throw new Error('It goes on nothing')
+const plates = ([['an end plate', answerToParts(module, {})[1]], ['an end plate with a frame', placed('ADC')], ['an end plate with two', placed('ABC', { perpendicularity: { value: 0.02, datums: to('A') } })], ['a cooling plate', plate]] as const)
+  .flatMap(([name, part]) => (part ? sizes.map(([w, h]) => [`${name} at ${w} × ${h}`, part, w, h] as const) : []))
+
 describe('the sheet of a part made from pieces', () => {
-  it.each([...all, ...variants])('keeps everything on it, clear of the rest, with leaders that are easy to tell apart: %s', (_name, part, width, height) => {
-    const { boxes, leads, front, side, width: w, height: h, scale } = layoutBuilt(part, width, height, 'output')
-    // Drawn smaller where it has to be, but never too small to read.
-    expect(width / w).toBeGreaterThan(0.6)
+  it.each([...all, ...variants, ...plates])('keeps everything on it, clear of the rest, with leaders that are easy to tell apart: %s', (_name, part, width, height) => {
+    const { boxes, leads, front, side, width: w, height: h, scale } = layoutBuilt(part, width, height, part.id === 'end-plate' ? 'bolt-hole' : 'output')
+    // Drawn smaller where it has to be, but never too small to read. The end plate is the widest sheet there is, on the narrowest paper.
+    expect(width / w).toBeGreaterThan(part.id === 'end-plate' ? 0.57 : 0.6)
     expect(scale).toBeGreaterThan(0.6)
     const names = Object.keys(boxes)
     for (const name of names) {

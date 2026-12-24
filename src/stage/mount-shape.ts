@@ -17,27 +17,40 @@ import type { Point3 } from './stage'
 export const MOUNT = BUILT_HEIGHTS
 
 export type MountShape = BuiltShape & { sides: Sides; /** How much of the long side is straight, and how much of the end. */ flat: Vec2; /** The size of the pin, and how large it is drawn. */ pin: number; /** How high the stops of the fixture are: almost as high as the bracket, so that a gap behind it shows. */ stops: number }
+/** How the sides of a part are off, as drawn. `behind` is how far out the side across from the long one is, which only counts where that is a datum. */
+export type Off = Skew & { behind?: number }
 /** Small turns about x, y and z, as drawn, in radians. */
 export type Turn = readonly [number, number, number]
 /** A bracket as it was made: how its sides are off, and its hole, all as drawn. The hole is where it is on the bracket itself. */
-export type Made = { skew: Skew; hole: ShownCylinder }
+export type Made = { skew: Off; hole: ShownCylinder }
 
 const FACTORS = [100, 50, 40, 30, 20, 10, 5, 2, 1]
 
+/** Stops as high as a part like this would hide it. */
+const TALL = 60
+
+/** How far a place is from the nearest edge. */
+const clearOf = (outline: readonly Vec2[], [x, y]: Vec2) => Math.min(...outline.map(([ax, ay], i) => {
+  const [bx, by] = outline[(i + 1) % outline.length] ?? [ax, ay]
+  const [u, v] = [bx - ax, by - ay]
+  const k = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1)))
+  return Math.hypot(ax + k * u - x, ay + k * v - y)
+}))
+
 /** The pin is drawn at its own size, and everything that is off by a little is drawn off by as much as the metal around the hole has room for. */
-export function mountShape(body: BuiltBody, sides: Sides, pin: number, zone: number): MountShape {
+export function mountShape(body: BuiltBody, sides: Sides, pin: number, zone: number, behind = 0): MountShape {
   const [bore] = body.bores
   if (!bore) throw new Error('A bracket has a hole')
-  const room = Math.min(...body.layers.flatMap(outlineOf).map(([x, y]) => Math.hypot(x - bore.at[0], y - bore.at[1])))
+  const room = Math.min(...body.layers.map((layer) => clearOf(outlineOf(layer), bore.at)))
   // How large the hole is, how far off in its zone, how far the sides can throw that, and how far in the nearest side can be.
-  const off = (bore.size.max - pin + zone) / 2 + 2 * sides.long.within + sides.end.within
+  const off = (bore.size.max - pin + zone) / 2 + 2 * sides.long.within + sides.end.within + behind
   const factor = FACTORS.find((k) => pin / 2 + k * off < room - 0.5) ?? 1
   const shape = builtShape(body, factor, pin)
-  return { ...shape, stops: MOUNT.base + shape.depth - 0.6, sides, flat: [sides.long.length, sides.end.length], pin }
+  return { ...shape, stops: MOUNT.base + (shape.depth > TALL ? 0.4 * shape.depth : shape.depth - 0.6), sides, flat: [sides.long.length, sides.end.length], pin }
 }
 
-const times = ({ long, end, turn }: Skew, by: number): Skew => ({ long: long * by, end: end * by, turn: turn * by })
-export const drawnSkew = ({ factor }: MountShape, skew: Skew): Skew => times(skew, factor)
+const times = ({ long, end, turn, behind = 0 }: Off, by: number): Off => ({ long: long * by, end: end * by, turn: turn * by, ...(behind && { behind: behind * by }) })
+export const drawnSkew = ({ factor }: MountShape, skew: Off): Off => times(skew, factor)
 /** How the bracket is turned once it has been pushed against its supports in this order. */
 export const drawnTurn = ({ factor, sides }: MountShape, skew: Skew, order: readonly Axis[]): Turn => poseFor(sides, times(skew, factor), order).turn
 
@@ -53,26 +66,31 @@ export function turned([x, y, z]: Point3, [a, b, c]: Turn): Point3 {
 /** How far from its corner a side that is off still takes the rounding beside it along. */
 const FADE = 14
 /** Where a point of the outline is at some height, once the two sides are off. */
-function offBy({ depth, flat }: MountShape, { long, end, turn }: Skew, [x, y]: Vec2, z: number): Vec2 {
+function offBy({ depth, flat, body }: MountShape, { long, end, turn, behind = 0 }: Off, [x, y]: Vec2, z: number): Vec2 {
   const [onLong, onEnd] = [Math.max(0, 1 - y / FADE), Math.max(0, 1 - x / FADE)]
-  return [x + onEnd * ((end * z) / depth + (turn * y) / flat[1]), y + onLong * ((long * z) / depth)]
+  const onBehind = behind && Math.max(0, 1 - (body.size[1] - y) / (body.size[1] / 2))
+  return [x + onEnd * ((end * z) / depth + (turn * y) / flat[1]), y + onLong * ((long * z) / depth) + onBehind * behind]
 }
 
 /** The outline of the whole bracket with its two sides as they were made. Cut open, it has one outline, halfway up. */
-export function madeOutlines(shape: MountShape, skew: Skew, cut: boolean): NonNullable<BuiltRest['outlines']> {
+export function madeOutlines(shape: MountShape, skew: Off, cut: boolean): NonNullable<BuiltRest['outlines']> {
   return shape.body.layers.map((layer) => {
     const at = (z: number) => outlineOf(layer).map((p) => shape.toStage(offBy(shape, skew, p, z)))
     return cut ? { top: at((layer.from + layer.to) / 2) } : { top: at(layer.to), under: at(layer.from) }
   })
 }
 
-/** How far the bracket goes along x, y and z to touch each of its three supports with whatever comes first. */
-export function contact(shape: MountShape, skew: Skew, turn: Turn): Point3 {
-  const { depth, flat: [w, h] } = shape
+/**
+ * How far the bracket goes along x, y and z to touch each of its three supports with whatever comes first. `far` pushes
+ * the side behind against a support there, in place of the long side.
+ */
+export function contact(shape: MountShape, skew: Off, turn: Turn, far = false): Point3 {
+  const { depth, flat: [w, h], body: { size: [, deep] } } = shape
   const least = (k: 0 | 1 | 2, points: readonly Vec2[], heights: readonly number[]) =>
     -Math.min(...points.flatMap((p) => heights.map((z) => turned([...offBy(shape, skew, p, z), z], turn)[k])))
   const face: Vec2[] = shape.body.layers.slice(0, 1).flatMap(outlineOf)
-  return [least(0, [[0, 0], [0, h]], [0, depth]), least(1, [[0, 0], [w, 0]], [0, depth]), least(2, face, [0])]
+  const behind = () => deep - Math.max(...face.flatMap((p) => [0, depth].map((z) => turned([...offBy(shape, skew, p, z), z], turn)[1])))
+  return [least(0, [[0, 0], [0, h]], [0, depth]), far ? behind() : least(1, [[0, 0], [w, 0]], [0, depth]), least(2, face, [0])]
 }
 
 /** Where a place on the bracket is, once that is turned and moved. */

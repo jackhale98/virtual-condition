@@ -1,6 +1,6 @@
 import { controlsOn, findFeature, isRunout } from '../../model/lookup'
 import { measuredFrom } from '../../model/measured'
-import { axesOf, sidesOf } from '../../model/sides'
+import { axesOf, behindOf, sidesOf } from '../../model/sides'
 import type { Control, Part } from '../../model/types'
 import { bossPlate, curvedPlate, footed, frame, gearHousing, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
 import { type Able, type Rule, unconfirmed } from '../types'
@@ -13,7 +13,7 @@ const isFlat = (part: Part, letter: string | undefined) => {
   return kind === 'plane' || kind === 'slab'
 }
 
-function canJudge(part: Part, control: Control, { anyOrder = false }: Able): boolean {
+function canJudge(part: Part, control: Control, { anyOrder = false, anySide = false }: Able): boolean {
   const { characteristic, segments, composite, target } = control
   const [segment] = segments
   const feature = findFeature(part, target.feature)
@@ -42,7 +42,7 @@ function canJudge(part: Part, control: Control, { anyOrder = false }: Able): boo
       }
       if (target.attach !== 'size' || !plain || letters.length === 0) return false
       // Datums that the part seats on later may be left out here. The audit has already asked for those that matter.
-      return (characteristic === 'position' ? measuredFrom(part, feature.id, segment) !== undefined || (anyOrder && sidesOf(part) !== undefined && axesOf(part, letters) !== undefined) : letters.join() === part.seating.slice(0, letters.length).join())
+      return (characteristic === 'position' ? measuredFrom(part, feature.id, segment) !== undefined || (anyOrder && sidesOf(part) !== undefined && axesOf(part, letters) !== undefined) || (anySide && behindOf(part, letters) !== undefined) : letters.join() === part.seating.slice(0, letters.length).join())
         && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter && letters.length === 1 && isFlat(part, letters[0])))
     case 'slab':
       if (characteristic === 'flatness') return target.attach === 'surface' || segment.modifier !== 'L'

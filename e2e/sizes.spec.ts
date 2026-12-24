@@ -10,6 +10,12 @@ const roomFor = async (page: Page) => {
   return sheet && paper && [sheet.height > 60, sheet.y + sheet.height <= paper.y + paper.height + 1, sheet.x + sheet.width <= paper.x + paper.width + 1]
 }
 
+/** Sliders whose words or numbers run into each other. */
+const crammed = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.rule-body svg')].flatMap((rule) => {
+  const words = [...rule.querySelectorAll('.tick-text')].map((t) => ({ text: t.textContent, at: t.getBoundingClientRect() })).sort((a, b) => a.at.left - b.at.left)
+  return words.slice(1).flatMap((word, i) => { const before = words[i]; return before && before.at.right > word.at.left - 1 ? [`${before.text} ${word.text}`] : [] })
+}))
+
 test.describe('at every size of screen', () => {
   test.skip(({ viewport }) => viewport?.width !== 1440, 'It sets its own sizes.')
 
@@ -20,11 +26,20 @@ test.describe('at every size of screen', () => {
       await page.goto(`#/${id}`)
       for (const [width, height] of tight) {
         await page.setViewportSize({ width, height })
+        // For a moment it still stands as it did at the size before, and that would pass.
+        await page.waitForTimeout(150)
         await expect(page.locator('.page-view svg.drawing'), `${width} × ${height}`).toBeVisible()
         // Once the page has settled into its new size, nothing hangs over the side.
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} × ${height}`).toBe(0)
         await expect.poll(() => roomFor(page), `${width} × ${height}`).toEqual([true, true, true])
         expect([width, height, broken]).toEqual([width, height, []])
+      }
+      // Every view on the bench where its sliders are at their shortest.
+      await page.setViewportSize({ width: 744, height: 1133 })
+      const views = page.getByRole('group', { name: /as made$/ }).getByRole('button')
+      for (let i = 0; i < await views.count(); i++) {
+        await views.nth(i).click()
+        expect([await views.nth(i).textContent(), await crammed(page)]).toEqual([await views.nth(i).textContent(), []])
       }
       // The other sheets on the lowest page there is.
       await page.setViewportSize({ width: 1100, height: 610 })

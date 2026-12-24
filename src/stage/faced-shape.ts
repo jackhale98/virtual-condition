@@ -19,8 +19,9 @@ const [STRIP, STEP] = [16, 6]
 type Outlines = readonly { top: readonly Vec2[]; under?: readonly Vec2[] | undefined }[]
 
 /** The part as one flat solid. `outlines` replaces those of its layers, each away from the face and at the face. */
-export function lying({ layers, openings: all, size }: Pieces, thickness: number, cut?: Cut, outlines?: Outlines): Solid {
-  const place = lieDown(size)
+export function lying(pieces: Pieces, thickness: number, cut?: Cut, outlines?: Outlines): Solid {
+  const { layers, openings: all } = pieces
+  const place = lieDown(pieces)
   const made = layers.flatMap((layer: Layer, i): Solid[] => {
     const openings = openingsIn(layer, all)
     const top = outlines?.[i]?.top ?? outlineOf(layer).map(place)
@@ -67,9 +68,9 @@ export function bent({ body, section }: Solid, to: (u: number, z: number) => num
 }
 
 /** Points along the widest outline of the part, close enough together to follow a bent face. `by` moves them out. */
-export function edgeOf({ layers, size }: Pieces, by = 0): Vec2[] {
-  const [base] = layers
-  const outline = base ? offsetOutline(outlineOf(base).map(lieDown(size)), by) : []
+export function edgeOf(pieces: Pieces, by = 0): Vec2[] {
+  const [base] = pieces.layers
+  const outline = base ? offsetOutline(outlineOf(base).map(lieDown(pieces)), by) : []
   return outline.flatMap((a, i): Vec2[] => {
     const b = outline[(i + 1) % outline.length] as Vec2
     const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP))

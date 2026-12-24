@@ -4,9 +4,10 @@ import { formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PartDrawing'
 import { SymbolIcon } from '../drawing/symbols'
 import { isKit } from '../parts/machines'
-import { answerToPart, ofThickness } from '../puzzle/load'
+import { featuresOf } from '../puzzle/answers'
+import { answerToParts, ofThickness } from '../puzzle/load'
 import { actFor } from './acts'
-import { answerWords } from './answer-words'
+import { answerWords, calledIn } from './answer-words'
 import type { Chosen } from './acts/types'
 import { type Change, change, type Edit, type FrameName, same, type Settle, start } from './attempt'
 import { CountEntry, MmEntry } from './Entry'
@@ -19,7 +20,7 @@ import { reportLink } from './report'
 import { Rule } from './Rule'
 import { drawingMax } from './rule-scale'
 import { loadProgress, storeProgress, type Try } from './save'
-import { DESK, type Shop, useHandbook, useJudge, useShow, useSlip } from './screen-hooks'
+import { DESK, type Drawings, type Shop, useHandbook, useJudge, useShow, useSlip } from './screen-hooks'
 import { BenchSide, HandbookDialog, type PhoneView, PhoneSwitch, PuzzleHeader, Result, SendBox, Show, TryLine } from './screen-parts'
 import { Sheet, type SheetName } from './Sheet'
 import { SizeEditor, SizeRules, sizesInOrder, ThicknessIcon } from './Size'
@@ -27,8 +28,10 @@ import { SizeEditor, SizeRules, sizesInOrder, ThicknessIcon } from './Size'
 export function PuzzleScreen({ entry }: { entry: Entry }) {
   const { puzzle, approved } = entry
   const { problem, player, names } = puzzle
-  const { features } = problem.player
+  const features = useMemo(() => featuresOf(problem), [problem])
   const several = features.length > 1
+  /** The parts that are the player's. Each has a drawing of its own. */
+  const parts = useMemo(() => [...new Set(puzzle.own.map((o) => o.part))], [puzzle])
   /** Everything that depends on what kind of feature the player controls. */
   const act = useMemo(() => actFor(puzzle), [puzzle])
   const arrangement = useArrangement()
@@ -60,8 +63,12 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const answer = drawn[feature] ?? {}
   /** Whether it is still as a colleague left it. */
   const theirs = startsFrom !== undefined && same(drawn, startsFrom)
-  const own = useMemo(() => answerToPart(puzzle, drawn), [puzzle, drawn])
-  const mate = problem.parts.find((p) => p.id !== problem.player.part)
+  const drawings = useMemo(() => answerToParts(puzzle, drawn), [puzzle, drawn])
+  /** What the player may do with the feature being worked on, the drawing it is on, and what else on that is theirs. */
+  const mine = puzzle.own.find((o) => o.feature === feature)
+  const own = drawings.find((d) => d.id === mine?.part) ?? drawings[0]
+  const here = useMemo(() => puzzle.own.flatMap((o) => (o.part === own.id ? [o.feature] : [])), [puzzle, own.id])
+  const mate = problem.parts.find((p) => !parts.includes(p.id))
   const machine = useMemo(() => puzzle.machine && { name: isKit(puzzle.machine) ? puzzle.machine.name : puzzle.names.mate, runs: puzzle.machine }, [puzzle])
 
   useEffect(() => { storeProgress(puzzle, { draft: drawn, tries: [...tries], solved }) }, [puzzle, drawn, tries, solved])
@@ -83,15 +90,17 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const lockedView = (id: string) => {
     const control = own.controls.find((c) => c.id === id)
     // The general note is on the sheet, but on no feature.
-    return control ? act.viewOf(control.characteristic, true, control.target.feature) : act.viewOf('profile-of-a-surface', true)
+    const about = parts.length > 1 ? feature : control?.target.feature
+    return act.viewOf(control?.characteristic ?? 'profile-of-a-surface', true, about)
   }
-  const tools = player.tools as readonly FrameName[]
+  const toolsOf = (on: string) => (puzzle.own.find((o) => o.feature === on)?.tools ?? []) as readonly FrameName[]
+  const tools = toolsOf(feature)
   /** Whether everything but the datums is agreed already. */
   const agreed = player.only === 'datums'
   /** The size limits, where the player may set them, and where they started. */
-  const thick = ofThickness(puzzle)
+  const thick = ofThickness(puzzle, feature)
   const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, thick ? 'slab' : 'cylinders').size
-  const size = player.sets_size ? sizeOf(own) : undefined
+  const size = mine?.sets_size ? sizeOf(own) : undefined
   const placed = tools.filter((t) => answer[t])
   const tapped = own.features.some((f) => f.id === feature && f.kind === 'cylinders' && f.thread !== undefined)
   /** Whether the size limits are being changed, where the player may set them. Without any controls to pick, they always are. */
@@ -110,7 +119,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const workOn = (on: string) => {
     setFeature(on)
     setPicked(undefined)
-    setView(act.viewOf(tools.find((t) => drawn[on]?.[t]) ?? tools[0] ?? 'position', false, on))
+    setView(act.viewOf(toolsOf(on).find((t) => drawn[on]?.[t]) ?? toolsOf(on)[0] ?? 'position', false, on))
   }
   const pickTool = (name: FrameName) => {
     setSheet('own')
@@ -124,7 +133,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const attach = (to: AttachPoint, on = feature) => {
     if (on !== feature) workOn(on)
     if (placing.frame) place(placing.frame, to, on)
-    else if (to === 'size' && player.sets_size) {
+    else if (to === 'size' && mine?.sets_size) {
       setPicked('size')
       setPlacing({})
     } else setPlacing(placing.attach === to && on === feature ? {} : { attach: to })
@@ -146,7 +155,10 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const paperSize = useSize(paper)
   const covered = arrangement === 'wide' ? paperSize.width + 24 : 0
   const small = arrangement !== 'wide' || (covered > 0 && covered < 500)
-  const desk = useMemo(() => act.desk(sizesInOrder(own), view, chosen, small), [act, own, view, chosen, small])
+  const desk = useMemo(() => {
+    const [first, ...also] = drawings
+    return act.desk(sizesInOrder(first), view, chosen, small, ...also.map(sizesInOrder))
+  }, [act, drawings, view, chosen, small])
 
   // ---- the shop ----
   const judge = useJudge(problem)
@@ -154,17 +166,22 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     setPlacing({})
     setSlip(undefined)
     setShop({ at: 'judging' })
-    judge(own, (verdict) => {
+    judge(drawings, (verdict) => {
       const { outcome, margin, score } = verdict
-      setShop({ at: 'back', drawing: own, verdict })
+      setShop({ at: 'back', drawings, verdict })
       setTries((old) => [...old.filter((t) => !same(t.answer, drawn)), { answer: drawn, outcome, ...(margin !== undefined && { margin }), ...(score !== undefined && { score }) }].slice(-20))
       if (outcome === 'solved') setSolved(true)
-      if (outcome === 'sent-back') setSheet('own')
+      if (outcome === 'sent-back') {
+        // The drawing with the mistake on it comes to the top.
+        const wrong = verdict.rules.flatMap((hit) => features.find((f) => f === hit.feature) ?? [])
+        if (wrong[0] && !wrong.some((f) => here.includes(f))) workOn(wrong[0])
+        setSheet('own')
+      }
       if (arrangement === 'phone') turnTo(outcome === 'sent-back' ? 'sheet' : 'bench')
     }, (message) => { setShop({ at: 'broken', message }) })
   }
 
-  const noteOf = useCallback(({ drawing, verdict }: { drawing: Part; verdict: Verdict }) => act.verdict(verdict, drawing), [act])
+  const noteOf = useCallback(({ drawings: [first, ...also], verdict }: { drawings: Drawings; verdict: Verdict }) => act.verdict(verdict, first, ...also), [act])
   const show = useShow(act, shop, desk, calm, noteOf)
   const { result, film, note } = show
 
@@ -173,12 +190,12 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const rings = useMemo(() => {
     if (result?.verdict.outcome !== 'sent-back') return []
     const { rules } = result.verdict
-    // Where the player has several features, what is missing is missing on one of them.
-    if (several) return [...new Set(rules.flatMap((hit) => hit.control ?? (hit.feature ? `callout ${hit.feature}` : [])))]
+    // Where the player has several features, what is missing is missing on one of them. Its drawing may not be the one on top.
+    if (several) return [...new Set(rules.flatMap((hit) => hit.control ?? (hit.feature && here.includes(hit.feature) ? here.length > 1 ? `callout ${hit.feature}` : 'callout' : [])))]
     const frames = rules.flatMap((hit) => hit.control ?? [])
     const callout = !frames.length || rules.some((hit) => hit.rule === 'count-matches')
     return [...new Set([...frames, ...(callout ? ['callout'] : [])])]
-  }, [result, several])
+  }, [result, several, here])
 
   // ---- keys ----
   useEffect(() => {
@@ -204,7 +221,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     : placing.attach ? `Now pick a control for the ${act.placeName(placing.attach, feature)}.`
     : sizing ? 'Type the size limits, or slide them. The drawing changes as you go.'
     : agreed ? `${theirs ? 'A colleague drew this. ' : ''}You can only change the datums. Press one in the frame.`
-    : !placed.length ? `Pick a control below, then where it goes${several ? ` on the ${called(feature)}` : ''}.`
+    : !placed.length ? `Pick a control below, then where it goes${several ? ` on the ${calledIn(puzzle, feature)}` : ''}.`
     : `${theirs ? 'A colleague drew this. ' : ''}Change any box, or pick ${nameOf(current ?? placed[0] ?? 'position')} again to move it.`
 
   const sendButton = result && result.verdict.outcome !== 'sent-back'
@@ -228,11 +245,11 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       {several && <div className="which" role="group" aria-label="What to work on">
         {features.map((f) => (
           <button key={f} type="button" aria-pressed={f === feature} onClick={() => { setPlacing({}); setSheet('own'); if (!film) setShop(DESK); workOn(f) }}>
-            {capital(called(f))} <small>{tools.some((t) => drawn[f]?.[t]) ? 'has a frame' : 'no frame yet'}</small>
+            {capital(calledIn(puzzle, f))} <small>{!toolsOf(f).length ? drawn[f]?.size ? 'limits set' : 'limits to set' : toolsOf(f).some((t) => drawn[f]?.[t]) ? 'has a frame' : 'no frame yet'}</small>
           </button>
         ))}
       </div>}
-      {!agreed && <div className="tools" role="group" aria-label="Controls">
+      {!agreed && <div className={tools.length ? 'tools' : 'tools only-size'} role="group" aria-label="Controls">
         {size && (
           <button type="button" className="tool" aria-pressed={sizing && !placing.frame && !placing.attach} onClick={() => { setPlacing({}); setSheet('own'); setPicked('size') }}>
             {thick ? <ThicknessIcon /> : <span className="size-sign" aria-hidden="true">⌀</span>}{thick ? 'Thickness' : 'Size'}
@@ -265,7 +282,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const settle = (on: boolean) => { if (on) dispatch({ type: 'settle' }) }
   const rules = (
     <div className="rules">
-      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === problem.player.part))} thick={thick} small={small} send={edit} /> : !agreed && <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
+      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === own.id))} thick={thick} small={small} send={edit} /> : !agreed && <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
         disabled={!frame} spoken={`${formatMm(frame?.value ?? 0)} millimetres`}
         readout={frame && current ? <MmEntry className="readout" label={`${toleranceName ?? ''}, typed`} value={frame.value} onChange={(value) => { edit({ type: 'edit', frame: current, set: { value }, gesture: 'type' }) }} /> : <span className="reading">–</span>}
         onChange={(value) => { if (current) edit({ type: 'edit', frame: current, set: { value }, gesture: `slide-${heldMax === undefined ? 'key' : 'hold'}` }) }}
@@ -282,9 +299,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           onChange={(projected) => { edit({ type: 'edit', frame: current, set: { projected }, gesture: 'slide-projected' }) }}
           onHold={settle} />
       )}
-      <div className="made" style={{ '--count': desk.sliders.length } as CSSProperties} role="group" aria-label={`The example ${names.part}, as made`}>
+      <div className="made" style={{ '--count': desk.sliders.length } as CSSProperties} role="group" aria-label={`The example ${parts.length > 1 ? own.id.replaceAll('-', ' ') : names.part}, as made`}>
         <div className="made-views">
-          {act.views.map(({ id, label, on }) => (
+          {act.views.filter((v) => v.own || v.on === undefined || v.on === feature).map(({ id, label, on }) => (
             <button key={id} type="button" aria-pressed={view === id} onClick={() => {
               // The frame and the bench are always about the same one of the player's features.
               if (on && on !== feature) { workOn(on); setPlacing({}) }
@@ -324,13 +341,18 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           {!film && arrangement !== 'phone' && shopSlip}
         </BenchSide>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} machine={machine} features={features} active={several ? feature : undefined} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={agreed ? undefined : attach}
+          <Sheet own={own} parts={parts} mate={mate} machine={machine} features={here} active={several ? feature : undefined} sheet={sheet === 'own' && parts.length > 1 ? `part-${own.id}` : sheet}
+            onSheet={(name) => {
+              const first = puzzle.own.find((o) => name === `part-${o.part}`)?.feature
+              if (first !== undefined && !here.includes(first)) { setPlacing({}); if (!film) setShop(DESK); workOn(first) }
+              setSheet(first === undefined ? name : 'own')
+            }} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={agreed ? undefined : attach}
             help={arrangement === 'wide' && help}
             onLook={(id) => { setLarge(false); setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
             onSelect={(id) => {
               const target = own.controls.find((c) => c.id === id)?.target.feature
               const on = features.find((f) => f === target) ?? feature
-              const name = tools.find((t) => id === `${t}-${on}`)
+              const name = toolsOf(on).find((t) => id === `${t}-${on}`)
               setFeature(on)
               setPicked(name)
               setView(name ? act.viewOf(name, false, on) : home)
@@ -350,9 +372,6 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     </div>
   )
 }
-
-/** A feature in words. */
-const called = (feature: string) => feature.replaceAll('-', ' ')
 
 const RESULT: Record<Try['outcome'], (t: Try) => string> = {
   'sent-back': () => 'Sent back',

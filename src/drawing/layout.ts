@@ -7,7 +7,7 @@ export type Box = { x: number; y: number; width: number; height: number }
 export type PlacedFrame = { control: Control; shape: FrameShape; x: number; y: number }
 
 /** A datum feature symbol, and where it touches what it identifies. */
-export type PlacedDatum = { letter: string; at: Vec2; toward: 'left' | 'right' | 'down' }
+export type PlacedDatum = { letter: string; at: Vec2; toward: 'left' | 'right' | 'down' | 'up' }
 
 export type PlateLayout = {
   width: number
@@ -46,8 +46,8 @@ const BETWEEN = 58
 /** Height taken by a datum feature symbol, from its point to the far side of its box. */
 export const DATUM_SIZE = 41
 
-export const datumBox = ({ at, toward }: PlacedDatum): Box => (toward === 'down'
-  ? { x: at[0] - 13, y: at[1], width: 26, height: DATUM_SIZE }
+export const datumBox = ({ at, toward }: PlacedDatum): Box => (toward === 'down' || toward === 'up'
+  ? { x: at[0] - 13, y: toward === 'up' ? at[1] - DATUM_SIZE : at[1], width: 26, height: DATUM_SIZE }
   : { x: toward === 'right' ? at[0] : at[0] - DATUM_SIZE, y: at[1] - 13, width: DATUM_SIZE, height: 26 })
 
 /** A plain size, such as a thickness, measured across a side view: where it runs and where its words are centered. */

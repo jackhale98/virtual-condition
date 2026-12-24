@@ -25,7 +25,7 @@ type Span = readonly [low: Height, high: Height, kind: 'zone' | 'clash']
 export class FacedScenery implements Scenery<SlabLook> {
   readonly room: { width: number; height: number; middle: number; cutMiddle: number }
   readonly objects: readonly THREE.Object3D[]
-  private readonly part = new PartMesh(METAL)
+  private readonly part: PartMesh
   private readonly mate = new PartMesh(BRASS, 201)
   private readonly crate = makeCrate()
   private readonly machine: KitProps | undefined
@@ -35,6 +35,7 @@ export class FacedScenery implements Scenery<SlabLook> {
 
   constructor(private readonly body: SlabBody, private readonly pieces: Pieces, alone = false, private readonly kit?: Kit) {
     const { radius, thickness } = body
+    this.part = new PartMesh(body.color ?? METAL)
     this.machine = kit && new KitProps(kit)
     this.edges = { on: edgeOf(pieces), out: edgeOf(pieces, PAST), beside: edgeOf(pieces, 0.35) }
     this.crate.scale.setScalar((radius + 8) / 76)

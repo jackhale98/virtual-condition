@@ -19,8 +19,8 @@ export const mountDirector: Director<MountScene, MountLook> = {
 /** Where the hole of the first bracket is on the bench, at one height of it. */
 function holeOf({ pose: { brackets: [bracket] }, shape }: MountLook, u: number): Point3 {
   if (!bracket) return [0, 0, 0]
-  const { made, turn, away, foot } = bracket
-  const by = contact(shape, made.skew, turn)
+  const { made, turn, away, foot, far } = bracket
+  const by = contact(shape, made.skew, turn, far)
   const [x, y, z] = holeAt(shape, made, turn, [by[0] + away[0], by[1] + away[1], by[2] + away[2]], u)
   return [x, y, z + foot]
 }
@@ -45,6 +45,8 @@ function flags({ letters }: MountPlan, { pose, shape, rest }: MountLook): Moment
   return [
     ...put(letters.face, stops.face || stub ? on(stub ? [shape.flat[0] * 0.7, h + 2] : [w * 0.5, h + 8], MOUNT.base) : on([w * 0.5, h], lift)),
     ...put(letters.long, stops.long || stub ? on([shape.flat[0] * 0.55, -5], stub ? MOUNT.base + shape.depth + 5 : shape.stops) : on([shape.flat[0] * 0.55, 0], lift + shape.depth)),
+    // A letter on a side is where that side is, on its stop or on the part.
+    ...put(letters.behind, on([shape.flat[0] * 0.55, pose.behind && !rest ? h + 6 : h], pose.behind && !rest ? shape.stops : lift + shape.depth)),
     ...put(letters.end, stops.end || stub ? on([-5, h * 0.6], stub ? MOUNT.base + 1.7 * shape.depth : shape.stops) : on([0, h * 0.6], lift + shape.depth)),
   ]
 }

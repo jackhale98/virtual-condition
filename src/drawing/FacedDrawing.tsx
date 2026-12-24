@@ -29,6 +29,7 @@ export function FacedDrawing(props: DrawingProps) {
   return (
     <svg width={width} height={height} viewBox={`0 0 ${at.width} ${at.height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
       <title id={title}>{`Drawing of the ${name}, ${callout.words} thick, seen straight at face ${letter} and from the side`}</title>
+      {at.beyond.map((o, i) => <path key={i} d={closed(o)} className="view" />)}
       <path d={closed(at.outline)} className="view" />
       {at.steps.map((s, i) => <rect key={i} {...s} className="view" />)}
       <path d={paths(at.hidden)} className="hidden" />

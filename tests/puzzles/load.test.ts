@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createJudge, findLoose, requireFeature } from '../../src/engine'
 import { isKit } from '../../src/parts/machines'
 import { openingsOf } from '../../src/parts/built'
-import { answerToPart, loadPuzzle, ofThickness } from '../../src/puzzle/load'
+import { answerToPart, answerToParts, loadPuzzle, ofThickness } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 
 const read = (id: string) => readFileSync(join(import.meta.dirname, `../../puzzles/${id}/puzzle.yaml`), 'utf8')
@@ -354,5 +354,50 @@ expect:
 
   it('reads a frame that is misspelled as a mistake in the file', () => {
     expect(() => loadPuzzle(change(SHAFT, 'neck: { circular-runout', 'neck: { circular-runoff'))).toThrow(/circular-runoff/)
+  })
+})
+
+describe('a puzzle where the player controls several parts', () => {
+  const text = read('p17-battery-module')
+  const best = { face: { size: { min: 25.95, max: 26.05 } }, 'bolt-hole': { position: { value: 0.3, datums: ['A', 'D', 'C'].map((letter) => ({ letter })) } } }
+
+  it('gives each of them its own tools, and says which of them are the player\'s', () => {
+    const { problem, own, reference, player } = loadPuzzle(text)
+    expect([problem.player, problem.also?.map(({ part, features }) => ({ part, features }))]).toEqual([{ part: 'cell', features: ['face'] }, [{ part: 'end-plate', features: ['bolt-hole'] }]])
+    expect(own.map(({ part, feature, tools, sets_size }) => [part, feature, tools, sets_size])).toEqual([['cell', 'face', [], true], ['end-plate', 'bolt-hole', ['position', 'perpendicularity'], undefined]])
+    // Together they are what the puzzle needs pages for in the handbook.
+    expect(player.tools).toEqual(['position', 'perpendicularity'])
+    expect(reference).toEqual(best)
+  })
+
+  it('puts every answer on the part that it is about', () => {
+    const puzzle = loadPuzzle(text)
+    const [cell, plate, ...none] = answerToParts(puzzle, best)
+    expect(none).toEqual([])
+    expect(requireFeature(cell, 'face', 'slab').size).toEqual({ min: 25.95, max: 26.05 })
+    expect(cell.controls.some((c) => c.target.feature === 'bolt-hole')).toBe(false)
+    expect(plate?.controls.find((c) => c.target.feature === 'bolt-hole')?.segments[0]?.value).toBe(0.3)
+    expect([cell, plate]).toEqual([puzzle.problem.reference, puzzle.problem.also?.[0]?.reference])
+    expect(answerToPart(puzzle, best)).toEqual(cell)
+    expect([ofThickness(puzzle, 'face'), ofThickness(puzzle, 'bolt-hole')]).toEqual([true, false])
+    expect(createJudge(puzzle.problem)(...answerToParts(puzzle, best)).outcome).toBe('solved')
+    // Before the player starts, there is only one of them that says nothing.
+    expect(answerToParts(puzzle, {}).map((p) => findLoose(p).map((l) => l.feature))).toEqual([[], ['bolt-hole']])
+  })
+
+  it('reads the row of parts from what must hold', () => {
+    const [need] = loadPuzzle(text).problem.requirements
+    expect(need).toEqual({ type: 'leaves-room', from: 0, to: 2, links: [
+      { part: 'cooling-plate', from: 'left', to: 'right', times: 1, gives: true }, { part: 'end-plate', from: 'bolt-hole', to: 'long-stop', times: 2, gives: false }, { part: 'cell', across: 'face', times: 12, gives: false },
+    ] })
+    expect(() => loadPuzzle(change(text, 'to: D, times', 'to: E, times'))).toThrow('E')
+  })
+
+  it('and says what is wrong with a file', () => {
+    expect(() => loadPuzzle(change(text, 'part: end-plate, feature: bolt-hole, tools', 'part: end-plates, feature: bolt-hole, tools'))).toThrow('end-plates')
+    expect(() => loadPuzzle(change(text, 'part: end-plate, feature: bolt-hole, tools', 'part: end-plate, feature: face, tools'))).toThrow('face twice')
+    expect(() => loadPuzzle(change(text, 'tools: [], sets_size: true', 'tools: []'))).toThrow('needs a tool')
+    expect(() => loadPuzzle(change(text, /reference:\n {2}face.*\n/, 'reference:\n'))).toThrow('nothing on face')
+    expect(() => loadPuzzle(change(text, 'tools: [position, perpendicularity] }', 'tools: [position], sets_size: true }'))).not.toThrow()
   })
 })

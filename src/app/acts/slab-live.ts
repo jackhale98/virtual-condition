@@ -116,8 +116,8 @@ export function readSlabLive(part: Part, feature: string, made: SlabMade, view: 
   }
 }
 
-const sidesOf = (part: Part, made: SlabMade, view: Exclude<PlateView, 'face'>, { layers, size }: NonNullable<SlabShape['body']['pieces']>, depth: number): BuiltRest =>
-  builtRest(part, made, view, { layers, depth, toStage: lieDown(size) })
+const sidesOf = (part: Part, made: SlabMade, view: Exclude<PlateView, 'face'>, pieces: NonNullable<SlabShape['body']['pieces']>, depth: number): BuiltRest =>
+  builtRest(part, made, view, { layers: pieces.layers, depth, toStage: lieDown(pieces) })
 
 /** The rest of the part, with only the errors that this view is about. */
 function restOf(part: Part, feature: string, made: SlabMade, view: SlabView, { body }: SlabShape): SlabRest {
