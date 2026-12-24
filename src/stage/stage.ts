@@ -8,6 +8,8 @@ import { HOME, RIGHT, type Scenery } from './scenery'
 export type Shot<T> = { moment: T; view: number; moving: boolean }
 export type Frame = { x: number; y: number; width: number; height: number }
 export type Point3 = readonly [number, number, number]
+/** A square canvas that shows one place of the bench larger. `reach` is how much of it, in mm from the middle to a side. */
+export type Glass = { canvas: HTMLCanvasElement; at: Point3; reach: number }
 
 /** What is painted later covers what was painted before it. */
 const ORDER = { zone: 0, line: 1, clash: 2 } as const
@@ -27,6 +29,7 @@ export class Stage<T> {
   private shot: Shot<T> | undefined
   private frame = { width: 1, height: 1, view: { x: 0, y: 0, width: 1, height: 1 } }
   private turn = { azimuth: 0, elevation: 0 }
+  private glass: Glass | undefined
   private queued = 0
   private slow = 0
   private quality: number
@@ -75,6 +78,19 @@ export class Stage<T> {
     this.redraw()
   }
 
+  /** Also draws one place larger, from the same side, for as long as it is given. */
+  magnify(glass: Glass | undefined): void {
+    this.glass = glass
+    this.redraw()
+  }
+
+  /** The way across the bench that runs to the right on the screen, just now. */
+  get right(): Vec2 {
+    const [x = 1, y = 0] = this.camera.matrixWorld.elements
+    const length = Math.hypot(x, y) || 1
+    return [x / length, y / length]
+  }
+
   get turned(): boolean { return this.turn.azimuth !== 0 || this.turn.elevation !== 0 }
 
   /** Where a point of the parts appears, in CSS pixels from the top left of the canvas. */
@@ -96,6 +112,7 @@ export class Stage<T> {
       if (!this.shot) return
       this.build(this.shot)
       this.aim(this.shot)
+      if (this.glass) this.enlarge(this.glass)
       this.ink.render(this.camera)
       this.drawn()
       this.watchSpeed(now)
@@ -138,6 +155,28 @@ export class Stage<T> {
     c.lookAt(0, 0, target)
     c.updateProjectionMatrix()
     c.updateMatrixWorld()
+  }
+
+  /** Draws a picture that is closer in, and copies its middle before the real one takes its place. */
+  private enlarge({ canvas, at, reach }: Glass): void {
+    const c = this.camera
+    const { left, right, top, bottom } = c
+    const { ratio, canvas: page } = this.ink
+    const side = Math.min(page.height, page.width, Math.round(canvas.clientWidth * ratio))
+    if (side <= 0) return
+    const { x, y } = new THREE.Vector3(...at).applyMatrix4(c.matrixWorldInverse)
+    const mm = (2 * reach) / side
+    // Under the lamp, where the page is brightest.
+    const { view } = this.frame
+    const middle = [(view.x + view.width / 2) * ratio, (view.y + view.height / 2) * ratio] as const
+    const [px, py] = ([[middle[0], page.width], [middle[1], page.height]] as const).map(([m, size]) => Math.round(Math.max(side / 2, Math.min(size - side / 2, m)))) as [number, number]
+    Object.assign(c, { left: x - px * mm, right: x + (page.width - px) * mm, top: y + py * mm, bottom: y - (page.height - py) * mm })
+    c.updateProjectionMatrix()
+    this.ink.render(c)
+    if (canvas.width !== side) canvas.width = canvas.height = side
+    canvas.getContext('2d')?.drawImage(page, px - Math.floor(side / 2), py - Math.floor(side / 2), side, side, 0, 0, side, side)
+    Object.assign(c, { left, right, top, bottom })
+    c.updateProjectionMatrix()
   }
 
   private build(shot: Shot<T>): void {

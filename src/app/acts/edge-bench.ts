@@ -6,6 +6,7 @@ import { towardViewer } from '../../stage/scenery'
 import type { Point3 } from '../../stage/stage'
 import type { LensView } from '../Lens'
 import type { Director, Moment } from './director'
+import { plateCloseUps } from './plate-body'
 import { type EdgeMade, type EdgeView, readEdgeLive } from './edge-live'
 import { stepSize } from './edge-words'
 import type { EdgePlan, EdgeScene } from './types'
@@ -40,6 +41,7 @@ function liveMoment({ part, feature, made, view, shape, plan, alone }: Extract<E
   const [w, h] = shape.size
   return {
     look, view: 0,
+    ...(view !== 'edge' && { close: plateCloseUps(view as Exclude<EdgeView, 'edge'>, [w, h], { face: plan.letters.z, long: plan.letters.y, end: plan.letters.x }, (p, at) => [...shape.toStage(p), at === 'top' ? top : lift]) }),
     flags: flags(plan, alone ? lift : BASE),
     spot: (i) => {
       const [now, home] = [point(lines.edge, spotOn(shape, i), top), point(lines.profile, spotOn(shape, i), top)]
@@ -52,6 +54,8 @@ function liveMoment({ part, feature, made, view, shape, plan, alone }: Extract<E
       const free = !zone.limited || hold.free.length > 0
       return {
         kind: 'edge', center: shape.toStage(at.at), cover: outline, profile: clearOfStops([lines.profile]).flat().map(shape.toStage), zone: lines.zone,
+        // An edge that is free to wander goes further than one that is held.
+        ...(free && view === 'edge' && { reach: 22 }),
         caption: view !== 'edge' ? 'as drawn' : free ? 'free to wander' : Math.abs(off) < 5e-3 ? 'on true profile' : `${Math.abs(off).toFixed(2)} ${off > 0 ? 'out' : 'in'}`,
       }
     },

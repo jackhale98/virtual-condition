@@ -7,6 +7,12 @@ import type { PinScene, Scene } from './types'
 
 export type Project = (point: Point3) => Vec2
 
+/**
+ * A place the lens shows just as it is on the bench, only larger. For the views where the rules change
+ * something other than the player's own feature. `slider` is the rule whose reading goes under the glass.
+ */
+export type CloseUp = { name: string; where: string; at: Point3; slider: string }
+
 /** One moment of a scene, worked out for the stage, the lens and the tags. */
 export type Moment<L> = {
   look: L
@@ -15,6 +21,8 @@ export type Moment<L> = {
   /** Where a place the lens can look at is now, and where it belongs on a perfect part. */
   spot: (index: number) => { now: Point3; home: Point3 } | undefined
   lens: (index: number) => LensView | undefined
+  /** What the lens looks at instead, if this view is not about the player's own feature. */
+  close?: readonly CloseUp[] | undefined
   /** Where the string of a tag is tied. */
   tie: (note: Note, project: Project) => Point3 | undefined
   /** Datum letters that stand on the bench. */

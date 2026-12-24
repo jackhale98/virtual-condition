@@ -7,6 +7,7 @@ import { axisAt } from '../../stage/screw-shape'
 import type { Point3 } from '../../stage/stage'
 import type { LensView } from '../Lens'
 import type { Director, Moment } from './director'
+import { plateCloseUps, type PlateView } from './plate-body'
 import { readScrewLive, type ScrewMade, type ScrewView, zoneSpan } from './screws-live'
 import type { ScrewScene } from './types'
 
@@ -77,7 +78,13 @@ function liveMoment(scene: Extract<ScrewScene, { mode: 'live' }>, phase: number)
       ...(zone && i < hold.covered && { zone: { at: zone.at[i] ?? center, radius: zone.radius, stated: zone.radius, shape: zone.shape } }),
     }
   }
-  return moment(scene, look, lens)
+  const { lift } = look.pose.base
+  const { body, letters } = plan
+  return {
+    ...moment(scene, look, lens),
+    // Its seating face is the one on top, where the cover goes.
+    ...(view !== 'screws' && { close: plateCloseUps(view as PlateView, body.size, letters, (p, at) => [...shape.toStage(p), at === 'seat' || view !== 'face' ? lift + body.thickness : lift]) }),
+  }
 }
 
 function releaseMoment(scene: Extract<ScrewScene, { mode: 'release' }>): Moment<ScrewLook> {

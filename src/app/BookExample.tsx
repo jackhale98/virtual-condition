@@ -15,7 +15,7 @@ import { shaftDirector } from './acts/shaft-bench'
 import { slabDirector } from './acts/slab-bench'
 import type { PinScene, Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
-import { Lens } from './Lens'
+import { Lens, turnedTo } from './Lens'
 import { Rule } from './Rule'
 import { useStage } from './useStage'
 
@@ -68,9 +68,11 @@ function Picture<S extends Scene | PinScene, L>({ scene, director, calm }: { sce
   const open = useCallback(() => director.scenery(plan), [director, plan])
   const shot = useMemo(() => ({ moment: now.look, view: now.view, moving: phase > 0 }), [now, phase])
   const place = useRef<() => void>(() => undefined)
+  const turning = useRef<SVGGElement>(null)
   const { stage, failed } = useStage(canvas, open, shot, () => { place.current() })
   useEffect(() => {
     place.current = () => {
+      if (stage) turning.current?.setAttribute('transform', turnedTo(stage.right))
       now.flags?.forEach(({ at }, i) => {
         const [x, y] = stage?.project(at) ?? [0, 0]
         const letter = letters.current[i]
@@ -104,7 +106,7 @@ function Picture<S extends Scene | PinScene, L>({ scene, director, calm }: { sce
       {failed && <p className="slip-note">This browser cannot show the 3D part. The lens still works.</p>}
       {stage && now.flags?.map(({ letter }, i) => <span key={letter} ref={(e) => { letters.current[i] = e }} className="flag" aria-hidden="true">{letter}</span>)}
       {view && spot && width > 0 && (
-        <Lens view={view} place={spot} at={at} radius={radius} room={width - at[0]} onMove={() => undefined} onDrop={() => undefined} onNext={() => { setPicked((picked + 1) % spots.length) }} />
+        <Lens view={view} place={spot} at={at} radius={radius} room={width - at[0]} turning={turning} onMove={() => undefined} onDrop={() => undefined} onNext={() => { setPicked((picked + 1) % spots.length) }} />
       )}
     </div>
   )

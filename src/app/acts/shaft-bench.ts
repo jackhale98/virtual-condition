@@ -38,6 +38,12 @@ function liveMoment({ part, feature, made, view, shape, plan }: Extract<ShaftSce
   }
   return {
     look, view: 0, flags: flags(plan, look.lift),
+    ...(view === 'lengths' && {
+      close: [
+        { name: 'Right shoulder', where: 'the right shoulder', at: onShaft(plan.ends[2], [0, plan.reference / 2], look.lift), slider: 'long' },
+        { name: 'Left end', where: 'the left end of the shaft', at: onShaft(plan.ends[0], [0, plan.journal / 2], look.lift), slider: 'ends' },
+      ],
+    }),
     spot: (i) => {
       const ring = rings[i]
       return ring && { now: onShaft(place(i), ring.body.center, look.lift), home: onShaft(place(i), [0, 0], look.lift) }

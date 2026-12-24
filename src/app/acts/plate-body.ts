@@ -2,11 +2,13 @@ import { controlsOn, firstSegment, type Part, type Vec2 } from '../../engine'
 import { bodyLimits } from '../../stage/example'
 import type { PlateRest } from '../../stage/plate-rest'
 import type { Shell } from '../../stage/scenery'
+import type { Point3 } from '../../stage/stage'
 import { exampleThickness } from '../../stage/thickness'
 import type { Note } from '../words'
 import { sidesNote } from './edge-words'
 import { bodyNotes } from './holes-words'
 import { thicknessSlider } from './thickness'
+import type { CloseUp } from './director'
 import type { Slider } from './types'
 
 /*
@@ -98,6 +100,24 @@ export function plateSliders(view: PlateView, part: Part, made: PlateMade, lette
 
 export const plateNotes = (part: Part, view: PlateView, { face = '', long = '', end = '' }: PlateLetters): Note[] =>
   (view === 'sides' ? [sidesNote(plateLimits(part), { x: end, y: long, z: face })] : bodyNotes(part, view))
+
+/** Where the lens looks in one of these views. `on` puts a place on the drawing onto the stage, on top of the plate or on the face it seats on. */
+export function plateCloseUps(view: PlateView, [w, h]: Vec2, { face = '', long = '', end = '' }: PlateLetters, on: (p: Vec2, at: 'top' | 'seat') => Point3): CloseUp[] {
+  switch (view) {
+    case 'sides': return [
+      { name: `Side ${long}`, where: `one end of side ${long}`, at: on([w, 0], 'top'), slider: 'long' },
+      { name: `Side ${end}`, where: `one end of side ${end}`, at: on([0, h], 'top'), slider: 'end' },
+    ]
+    case 'face': return [
+      { name: `Face ${face}`, where: `the edge of face ${face}`, at: on([w, h / 2], 'seat'), slider: 'face' },
+      { name: 'Thickness', where: 'the corner of the plate', at: on([w, h], 'top'), slider: 'thick' },
+    ]
+    case 'outline': return [
+      { name: 'Outline', where: 'the corner of the outline', at: on([w, h], 'top'), slider: 'outline' },
+      { name: 'Outline', where: 'the side of the outline', at: on([w, h / 2], 'top'), slider: 'outline' },
+    ]
+  }
+}
 
 /** The tabs for these views, and which of them a locked frame is about. */
 export const plateViews = ({ face = '', long = '', end = '' }: PlateLetters): [PlateView, string][] => [['face', `Face ${face}`], ['sides', `Sides ${long}, ${end}`], ['outline', 'Outline']]

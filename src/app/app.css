@@ -212,7 +212,8 @@ a { color: inherit; }
 .lens { position: absolute; pointer-events: none; }
 .lens button { pointer-events: auto; display: block; border-radius: 50%; cursor: grab; touch-action: none; }
 .lens button:active { cursor: grabbing; }
-.lens svg { display: block; overflow: visible; }
+.lens svg { display: block; overflow: visible; position: relative; }
+.lens canvas { position: absolute; left: 14px; top: 14px; border-radius: 50%; }
 .lens .ring { fill: var(--brass); stroke: var(--ink); stroke-width: 2.5; }
 .lens .rim { fill: none; stroke: var(--ink); stroke-width: 2; }
 .lens .glass { fill: var(--steel); }

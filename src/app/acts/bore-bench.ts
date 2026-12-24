@@ -9,7 +9,8 @@ import { RIGHT } from '../../stage/view'
 import type { LensView } from '../Lens'
 import { mm } from '../words'
 import { type BoreMade, type BoreView, readBoreLive } from './bore-live'
-import type { Director, Moment } from './director'
+import type { CloseUp, Director, Moment } from './director'
+import { plateCloseUps, type PlateView } from './plate-body'
 import type { BorePlan, BoreScene } from './types'
 
 const { base: BASE, stops: STOPS } = BORE_HEIGHTS
@@ -70,6 +71,19 @@ function moment(plan: BorePlan, look: BoreLook, lens: Moment<BoreLook>['lens'], 
   }
 }
 
+/** Where the lens looks while the rules change the rest of the part. */
+function closeUps({ body, letters }: BorePlan, view: BoreView, toStage: (p: Vec2) => Vec2, lift: number, outer: number): CloseUp[] | undefined {
+  if (view === 'place' || view === 'lean') return undefined
+  if (body.form === 'housing') return plateCloseUps(view as PlateView, body.size, letters, (p, at) => [...toStage(p), at === 'top' ? lift + body.thickness : lift])
+  const side = (r: number, z: number): Point3 => [RIGHT[0] * r, RIGHT[1] * r, z]
+  const end = body.thickness + body.height
+  if (view === 'boss') return [
+    { name: 'Boss', where: 'the end of the boss', at: side(outer, end), slider: 'height' }, { name: 'Boss', where: 'the side of the boss', at: side(outer, body.thickness + body.height / 2), slider: 'boss' },
+  ]
+  if (view === 'flange') return [{ name: 'Flange', where: 'the rim of the flange', at: side(body.flange, body.thickness), slider: 'off' }, { name: 'Flange', where: 'the other side of the flange', at: side(-body.flange, body.thickness), slider: 'flange' }]
+  return [{ name: `Shoulder ${letters.shoulder ?? ''}`, where: 'the high side of the shoulder', at: side(body.flange, body.thickness), slider: 'face' }, { name: 'Thickness', where: 'the low side of the shoulder', at: side(-body.flange, body.thickness), slider: 'thick' }]
+}
+
 function liveMoment({ part, feature, made: chosen, view, shape, plan, alone }: Extract<BoreScene, { mode: 'live' }>, phase: number): Moment<BoreLook> {
   // The act that made this scene filled in every value.
   const made = chosen as BoreMade
@@ -88,7 +102,7 @@ function liveMoment({ part, feature, made: chosen, view, shape, plan, alone }: E
   const { lift, outer } = look.pose.part
   // On a page of the handbook there are no stops to put B and C on.
   const stops = !alone || plan.body.form === 'nozzle'
-  return { ...moment(plan, look, lens, zone), ...(stops && { flags: flags(plan, shape.toStage, alone ? lift : BASE, outer) }) }
+  return { ...moment(plan, look, lens, zone), close: closeUps(plan, view as BoreView, shape.toStage, lift, outer), ...(stops && { flags: flags(plan, shape.toStage, alone ? lift : BASE, outer) }) }
 }
 
 function releaseMoment({ timeline, time, shape, plan, worst, scrapping }: Extract<BoreScene, { mode: 'release' }>): Moment<BoreLook> {

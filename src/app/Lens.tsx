@@ -1,9 +1,14 @@
-import { type PointerEvent, useRef } from 'react'
+import { type PointerEvent, type Ref, useRef } from 'react'
 import type { Vec2 } from '../engine'
 import { type Circle, crescent } from '../stage/exaggerate'
+import { RIGHT } from '../stage/view'
 
-/** What the lens shows, seen from above and drawn like the stage. Everything is in mm on the stage. */
-export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView)
+/**
+ * What the lens shows, drawn like the stage. Everything is in mm on the stage. It is seen from straight above and
+ * turns with the bench, so that whatever moves to the right there does so here. Only a ring is seen along its axis,
+ * and an edge with `front` from the front. A close-up is the bench itself, drawn larger.
+ */
+export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | { kind: 'close' })
 
 type HoleView = {
   kind: 'hole'
@@ -26,6 +31,7 @@ type HoleView = {
 
 type EdgeView = {
   kind: 'edge'
+  front?: true
   cover: readonly Vec2[]
   /** The part underneath, once the cover rests on it. */
   housing?: readonly Vec2[]
@@ -74,7 +80,16 @@ type Props = {
   onMove: (to: Vec2) => void
   onDrop: () => void
   onNext: () => void
+  /** The part of the glass that turns with the bench. */
+  turning?: Ref<SVGGElement>
+  /** Where the stage draws a close-up. */
+  close?: Ref<HTMLCanvasElement>
 }
+
+/** Puts what is seen from above the way round that the bench is seen. `right` is the way that runs to the right on the screen. */
+export const turnedTo = ([x, y]: Vec2): string => `rotate(${((Math.atan2(y, x) * 180) / Math.PI).toFixed(2)})`
+const AT_HOME = turnedTo(RIGHT)
+const fromAbove = (view: LensView): boolean => view.kind === 'hole' || view.kind === 'plug' || (view.kind === 'edge' && !view.front)
 
 const REACH = 13.5
 const path = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}`
@@ -108,7 +123,7 @@ function HoleGlass({ center: [cx, cy], hole, far, pin, gauge, under, zone, clear
 function EdgeGlass({ center: [cx, cy], cover, housing, profile, zone, beyond }: LensView & EdgeView) {
   return (
     <>
-      <rect x={cx - 20} y={-cy - 20} width={40} height={40} className="bare" />
+      <rect x={cx - 40} y={-cy - 40} width={80} height={80} className="bare" />
       {housing && <path d={outline(housing)} className="housing" />}
       <path d={outline(cover)} className="plate" />
       {zone && <path d={outline(zone)} className="zone" />}
@@ -153,10 +168,11 @@ function PlugGlass({ center: [cx, cy], body, far, opening, zone, envelope, short
   )
 }
 
-export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: Props) {
+export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, turning, close }: Props) {
   const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
   const { center: [cx, cy], caption, bad } = view
   const size = radius * 2 + 28
+  const above = fromAbove(view)
   const words = `${place.name}: ${caption}`
   // About 7.7 pixels a letter, plus the paper around them.
   const over = Math.max(0, (words.length * 7.7 + 24) / 2 + 6 - room)
@@ -184,17 +200,23 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: 
       <button type="button" aria-label={`Magnifying lens on ${place.where}. ${caption}. Press for the next ${place.next}, or drag it.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = undefined }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNext() } }}>
+        {view.kind === 'close' && <canvas ref={close} style={{ width: radius * 2, height: radius * 2 }} />}
         <svg width={size} height={size} viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} aria-hidden="true">
           <g transform="rotate(38)">
             <rect x={radius + 8} y={-7} width={22} height={14} className="ferrule" />
             <rect x={radius + 28} y={-10} width={92} height={20} rx={9} className="handle" />
           </g>
-          <circle r={radius + 10} className="ring" />
-          <circle r={radius + 1} className="glass" />
+          <path d={round([0, 0], radius + 10) + round([0, 0], radius)} fillRule="evenodd" className="ring" />
+          {view.kind !== 'close' && <circle r={radius + 1} className="glass" />}
           <clipPath id="lens-glass"><circle r={radius} /></clipPath>
           <g clipPath="url(#lens-glass)">
-            <g transform={`scale(${radius / (view.reach ?? REACH)}) translate(${-cx},${cy})`}>
-              {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : <RingGlass {...view} />}
+            <g transform={`scale(${radius / (view.reach ?? REACH)})`}>
+              {/* The bench turns this one itself, after every picture. */}
+              <g key={above ? 'above' : 'front'} ref={above ? turning : undefined} transform={above ? AT_HOME : undefined}>
+                <g transform={`translate(${-cx},${cy})`}>
+                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : null}
+                </g>
+              </g>
             </g>
           </g>
           <circle r={radius} className="rim" />

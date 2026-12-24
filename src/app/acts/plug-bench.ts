@@ -5,7 +5,7 @@ import type { Point3 } from '../../stage/stage'
 import { RIGHT } from '../../stage/view'
 import type { LensView } from '../Lens'
 import { mm } from '../words'
-import type { Director, Moment } from './director'
+import type { CloseUp, Director, Moment } from './director'
 import { type PlugMade, type PlugView, readPlugLive } from './plug-live'
 import type { PlugPlan } from './plug-words'
 import type { PlugScene } from './types'
@@ -66,6 +66,20 @@ function flags({ body, letters }: PlugPlan, lift: number): Moment<PlugLook>['fla
   return body.form === 'boss' && letters.face ? [{ letter: letters.face, at: side(body.plate - 3, lift + body.thickness) }] : []
 }
 
+/** Where the lens looks while the rules change the rest of the part. */
+function closeUps({ body, letters, called }: PlugPlan, view: PlugView, lift: number, out: number): CloseUp[] | undefined {
+  const side = (r: number, z: number): Point3 => [RIGHT[0] * r, RIGHT[1] * r, z]
+  const base = lift + (body.form === 'boss' ? body.thickness : 0)
+  const rim = body.form === 'boss' ? body.plate : out
+  switch (view) {
+    case 'ends': return [{ name: 'Length', where: `the top end of the ${called}`, at: side(out, base + body.length), slider: 'length' }, { name: 'End', where: `the other side of that end`, at: side(-out, base + body.length), slider: 'end' }]
+    case 'height': return [{ name: 'Height', where: `the top of the ${called}`, at: side(out, base + body.length), slider: 'length' }]
+    case 'plate': return [{ name: 'Plate', where: 'the rim of the plate', at: side(rim, base), slider: 'off' }, { name: 'Plate', where: 'the other side of the plate', at: side(-rim, base), slider: 'plate' }]
+    case 'face': return [{ name: `Face ${letters.face ?? ''}`, where: 'the edge of the face', at: side(rim, base), slider: 'face' }, { name: 'Thickness', where: 'the other edge of the face', at: side(-rim, base), slider: 'thick' }]
+    default: return undefined
+  }
+}
+
 function liveMoment({ part, feature, made, view, shape, plan, alone = false, inside = false }: Extract<PlugScene, { mode: 'live' }>, phase: number): Moment<PlugLook> {
   // The act that made this scene filled in every value.
   const { look, hold, state } = readPlugLive(part, feature, made as PlugMade, view as PlugView, shape, phase, { alone, inside })
@@ -80,7 +94,8 @@ function liveMoment({ part, feature, made, view, shape, plan, alone = false, ins
       caption: boss ? (hold.upright ? `leans ${mm(lean)}` : 'free to lean') : (state.bow ?? 0) < 5e-4 ? 'straight' : `bent by ${mm(state.bow ?? 0)}`,
     }
   }
-  return { ...moment(plan, look, lens), flags: flags(plan, 0) }
+  const { lift, state: { size } } = look.pose.part
+  return { ...moment(plan, look, lens), flags: flags(plan, 0), close: inside ? undefined : closeUps(plan, view as PlugView, lift, shape.show.radius(size)) }
 }
 
 function releaseMoment({ timeline, time, shape, plan, worst, scrapping }: Extract<PlugScene, { mode: 'release' }>): Moment<PlugLook> {

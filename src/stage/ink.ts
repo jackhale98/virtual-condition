@@ -128,6 +128,7 @@ export class InkRenderer {
   }
 
   get ratio() { return this.size.ratio }
+  get canvas(): HTMLCanvasElement { return this.gl.domElement }
 
   dispose(): void {
     for (const t of [this.shapes, this.light, this.tints]) t.dispose()

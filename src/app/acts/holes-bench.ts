@@ -5,7 +5,7 @@ import { coverHeight, type PlateLook, PlateScenery } from '../../stage/plate-sce
 import type { Point3 } from '../../stage/stage'
 import type { Pose } from '../../stage/timeline'
 import type { LensView } from '../Lens'
-import type { Director, Moment } from './director'
+import type { CloseUp, Director, Moment } from './director'
 import { type Live, livePose, type Made, readLive, type View } from './holes-live'
 import type { HolesScene } from './types'
 
@@ -24,8 +24,19 @@ export const holesDirector: Director<HolesScene, PlateLook> = {
     const made = scene.made as Made
     const live = readLive(part, feature, made.size, scene.view as View, show)
     const { pose, body } = livePose(live, made, show, phase, { alone, bolted: scene.plan.bolted })
-    return moment(scene, pose, { pose, body, bounds: live.bounds, axes: true }, (i) => liveLens(scene, pose, live, i), live)
+    return { ...moment(scene, pose, { pose, body, bounds: live.bounds, axes: true }, (i) => liveLens(scene, pose, live, i), live), close: closeUps(scene, pose.cover.lift) }
   },
+}
+
+/** Where the lens looks while the rules change the rest of the plate. */
+function closeUps({ plan, view }: Extract<HolesScene, { mode: 'live' }>, lift: number): CloseUp[] | undefined {
+  const [x, y] = plan.outline.reduce(([a, b], [px, py]) => [Math.max(a, px), Math.max(b, py)], [0, 0])
+  const top = lift + coverHeight(plan)
+  switch (view as View) {
+    case 'face': return [{ name: 'Face', where: 'the edge of the seating face', at: [0, -y, lift], slider: 'face' }, { name: 'Thickness', where: 'the corner of the plate', at: [x, -y, top], slider: 'thick' }]
+    case 'outline': return [{ name: 'Outline', where: 'the left corner of the outline', at: [-x, -y, top], slider: 'outline' }, { name: 'Outline', where: 'the right corner of the outline', at: [x, y, top], slider: 'outline' }]
+    default: return undefined
+  }
 }
 
 function moment({ plan }: HolesScene, pose: Pose, look: PlateLook, lens: Moment<PlateLook>['lens'], live?: Live): Moment<PlateLook> {

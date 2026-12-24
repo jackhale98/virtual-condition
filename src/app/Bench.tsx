@@ -11,7 +11,7 @@ import { shaftDirector } from './acts/shaft-bench'
 import { slabDirector } from './acts/slab-bench'
 import type { Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
-import { Lens } from './Lens'
+import { Lens, type LensView, turnedTo } from './Lens'
 import { useStage } from './useStage'
 import type { Note } from './words'
 
@@ -20,6 +20,8 @@ type Props<S> = {
   /** What the player's part is called. */
   part: string
   notes: readonly Note[]
+  /** What each rule under the bench reads. */
+  readings: Readonly<Record<string, string>>
   /** How much of the left side is covered by the drawing. */
   covered: number
   small: boolean
@@ -40,7 +42,10 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
   }
 }
 
-function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, small, calm, children }: Props<S> & { director: Director<S, L> }) {
+/** How much of the bench a close-up shows, in mm from its middle to its rim. */
+const CLOSE = 9
+
+function BenchView<S extends Scene, L>({ scene, director, part, notes, readings, covered, small, calm, children }: Props<S> & { director: Director<S, L> }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const tags = useRef<(HTMLDivElement | null)[]>([])
@@ -54,10 +59,12 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
   const [opened, setOpened] = useState<number>()
   const { width, height } = useSize(box)
   const plan: S['plan'] = scene.plan
-  const spots = useMemo(() => director.spots(plan), [director, plan])
+  const usual = useMemo(() => director.spots(plan), [director, plan])
   const playing = scene.mode === 'release'
   const phase = useDrift(playing ? '' : JSON.stringify([scene.part.controls, scene.made]), !playing && !calm)
   const now = useMemo(() => director.moment(scene, phase), [director, scene, phase])
+  const glass = useRef<HTMLCanvasElement>(null)
+  const turning = useRef<SVGGElement>(null)
 
   // ---- the lens ----
   const release = playing ? scene.timeline : undefined
@@ -68,8 +75,6 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
     setHeld(undefined)
     setPicked(focus)
   }, [release, focus])
-  const place = spots[picked]
-  const view = useMemo(() => now.lens(picked), [now, picked])
 
   const radius = Math.min(92, Math.max(48, (width - covered) * 0.108))
   const rest: Vec2 = [width - radius - (small ? 16 : 24), height - radius - 46]
@@ -89,6 +94,19 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
   useEffect(() => {
     if (stage && width > 0 && height > 0) stage.resize(width, height, { x: covered, y: 0, width: width - covered, height })
   }, [stage, width, height, covered])
+
+  // Without a 3D picture there is nothing to enlarge, so the lens then keeps to the player's own feature.
+  const close = stage ? now.close : undefined
+  const spots = close?.map((c) => ({ ...c, next: 'place' })) ?? usual
+  const chosen = picked % spots.length
+  const closeUp = close?.[chosen]
+  const place = spots[chosen]
+  const drawn = useMemo(() => now.lens(chosen), [now, chosen])
+  const view: LensView | undefined = closeUp ? { kind: 'close', center: [0, 0], caption: readings[closeUp.slider] ?? 'as drawn' } : drawn
+  useEffect(() => {
+    if (!stage) return
+    stage.magnify(closeUp && glass.current ? { canvas: glass.current, at: closeUp.at, reach: CLOSE } : undefined)
+  }, [stage, closeUp, radius])
 
   const followNow = useCallback(() => {
     const frame = box.current?.getBoundingClientRect()
@@ -111,14 +129,15 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
       for (const path of string.querySelectorAll('path')) path.setAttribute('d', d)
       string.querySelector('circle')?.setAttribute('transform', `translate(${x},${y})`)
     })
-    const spot = now.spot(picked)
+    turning.current?.setAttribute('transform', turnedTo(stage.right))
+    const spot = closeUp ? { now: closeUp.at } : now.spot(chosen)
     if (link.current && spot) {
       const [x, y] = stage.project(spot.now)
       const d = Math.hypot(x - at[0], y - at[1]) || 1
       const from = (radius + 12) / d
       link.current.setAttribute('d', d < radius + 26 ? '' : `M${at[0] + (x - at[0]) * from},${at[1] + (y - at[1]) * from}L${x - ((x - at[0]) / d) * 9},${y - ((y - at[1]) / d) * 9}m-0.1,0h0.2`)
     }
-  }, [stage, now, notes, picked, at, radius])
+  }, [stage, now, notes, chosen, closeUp, at, radius])
   useLayoutEffect(() => {
     follow.current = followNow
     followNow()
@@ -133,9 +152,9 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
   const nearest = (to: Vec2) => {
     if (!stage) return undefined
     return spots.flatMap((_, i) => {
-      const spot = now.spot(i)
-      if (!spot) return []
-      const p = stage.project(spot.home)
+      const home = close?.[i]?.at ?? now.spot(i)?.home
+      if (!home) return []
+      const p = stage.project(home)
       return [{ i, p, d: Math.hypot(p[0] - to[0], p[1] - to[1]) }]
     }).sort((a, b) => a.d - b.d)[0]
   }
@@ -185,8 +204,8 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, covered, 
         ))}
       </svg>
       {view && place && width > 0 && (
-        <Lens view={view} place={place} at={at} radius={radius} room={width - at[0]} onMove={moveLens} onDrop={dropLens}
-          onNext={() => { setPicked((picked + 1) % spots.length); setHeld(undefined) }} />
+        <Lens view={view} place={place} at={at} radius={radius} room={width - at[0]} turning={turning} close={glass} onMove={moveLens} onDrop={dropLens}
+          onNext={() => { setPicked((chosen + 1) % spots.length); setHeld(undefined) }} />
       )}
       {turned && <button type="button" className="paper-button reset" onClick={() => { stage?.resetView(); setTurned(false) }}>Reset view</button>}
       {children}

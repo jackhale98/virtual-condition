@@ -39,7 +39,7 @@ function glass({ shape, pose, zone, allowed, limits }: SlabLook, u: number): Omi
   const [from, to] = form === 'cover' ? [top, allowed?.low] : [allowed?.high, top]
   const out = pose.clash > 0.5 && from && to ? side.filter((a) => to(a, Math.abs(a)) > from(a, Math.abs(a)) + 1e-6) : []
   return {
-    kind: 'edge', center: [u * radius, top(u, Math.abs(u))], reach: 9,
+    kind: 'edge', front: true, center: [u * radius, top(u, Math.abs(u))], reach: 9,
     cover: strip(line(bottom), line(top)),
     profile: line(() => limits.at(-1) ?? high, 1.2),
     ...(layer && { zone: strip(line(layer.low, 1.2), line(layer.high, 1.2)) }),
@@ -55,7 +55,7 @@ function edgeGlass({ shape: { body: { thickness } }, rest }: SlabLook, u: number
   const at = Math.sign(u) || 1
   const [low, high] = [at * radius - by / 2, at * radius + by / 2]
   return {
-    kind: 'edge', center: [at * radius, thickness - 5], reach: 9, cover: [[low, 0], [high, thickness], [high - at * 40, thickness], [low - at * 40, 0]],
+    kind: 'edge', front: true, center: [at * radius, thickness - 5], reach: 9, cover: [[low, 0], [high, thickness], [high - at * 40, thickness], [low - at * 40, 0]],
     profile: [[at * radius, -20], [at * radius, thickness + 20]], caption: lean < 5e-4 ? 'upright' : `leans ${mm(lean)}`,
   }
 }
@@ -65,7 +65,7 @@ function seatGlass({ shape: { body: { radius, thickness } }, rest }: SlabLook, u
   const place = 0.6 * Math.sign(u)
   const line = Array.from({ length: 41 }, (_, i) => i / 20 - 1)
   return {
-    kind: 'edge', center: [place * radius, 0], reach: 5,
+    kind: 'edge', front: true, center: [place * radius, 0], reach: 5,
     cover: [...line.map((a): Vec2 => [a * radius, (rest?.arch ?? 0) * (1 - a * a)]), [radius, thickness], [-radius, thickness]],
     housing: [[-60, -20], [60, -20], [60, 0], [-60, 0]], profile: [[-60, rest?.flat ?? 0], [60, rest?.flat ?? 0]],
     caption: arch < 5e-4 ? 'flat on the plate' : `${mm(arch * (1 - place ** 2))} off the plate`,

@@ -341,6 +341,8 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 
 **Not covered yet:** an act controls one surface on a part. The shaft's act expects one surface between two journals. A part where the player controls several kinds of feature needs acts that can be combined. Do that when a puzzle needs it, not before.
 
+**The lens may not tell its own story.** For the player's own feature it shows a drawing seen from straight above, which turns with the bench, so right on the bench is right in the glass. In every other view it shows the bench itself, enlarged, at the place the rule changes, with that rule's reading under it. A new act names those places in `close` (`plateCloseUps` has them for any flat part). `tests/app/lens.test.ts` checks every view of every puzzle.
+
 **Leaders are chosen, not placed by hand.** A layout offers several ways to draw each leader, and `src/drawing/leaders.ts` picks the set that crosses and crowds least. A test keeps every leader easy to tell from the others at each sheet size.
 
 **A drawing must be complete.** It shows the outer sizes as basic dimensions where a profile locates the outline, the thickness with its limits, and how far pins stand out. The first version of puzzle 8 left these out and the owner noticed. The audit now refuses a plate with no thickness.

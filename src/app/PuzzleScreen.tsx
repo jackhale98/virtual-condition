@@ -315,9 +315,10 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     </ShopSlip>
   )
 
+  const readings = Object.fromEntries(desk.sliders.map(({ key, readout }) => [key, readout]))
   const benchView = (
     <Suspense fallback={<div className="bench waiting" />}>
-      <Bench scene={scene} part={names.part} notes={notes} covered={covered} small={small} calm={calm}>
+      <Bench scene={scene} part={names.part} notes={notes} readings={readings} covered={covered} small={small} calm={calm}>
         {!film && arrangement !== 'phone' && shopSlip}
       </Bench>
     </Suspense>

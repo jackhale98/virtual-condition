@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { actFor } from '../../src/app/acts'
+import { boreDirector } from '../../src/app/acts/bore-bench'
+import type { Director, Moment } from '../../src/app/acts/director'
+import { edgeDirector } from '../../src/app/acts/edge-bench'
+import { holesDirector } from '../../src/app/acts/holes-bench'
+import { plugDirector } from '../../src/app/acts/plug-bench'
+import { screwDirector } from '../../src/app/acts/screws-bench'
+import { shaftDirector } from '../../src/app/acts/shaft-bench'
+import { slabDirector } from '../../src/app/acts/slab-bench'
+import type { Scene } from '../../src/app/acts/types'
+import { turnedTo } from '../../src/app/Lens'
+import { entries } from '../../src/app/puzzles'
+import { answerToPart } from '../../src/puzzle/load'
+import { RIGHT } from '../../src/stage/view'
+
+const DIRECTORS = { holes: holesDirector, edge: edgeDirector, bore: boreDirector, plug: plugDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector }
+const momentOf = (scene: Scene): Moment<unknown> => (DIRECTORS[scene.kind] as unknown as Director<Scene, unknown>).moment(scene, 0)
+
+const views = entries.flatMap(({ puzzle }) => {
+  const act = actFor(puzzle)
+  return act.views.map((view) => ({ puzzle, act, view, name: `${puzzle.id}, ${view.label}` }))
+})
+
+/** Views where the lens has a drawn glass of its own for the part of the drawing that they are about. */
+const DRAWN = ['slab', 'shaft']
+
+describe('what the lens looks at', () => {
+  it.each(views)('is what the rules change: $name', ({ puzzle, act, view }) => {
+    const part = answerToPart(puzzle, {})
+    const desk = act.desk(part, view.id, {}, false)
+    const { close, look } = momentOf(desk.scene)
+    if (view.own) {
+      expect(close).toBeUndefined()
+      return
+    }
+    if (!close) {
+      expect(DRAWN).toContain(desk.scene.kind)
+      return
+    }
+    // Every rule in the view is one the lens can show, and moving it changes what is on the bench there.
+    const keys = desk.sliders.map((s) => s.key)
+    expect(close.length).toBeGreaterThan(0)
+    for (const { slider, at } of close) {
+      expect(keys).toContain(slider)
+      expect(at.every(Number.isFinite)).toBe(true)
+      const rule = desk.sliders.find((s) => s.key === slider)
+      const moved = act.desk(part, view.id, { [slider]: rule?.value === rule?.min ? rule?.max ?? 1 : rule?.min ?? 0 }, false)
+      expect(JSON.stringify(momentOf(moved.scene).look)).not.toBe(JSON.stringify(look))
+      expect(moved.sliders.find((s) => s.key === slider)?.readout).not.toBe(rule?.readout)
+    }
+  })
+
+  it('turns what is seen from above, so that right on the bench is right in the glass', () => {
+    const angle = Number(/rotate\((.+)\)/.exec(turnedTo(RIGHT))?.[1]) * (Math.PI / 180)
+    // A picture has its y the other way up, and turns clockwise.
+    const [x, y] = [RIGHT[0], -RIGHT[1]]
+    expect(x * Math.cos(angle) - y * Math.sin(angle)).toBeCloseTo(1, 4)
+    expect(x * Math.sin(angle) + y * Math.cos(angle)).toBeCloseTo(0, 4)
+  })
+})

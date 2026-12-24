@@ -99,6 +99,59 @@ test.describe('puzzle 12, a wall that must stay thick enough', () => {
 test.describe('with the 3D bench', () => {
   test.use({ solid: true })
 
+  test('the lens moves the way the bench does, from any side', async ({ page }) => {
+    await open(page, 'p07-gear-center', 'Gear center')
+    await toBench(page)
+    const rule = page.getByRole('slider', { name: 'Bore position' })
+    /** Where the top of the bore is on the bench, and in the glass. */
+    const places = async (share: string) => {
+      await rule.fill(share)
+      await expect(rule).toHaveValue(share)
+      await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done) }) }))
+      return page.evaluate(() => ['.strings .knot', '.lens .axis', '.lens .cross'].map((name) => {
+        const { x, y, width, height } = document.querySelector(name)?.getBoundingClientRect() ?? new DOMRect()
+        return [x + width / 2, y + height / 2] as const
+      }))
+    }
+    const ratio = async () => {
+      const [from, to] = [await places('0'), await places('1')]
+      const moved = (i: number, k: 0 | 1) => (to[i]?.[k] ?? 0) - (from[i]?.[k] ?? 0)
+      // The glass is seen from straight above, so there things move further up and down than on the bench, but never the other way.
+      expect(Math.sign(moved(1, 1))).toBe(Math.sign(moved(0, 1)))
+      return (moved(1, 0) - moved(2, 0)) / moved(0, 0)
+    }
+    const turn = async (by: number) => {
+      const box = await page.getByRole('img', { name: /what it goes on, on the bench/ }).boundingBox()
+      const [x, y] = [(box?.x ?? 0) + (box?.width ?? 0) * 0.62, (box?.y ?? 0) + 40]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + by, y, { steps: 4 })
+      await page.mouse.up()
+    }
+    await turn(90)
+    const right = await ratio()
+    await turn(-180)
+    expect(right).toBeGreaterThan(1)
+    expect(await ratio()).toBeCloseTo(right, 1)
+  })
+
+  test('the lens shows the side that a rule is changing', async ({ page }) => {
+    await open(page, 'p07-gear-center', 'Gear center')
+    await toBench(page)
+    await page.getByRole('button', { name: 'Sides B, C' }).click()
+    const glass = page.locator('.lens canvas')
+    await expect(page.locator('.lens-caption')).toHaveText('Side B: 0.050')
+    const picture = () => glass.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+    const before = await picture()
+    await page.getByRole('slider', { name: /^Side B/ }).press('Home')
+    await expect(page.locator('.lens-caption')).toHaveText('Side B: 0.000')
+    await expect.poll(picture).not.toBe(before)
+    await page.getByRole('button', { name: /^Magnifying lens/ }).click()
+    await expect(page.locator('.lens-caption')).toHaveText('Side C: 0.050')
+    await page.getByRole('button', { name: 'Place', exact: true }).click()
+    await expect(glass).toHaveCount(0)
+  })
+
   test('a bore can be looked at from every side, released and fixed', async ({ page }) => {
     await open(page, 'p12-thin-wall', 'Thin wall')
     await toBench(page)
