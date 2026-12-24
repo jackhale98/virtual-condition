@@ -74,6 +74,12 @@ a { color: inherit; }
 /* With three drawings there is no room for the tip beside their names, so it goes under them. */
 .wide .page-top.three { flex-wrap: wrap; row-gap: 4px; }
 .page-top.three .help { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; padding-left: 14px; }
+/* Nor is there on narrow paper, where a long tip would become a column of single words and push the drawing out. */
+@media (max-width: 1239px) {
+  .wide .page-top { flex-wrap: wrap; row-gap: 0; }
+  .wide .page-top .enlarge { margin-left: auto; }
+  .wide .page-top .help { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; padding-left: 14px; }
+}
 .page-top.three .tabs button { padding: 0 11px; }
 .phone .page-top.three, .tall .page-top.three { gap: 2px; padding-inline: 8px; }
 .phone .three .tabs, .tall .three .tabs { gap: 0; }

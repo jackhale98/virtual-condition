@@ -232,7 +232,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     : placing.attach ? `Now pick a control for the ${act.placeName(placing.attach)}.`
     : sizing ? 'Type the size limits, or slide them. The drawing changes as you go.'
     : !placed.length ? 'Pick a control below, then where it goes.'
-    : `${theirs ? 'A colleague drew this. ' : ''}Change any box in it, or pick ${nameOf(current ?? placed[0] ?? 'position')} again to move it.`
+    : `${theirs ? 'A colleague drew this. ' : ''}Change any box, or pick ${nameOf(current ?? placed[0] ?? 'position')} again to move it.`
 
   const sendButton = result && result.verdict.outcome !== 'sent-back'
     ? result.verdict.outcome === 'solved'
