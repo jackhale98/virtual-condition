@@ -63,6 +63,8 @@ export function layoutBuilt(part: Part, width: number, height: number, own?: str
     for (const tidy of last ? ['strict', 'loose'] as const : ['strict'] as const) for (const shrink of SHRINK) made ??= layoutAt(part, width / zoom, height / zoom, { own, shrink, least: last ? 60 : LEAST, tidy })
     if (made) break
   }
+  // A drawing that is hard to read can still be made larger by hand. One that is not there cannot.
+  for (let zoom = 0.58; !made && zoom > 0.05; zoom *= 0.9) for (const shrink of SHRINK) made ??= layoutAt(part, width / zoom, height / zoom, { own, shrink, least: 60, tidy: 'loose' })
   if (!made) throw new Error(`There is no room for the drawing of ${part.id} on a sheet of ${width} × ${height}`)
   return made
 }

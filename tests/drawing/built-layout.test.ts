@@ -51,6 +51,12 @@ describe('the sheet of a part made from pieces', () => {
     expect(crowded(leads)).toEqual([])
   })
 
+  it('finds a place for everything on a sheet of any size, however small', () => {
+    // What the paper measured where the whole page once went blank: small tablets and phones, and short windows on a laptop.
+    const tight = [[346, 335], [370, 281], [360, 266], [375, 266], [320, 266], [495, 154], [540, 121], [201, 121]] as const
+    for (const [w, h] of tight) for (const [, answer] of answers) expect(Object.keys(layoutBuilt(answerToPart(puzzle, answer), w, h, 'output').leads)).toContain('output')
+  })
+
   it('leaves the rest of the sheet where it is while the player adds frames', () => {
     for (const [w, h] of sizes) {
       const [bare, framed] = ([{}, { position: { value: 0.08, datums: to('ADB') } }] as Answer[]).map((a) => layoutBuilt(answerToPart(puzzle, a), w, h, 'output'))

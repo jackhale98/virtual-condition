@@ -8,9 +8,10 @@ import './app.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
-keepOffline()
 createRoot(root).render(
   <StrictMode>
     <App />
   </StrictMode>,
 )
+// Last, so that trouble with it can never keep the game itself off the screen.
+keepOffline()

@@ -310,6 +310,12 @@ a { color: inherit; }
 .phone .rail.top .brief { flex-basis: 100%; order: 2; font-size: 1rem; }
 .phone .rail.top nav { order: 3; margin-left: -9px; gap: 0; flex: 1; justify-content: space-between; }
 .phone .rail.top nav > * { padding: 0 7px; font-size: 0.97rem; }
+@media (max-width: 379px) {
+  .phone .rail.top nav > * { padding: 0 5px; font-size: 0.9rem; }
+  .phone .page-top { gap: 0; padding-inline: 8px; }
+  .phone .tabs { gap: 0; }
+  .phone .tabs button { padding: 0 8px; font-size: 1rem; }
+}
 .phone .fresh { margin-left: 5px; padding: 1px 5px; min-width: 19px; }
 .phone .header-slip { right: 12px; left: 12px; top: 100%; width: auto; }
 .phone .table { height: clamp(320px, 46dvh, 460px); }
@@ -467,3 +473,12 @@ button.install-link:hover { background: var(--white); }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- when something goes wrong ---- */
+.broken { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: #d29b5a url('/art/bench.webp') center / cover; }
+.broken > div { width: min(520px, 100%); padding: 26px 28px; display: grid; gap: 14px; background: var(--paper); box-shadow: 6px 7px 0 rgb(43 30 22 / 0.35); }
+.broken h1 { font: 400 2rem/1.1 var(--drawn); }
+.broken small { color: var(--pencil); overflow-wrap: anywhere; }
+.broken p:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.broken a { display: inline-flex; align-items: center; min-height: 44px; }
+.undrawn { padding: 18px 16px; color: var(--pencil); }

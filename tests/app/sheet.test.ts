@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { sheetSize } from '../../src/app/Sheet'
 
 describe('the size a drawing is laid out for', () => {
+  it('is drawn smaller as a whole where it is too low for a view and its callouts', () => {
+    const { width, height, zoom } = sheetSize(540, 95, false)
+    expect([width, height, zoom]).toEqual([1080, 190, 0.5])
+  })
   it('is the space it has, until the sheet is enlarged', () => { expect(sheetSize(461, 259, false)).toEqual({ width: 461, height: 259, zoom: 1 }) })
 
   it.each([[1392, 672], [976, 566], [820, 924], [700, 300], [2400, 1300]])('fills %i by %i exactly when it is, and never shrinks what is on it', (width, height) => {

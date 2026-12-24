@@ -31,7 +31,7 @@ export const useCalm = () => useMedia('(prefers-reduced-motion: reduce)')
 /** Side by side, stacked, or one at a time. */
 export type Arrangement = 'wide' | 'tall' | 'phone'
 export function useArrangement(): Arrangement {
-  const phone = useMedia('(max-width: 699px), (max-height: 519px)')
+  const phone = useMedia('(max-width: 699px), (max-height: 599px)')
   const wide = useMedia('(min-width: 960px) and (min-aspect-ratio: 11/10)')
   return phone ? 'phone' : wide ? 'wide' : 'tall'
 }

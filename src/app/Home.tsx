@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react'
 import { PartDrawing } from '../drawing/PartDrawing'
 import { answerToPart } from '../puzzle/load'
 import { Words } from './Book'
+import { Guard } from './Guard'
 import { pages } from './handbook'
 import { byHand, useCopy } from './offline'
 import { entries, type Entry } from './puzzles'
@@ -19,7 +20,7 @@ function Card({ entry }: { entry: Entry }) {
   const { draft, words } = useProgress(entry)
   return (
     <a className="puzzle-card" href={`#/${puzzle.id}`}>
-      <PartDrawing part={answerToPart(puzzle, draft)} width={420} height={330} />
+      <Guard instead={() => null}><PartDrawing part={answerToPart(puzzle, draft)} width={420} height={330} /></Guard>
       <span className="card-words">
         <b>{puzzle.title}</b>
         <span>{puzzle.brief}</span>

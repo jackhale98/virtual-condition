@@ -3,6 +3,7 @@ import type { Part } from '../engine'
 import { MachineDrawing } from '../drawing/MachineDrawing'
 import { type AttachPoint, PartDrawing } from '../drawing/PartDrawing'
 import type { Machine } from '../parts/machines'
+import { Guard } from './Guard'
 import { useSize } from './hooks'
 
 export type SheetName = 'own' | 'mate' | 'machine'
@@ -39,10 +40,15 @@ const LARGEST = 1.6
 const ROOMY = { width: 700, height: 400 }
 /** On a phone a large sheet is larger than the screen, and is moved with a finger. */
 const LEAST = { width: 560, height: 480 }
+/** Lower than this there is no room for a view and its callouts, so the whole sheet is drawn smaller instead. */
+const LOW = 190
 
-/** The size to lay a sheet out for, and how much to enlarge that to fill the space there is. */
+/** The size to lay a sheet out for, and how much larger or smaller to draw it to fill the space there is. */
 export function sheetSize(width: number, height: number, large: false | 'fits' | 'scrolls'): { width: number; height: number; zoom: number } {
-  if (!large) return { width, height, zoom: 1 }
+  if (!large) {
+    const zoom = Math.min(1, height / LOW)
+    return { width: width / zoom, height: height / zoom, zoom }
+  }
   if (large === 'scrolls') return { width: Math.max(LEAST.width, width), height: Math.max(LEAST.height, height), zoom: 1 }
   const zoom = Math.min(LARGEST, Math.max(1, Math.min(width / ROOMY.width, height / ROOMY.height)))
   return { width: width / zoom, height: height / zoom, zoom }
@@ -76,10 +82,10 @@ export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, se
         </button>
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
-        {width > 200 && height > 120 && <div className="page-zoom" style={paper.zoom > 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
+        {width > 200 && height > 60 && <Guard watch={`${shown} ${width} ${height}`} instead={() => <p className="undrawn">This drawing did not fit here. Try it larger, with the button above.</p>}><div className="page-zoom" style={paper.zoom !== 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
           ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
           : shown === 'mate' && mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />
-          : machine && <MachineDrawing machine={machine.runs} width={paper.width} height={paper.height} />}</div>}
+          : machine && <MachineDrawing machine={machine.runs} width={paper.width} height={paper.height} />}</div></Guard>}
       </div>
       {children}
     </div>

@@ -30,7 +30,9 @@ function shopWords({ verdict, broken }: Shop): string {
 type Shop = { verdict?: Verdict | undefined; broken?: string | undefined }
 
 /** Where to report a mistake in a puzzle, with the drawing as it is now and what the shop said about it. */
-export function reportLink({ puzzle, approved }: Entry, answer: Answer, shop: Shop): string {
+export function reportLink(entry: Entry | undefined, answer: Answer, shop: Shop): string {
+  if (!entry) return issue('puzzle.yml', { shop: shopWords(shop), build: BUILD })
+  const { puzzle, approved } = entry
   return issue('puzzle.yml', {
     title: `${puzzle.title}: `,
     puzzle: `${puzzle.id} (${approved ? 'approved' : 'draft'})`,

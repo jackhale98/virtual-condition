@@ -11,6 +11,7 @@ import type { Chosen } from './acts/types'
 import { type Change, change, type FrameName, same, start } from './attempt'
 import { CountEntry, MmEntry } from './Entry'
 import { FrameEditor, nameOf } from './FrameEditor'
+import { Guard } from './Guard'
 import { useArrangement, useCalm, useSize } from './hooks'
 import { BookDialog, PageSymbol } from './Book'
 import { pageFor, RULE_PAGES } from './handbook'
@@ -320,11 +321,13 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
 
   const readings = Object.fromEntries(desk.sliders.map(({ key, readout }) => [key, readout]))
   const benchView = (
+    <Guard instead={() => <div className="bench"><p className="slip-note">The bench did not load. The drawing and the shop still work. <button type="button" className="paper-button" onClick={() => { location.reload() }}>Try again</button></p></div>}>
     <Suspense fallback={<div className="bench waiting" />}>
       <Bench scene={scene} part={names.part} notes={notes} readings={readings} covered={covered} small={small} calm={calm}>
         {!film && arrangement !== 'phone' && shopSlip}
       </Bench>
     </Suspense>
+    </Guard>
   )
 
   return (

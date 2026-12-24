@@ -656,6 +656,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 - Every rule and topic that links to a handbook page links to one that exists.
 - The exaggerated scene agrees with the engine on contact.
 - Browser tests that solve and fail each published puzzle through the real interface, at desktop, tablet and phone sizes (`e2e/`, run with `npm run build && npm run e2e`).
+- `e2e/sizes.spec.ts` opens every puzzle and every sheet at a dozen tight screen sizes, such as a small tablet and a laptop window under its bars. On 24 December 2026 the robot wrist crashed at seven of 28 sizes, because its layout gave up where it found no room. A layout may now make a sheet smaller but never refuse, and `Guard.tsx` shows a message where anything else goes wrong, never an empty page.
 - Screenshot comparison for drawings, frames and symbols.
 
 ## 13. Name and domain (checked 23 December 2026)
