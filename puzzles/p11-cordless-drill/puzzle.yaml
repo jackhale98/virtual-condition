@@ -2,7 +2,7 @@ id: p11-cordless-drill
 title: Cordless drill
 standard: ASME-Y14.5-2018
 teaches: [unequally-disposed, space-between-parts, profile-of-a-surface]
-brief: The two halves of this drill close around its motor. They always do, but a pallet is full of halves that would have been fine. Loosen your colleague's frame and get the good ones back.
+brief: The two halves of this drill always close around its motor, but good ones end up on the pallet of rejects. Loosen your colleague's frame and get them back.
 
 parts:
   left-half:

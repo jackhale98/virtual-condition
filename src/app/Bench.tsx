@@ -142,13 +142,15 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
     })
     turning.current?.setAttribute('transform', turnedTo(stage.right))
     const spot = closeUp ? { now: closeUp.at } : now.spot(chosen)
-    if (link.current && spot) {
+    // No lens, no line to it.
+    if (link.current && !(view && spot)) link.current.setAttribute('d', '')
+    else if (link.current && spot) {
       const [x, y] = stage.project(spot.now)
       const d = Math.hypot(x - at[0], y - at[1]) || 1
       const from = (radius + 12) / d
       link.current.setAttribute('d', d < radius + 26 ? '' : `M${at[0] + (x - at[0]) * from},${at[1] + (y - at[1]) * from}L${x - ((x - at[0]) / d) * 9},${y - ((y - at[1]) / d) * 9}m-0.1,0h0.2`)
     }
-  }, [stage, now, notes, chosen, closeUp, at, radius])
+  }, [stage, now, notes, chosen, closeUp, view, at, radius])
   useLayoutEffect(() => {
     follow.current = followNow
     followNow()

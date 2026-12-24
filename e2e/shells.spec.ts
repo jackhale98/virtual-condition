@@ -75,6 +75,8 @@ test.describe('drawn in 3D', () => {
       const most = Number(await rule.getAttribute('max'))
       for (const share of [0.1, 0.35, 0.55, 0.75, 0.98]) await rule.fill(String(Number((Math.floor((share * most) / 0.05) * 0.05).toFixed(2))))
       await expect(page.getByText(last)).toBeVisible()
+      // The lens goes when the drill makes way for the pallet, and takes its line along.
+      if (last.source.includes('pallet')) await expect(page.locator('.lens-link')).toHaveAttribute('d', '')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     })
   }

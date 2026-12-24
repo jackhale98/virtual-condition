@@ -381,7 +381,8 @@ export function onPallet({ pallet: { aside } }: ShellsPose, { body }: ShellsShap
   const [c, s] = [Math.cos(YAW.pallet), Math.sin(YAW.pallet)]
   return [c * x - s * y + RIGHT[0] * aside * 330, s * x + c * y + RIGHT[1] * aside * 330, BOARD + SMALL * body.high * 0.6 + (picked ? 16 : 0)]
 }
-const palletPlace = (i: number, count: number): Vec2 => [((i % COLUMNS) - (COLUMNS - 1) / 2) * WIDE, ((Math.ceil(count / COLUMNS) - 1) / 2 - Math.floor(i / COLUMNS)) * DEEP + 16]
+/** The first ones lie in front, where no paper tag hides them. */
+const palletPlace = (i: number, count: number): Vec2 => [((i % COLUMNS) - (COLUMNS - 1) / 2) * WIDE, (Math.floor(i / COLUMNS) - (Math.ceil(count / COLUMNS) - 1) / 2) * DEEP + 16]
 
 /** How far the drill moves forward while the screw goes in. */
 const FEED = 17
