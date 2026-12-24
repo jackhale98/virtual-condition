@@ -167,6 +167,34 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'how much further off the axis could be',
         }
       }
+      case 'center-distance': {
+        const own = part(need.part)
+        const [from, to] = [need.from, need.to].map((id) => requireFeature(own, id, 'cylinders'))
+        const letter = own.datumFeatures.find((d) => d.feature === need.from)?.letter
+        if (!from || !to) throw new Error('A distance needs two bores')
+        const frame = frameOn(own, need.to, 'position')
+        const widest = (pattern: CylinderPattern, segment: Segment) => Math.max(...[pattern.size.min, pattern.size.max].map((s) => zoneDiameter(pattern, segment, s)))
+        const zone = widest(to, frame)
+        const place = letter === undefined ? -1 : frame.datums.findIndex((d) => d.letter === letter)
+        const upright = controlsOn(own, need.from).find((c) => c.characteristic === 'perpendicularity')
+        const first = widest(from, frameOn(own, need.from, 'position'))
+        const lean = upright ? Math.min(first, widest(from, firstSegment(upright))) : first
+        const share = place < 0 ? first / 2 : place === 0 ? 0 : lean / 2
+        const off = zone / 2 + share
+        return {
+          asks: `The axes of bores ${need.from} and ${need.to} may be ${mm(need.limit)} at most nearer or further than their basic distance, at either face.`,
+          steps: [
+            { says: `The ${need.to} axis can be off by half of its zone of ⌀${mm(zone)}.`, sum: `${mm(zone)} ÷ 2 = ${mm(zone / 2)}` },
+            place < 0 ? { says: `Its frame does not name the ${need.from} bore, so that one can be off as well, by half of its own zone of ⌀${mm(first)}.`, sum: `${mm(first)} ÷ 2 = ${mm(share)}` }
+              : place === 0 ? { says: `The frame starts from datum ${String(letter)}, so the zone leans with that bore and nothing else comes in.`, sum: mm(0) }
+              : { says: `The zone stands square to the face, at the middle of datum ${String(letter)}. That bore can lean ${mm(lean)} from end to end, so at a face it is half of that away.`, sum: `${mm(lean)} ÷ 2 = ${mm(share)}` },
+            { says: 'Both at once, straight toward each other or straight apart.', sum: sum(zone / 2, '+', share) },
+            { says: 'Left of what is allowed.', sum: sum(need.limit, '−', off) },
+          ],
+          margin: need.limit - off,
+          means: 'how much further off the distance could be',
+        }
+      }
       case 'min-wall': {
         const body = part(need.part)
         const [outer, inner] = [requireFeature(body, need.outer, 'cylinders'), requireFeature(body, need.feature, 'cylinders')]

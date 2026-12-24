@@ -290,7 +290,7 @@ a { color: inherit; }
 .tall .release { gap: 14px; }
 /* On a narrow bar a step's name may take two lines. */
 .tall .step, .phone .step { white-space: normal; line-height: 1.05; }
-.tall .step, .tall .step[aria-current] { font-size: 0.9rem; }
+.tall .step, .tall .step[aria-current] { font-size: 0.9rem; padding: 0 2px; }
 .tall .freedom { width: 84px; }
 
 /* ---- phone: one thing at a time ---- */

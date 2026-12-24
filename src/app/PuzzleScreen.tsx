@@ -80,6 +80,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const answer = history.present
   const own = useMemo(() => answerToPart(puzzle, answer), [puzzle, answer])
   const mate = problem.parts.find((p) => p.id !== problem.player.part)
+  const machine = useMemo(() => puzzle.machine && { name: puzzle.names.mate, runs: puzzle.machine }, [puzzle])
 
   useEffect(() => { storeProgress(puzzle.id, { draft: answer, tries: [...tries], solved }) }, [puzzle.id, answer, tries, solved])
 
@@ -97,7 +98,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   }, [own])
   const lockedView = (id: string) => {
     const control = own.controls.find((c) => c.id === id)
-    return control ? act.viewOf(control.characteristic, true) : home
+    return control ? act.viewOf(control.characteristic, true, control.target.feature) : home
   }
   const tools = player.tools as readonly FrameName[]
   /** The size limits, where the player may set them, and where they started. */
@@ -368,7 +369,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <main className={`table${film ? ' playing' : ''}`}>
         <div className="bench-side">{benchView}</div>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={attach}
+          <Sheet own={own} mate={mate} machine={machine} feature={feature} sheet={sheet} onSheet={setSheet} large={large && (arrangement === 'phone' ? 'scrolls' : 'fits')} onLarge={setLarge} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={attach}
             help={arrangement === 'wide' && help}
             onLook={(id) => { setLarge(false); setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
             onSelect={(id) => { const name = tools.find((t) => id === `${t}-${feature}`); setPicked(name); setView(name ? act.viewOf(name, false) : home); setPlacing({}) }}>

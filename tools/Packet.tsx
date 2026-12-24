@@ -89,6 +89,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   ? `a ${example.edge.size.map(formatMm).join(' × ')} plate with an R${formatMm(example.edge.radius)} corner`
   : 'shaft' in example ? `a ⌀${formatMm(example.shaft.size.min)} to ⌀${formatMm(example.shaft.size.max)} surface between two journals`
   : 'bore' in example ? `a ⌀${formatMm(example.bore.size.min)} to ⌀${formatMm(example.bore.size.max)} bore in a ${example.bore.part === 'boss' ? `⌀${formatMm(example.bore.boss.min)} to ⌀${formatMm(example.bore.boss.max)} boss` : 'housing'}`
+  : 'bores' in example ? `two ⌀${formatMm(example.bores.size.min)} to ⌀${formatMm(example.bores.size.max)} bores in a housing, the first of them datum D`
   : 'round' in example ? `a ⌀${formatMm(example.round.size.min)} to ⌀${formatMm(example.round.size.max)} ${example.round.part}${example.round.into === undefined ? '' : ` in a ⌀${formatMm(example.round.into)} hole`}`
   : 'screws' in example ? `two ${example.screws.thread} threads, with a part up to ${formatMm(example.screws.through)} thick on top whose holes leave ⌀${formatMm(example.screws.opening)} open`
   : 'flat' in example ? `a ${example.flat.part}, ${formatMm(example.flat.size.min)} to ${formatMm(example.flat.size.max)} thick`

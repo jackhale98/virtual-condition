@@ -135,7 +135,9 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
   const best = judged(reference)
   if (best.outcome !== 'solved') problems.push(`The reference answer ${said(best)}.`)
   const bySize = problem.reference.features.some((f) => f.id === player.feature && f.kind === 'slab')
+  const known = new Set(puzzle.expect.filter((e) => e.outcome !== 'sent-back').map((e) => describeAnswer(e.answer)))
   for (const answer of weakened(reference, bySize)) {
+    if (known.has(describeAnswer(answer))) continue
     const verdict = judged(answer)
     if (verdict.outcome !== 'sent-back') problems.push(`${describeAnswer(answer)}: something is missing, yet it ${said(verdict)}.`)
   }

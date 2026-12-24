@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { loadPuzzle } from '../../src/puzzle/load'
 import { explain } from '../../tools/explain'
-import { sweep } from '../../tools/sweep'
+import { followed, sweep } from '../../tools/sweep'
 import { createJudge } from '../../src/engine'
 import { answerToPart } from '../../src/puzzle/load'
 
@@ -20,6 +20,16 @@ describe('sweep', () => {
     const at = (words: string) => dowels.forms.find((f) => f.words === words)
     expect(at('4X position ⌀v Ⓜ A')?.solved?.max).toBe(0.2)
     expect(at('4X position ⌀v A')).toMatchObject({ solved: undefined, wasteful: { max: 0.2 } })
+  })
+
+  // Wasteful at one step and jamming at the next, with everything that solves the puzzle in between.
+  it('follows every change between two steps, not only the first that it meets', () => {
+    const outcome = (value: number) => (value < 0.0755 ? 'wasteful' : value < 0.0805 ? 'solved' : 'jams')
+    const found = followed([0, 0.05, 0.075, 0.1, 0.125], (value) => ({ value, outcome: outcome(value) }))
+    const solved = found.filter((f) => f.outcome === 'solved').map((f) => f.value)
+    expect([Math.min(...solved), Math.max(...solved)]).toEqual([0.076, 0.08])
+    expect(Math.min(...found.filter((f) => f.outcome === 'jams').map((f) => f.value))).toBe(0.081)
+    expect(found.length).toBeLessThan(20)
   })
 
   it('tries mistakes too, and says which rule stops them', () => {

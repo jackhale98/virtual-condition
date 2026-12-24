@@ -19,10 +19,10 @@ export type SeatingStep = {
   left: number
 }
 
-/** The order the part meets its supports, and what each one takes away. */
-export function seatingSteps(part: Part): SeatingStep[] {
+/** The order the part meets its supports, and what each one takes away. Another `order` is how one of its frames would have it held. */
+export function seatingSteps(part: Part, order: readonly string[] = part.seating): SeatingStep[] {
   const stopped = new Set<Freedom>()
-  return part.seating.map((datum) => {
+  return order.map((datum) => {
     const stops = [...stoppedBy(part, datum.split('-'))].filter((f) => !stopped.has(f))
     stops.forEach((f) => stopped.add(f))
     return { datum, stops, left: ALL.length - stopped.size }
@@ -52,6 +52,10 @@ export type ReleaseStep =
   | ({ kind: 'enter' | 'enter-section' } & EntryResult)
   /** The worst legal hole, against the ring that its axis has to stay in. */
   | ({ kind: 'offset' | 'offset-section' } & OffsetResult)
+  /** A pair of gears goes into the worst legal housing. */
+  | { kind: 'fit-gears' }
+  /** They run, or fail to. Then the distance between them is measured. */
+  | ({ kind: 'run' | 'distance' } & DistanceResult)
   /** The worst legal hole, against the thinnest wall allowed around it. */
   | ({ kind: 'wall' | 'wall-section' } & WallResult)
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
@@ -77,6 +81,8 @@ export type OffsetResult = { offset: number; limit: number; margin: number }
 export type GapResult = { gap: number; limit: number; margin: number }
 /** `variation` is how far the indicator moves on its way across. */
 export type SweepResult = { variation: number; limit: number; margin: number }
+/** `distance` is between two axes that should be `basic` apart, within `limit` either way. */
+export type DistanceResult = { distance: number; basic: number; limit: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
 /** How far the indicator moved, against the value in the frame. */
 export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
@@ -98,6 +104,12 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
     // A pin by itself is held by the hole it goes into, so there is nothing for it to come to rest on first.
     case 'max-clearance': return [...(pattern(drawing, featureId) ? seats(drawing).slice(0, 1) : []), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
     case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
+    case 'center-distance': {
+      const result: DistanceResult = { distance: worst.distance, basic: worst.basic, limit: worst.limit, margin }
+      const order = controlsOn(drawing, featureId).find((c) => c.characteristic === 'position')?.segments[0]?.datums.map((d) => d.letter)
+      // Inspection holds the part by the datums in the player's own frame, and passes it. Then it has to work.
+      return [...seats(drawing, order), { kind: 'fit-gears' }, { kind: 'run', ...result }, { kind: 'distance', ...result }, ...scrap]
+    }
     case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
     case 'max-gap': return [...seats(drawing).slice(0, 1), ...twice('gap', { gap: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'max-variation': return [...seats(drawing).slice(0, 1), ...twice('sweep', { variation: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
@@ -107,7 +119,7 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
 }
 
 const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, id); return f?.kind === 'cylinders' && f.centers.length > 1 }
-const seats = (drawing: Part) => seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
+const seats = (drawing: Part, order?: readonly string[]) => seatingSteps(drawing, order).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 
 /** Seen whole, then cut open. */
 function twice<K extends 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep', R extends object>(kind: K, result: R) {

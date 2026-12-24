@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { drawingMax, ticks } from '../../src/app/rule-scale'
+import { drawingMax, stepScale, ticks } from '../../src/app/rule-scale'
 
 describe('rule scale', () => {
   it('keeps the usual tolerance range until a larger value is typed', () => {
@@ -27,6 +27,30 @@ describe('rule scale', () => {
       expect(all.filter((t) => t.label).length).toBeGreaterThanOrEqual(3)
       expect(all.filter((t) => t.label).length).toBeLessThanOrEqual(8)
       expect(all.length).toBeLessThanOrEqual(41)
+    }))
+  })
+})
+
+describe('the release bar', () => {
+  const stops = [1.4, 1.8, 2.1, 4, 7, 7.6, 12].map((at) => ({ at }))
+  it('gives every step room for its name, on a tablet too', () => {
+    for (const width of [360, 420, 900]) {
+      const { place } = stepScale(stops, 12, width)
+      const ends = [0, ...stops.map((s) => (place(s.at) / 12) * width)]
+      ends.slice(1).forEach((end, i) => { expect(end - (ends[i] ?? 0)).toBeGreaterThanOrEqual(50 - 1e-6) })
+      expect(ends.at(-1)).toBeCloseTo(width, 6)
+    }
+  })
+
+  it('shares out a bar that is too small for that, and one that is not drawn yet', () => {
+    for (const width of [-48, 0, 200]) expect(stepScale(stops, 12, width).place(1.4)).toBeCloseTo(12 / 7, 6)
+  })
+
+  it('finds the moment again that a place on the bar stands for', async () => {
+    const { place, time } = stepScale(stops, 12, 420)
+    await fc.assert(fc.property(fc.double({ min: 0, max: 12, noNaN: true }), fc.double({ min: 0, max: 12, noNaN: true }), (a, b) => {
+      expect(time(place(a))).toBeCloseTo(a, 6)
+      if (a < b) expect(place(a)).toBeLessThanOrEqual(place(b))
     }))
   })
 })

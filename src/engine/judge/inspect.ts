@@ -1,6 +1,7 @@
-import { controlsOn, findFeature, firstSegment, onlySegment } from '../model/lookup'
+import { controlsOn, findFeature, firstSegment, onlySegment, requireFeature } from '../model/lookup'
 import { placedBy } from '../rules/audit'
-import type { FeatureState, Part } from '../model/types'
+import { measuredFrom, zoneShift } from '../model/measured'
+import type { CylinderPattern, CylinderState, FeatureState, Part } from '../model/types'
 import { type CheckedControl, conforms } from './conform'
 import { inspectEdge } from './edge'
 import { inspectSlab, type SlabFrame, slabMiss } from './slab'
@@ -30,21 +31,43 @@ export function threadDepth(part: Part): number {
   return part.thickness.min
 }
 
-/** The frames on a hole or a pattern, ready to inspect against. */
-export function axisControls(part: Part, featureId: string): CheckedControl[] {
+type Frame = CheckedControl & { measured?: ReturnType<typeof measuredFrom> }
+
+/** The frames on a hole or a pattern as the drawing has them, before anything is made. */
+function framesOn(part: Part, featureId: string): Frame[] {
   return controlsOn(part, featureId).map((control) => {
     const { characteristic } = control
     const segment = firstSegment(control)
     if (characteristic === 'straightness') return { characteristic, segment, surface: control.target.attach === 'surface' }
     if (characteristic !== 'position' && characteristic !== 'perpendicularity') throw new Error(`${characteristic} is not judged on a pattern yet`)
     const { projected } = segment
+    const measured = characteristic === 'position' ? measuredFrom(part, featureId, segment) : undefined
     return {
-      characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment),
+      characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment), ...(measured && { measured }),
       // The thread goes all the way through the part, and the shortest one lets a screw lean the most.
       ...(projected !== undefined && { project: { height: projected, depth: threadDepth(part) } }),
     }
   })
 }
+
+/**
+ * What the frames on one hole come to, however they are written. Two drawings with the same answer here
+ * accept the same parts, such as when a datum only stops a movement that another one stops already.
+ */
+export function meaningOf(part: Part, featureId: string): string {
+  const { size, centers } = requireFeature(part, featureId, 'cylinders')
+  return JSON.stringify([size, centers, framesOn(part, featureId).map(({ segment: { datums: _, ...segment }, ...frame }) => ({ ...frame, segment }))])
+}
+
+type Others = Readonly<Record<string, CylinderState>>
+/** Puts the zone of a hole that is measured from another one where that one was made. */
+const placeFrom = (frames: readonly Frame[], others: Others = {}): CheckedControl[] => frames.map(({ measured, ...frame }) => {
+  const datum = measured?.by === undefined ? undefined : others[measured.by]
+  return measured && datum ? { ...frame, from: zoneShift(measured.how, datum) } : frame
+})
+
+/** The frames on a hole or a pattern, ready to inspect against. `others` are holes it may be measured from, as made. */
+export const axisControls = (part: Part, featureId: string, others?: Others): CheckedControl[] => placeFrom(framesOn(part, featureId), others)
 
 /**
  * Of some features that inspection rejected, the one to show the player. Where the miss is a single
@@ -65,17 +88,38 @@ export function clearestReject(part: Part, featureId: string, states: readonly F
 }
 
 /** Would inspection accept this manufactured feature against the drawing? */
-export function inspect(part: Part, featureId: string, state: FeatureState): boolean {
+export const inspect = (part: Part, featureId: string, state: FeatureState): boolean => inspector(part, featureId)(state)
+
+/** The same for many made features. The drawing is only read once. */
+export function inspector(part: Part, featureId: string): (state: FeatureState) => boolean {
   const feature = findFeature(part, featureId)
-  if (feature?.kind === 'cylinders' && state.kind === 'cylinders') {
-    return conforms(feature, axisControls(part, featureId), state.cylinders)
+  const wrong = (state: FeatureState): never => { throw new Error(`Cannot inspect ${featureId} on ${part.id} as ${state.kind}`) }
+  switch (feature?.kind) {
+    case 'cylinders': {
+      const own = framesOn(part, featureId)
+      const locked = new Map<string, [CylinderPattern, CheckedControl[]]>()
+      const otherwise = (id: string) => {
+        const known = locked.get(id) ?? [requireFeature(part, id, 'cylinders'), axisControls(part, id)]
+        locked.set(id, known)
+        return known
+      }
+      return (state) => {
+        if (state.kind !== 'cylinders') return wrong(state)
+        return Object.entries(state.others ?? {}).every(([id, other]) => conforms(...otherwise(id), [other])) && conforms(feature, placeFrom(own, state.others), state.cylinders)
+      }
+    }
+    case 'edge': {
+      const segment = onlySegment(part, featureId, 'profile-of-a-surface')
+      return (state) => (state.kind === 'edge' ? inspectEdge(segment, state.offsets) : wrong(state))
+    }
+    case 'turned': {
+      const frames = runoutFrames(part, featureId)
+      return (state) => (state.kind === 'turned' ? inspectTurned(feature, frames, state.sections) : wrong(state))
+    }
+    case 'slab': {
+      const frames = slabFrames(part, featureId)
+      return (state) => (state.kind === 'slab' ? inspectSlab(feature, frames, state) : wrong(state))
+    }
+    default: return wrong
   }
-  if (feature?.kind === 'edge' && state.kind === 'edge') {
-    return inspectEdge(onlySegment(part, featureId, 'profile-of-a-surface'), state.offsets)
-  }
-  if (feature?.kind === 'turned' && state.kind === 'turned') {
-    return inspectTurned(feature, runoutFrames(part, featureId), state.sections)
-  }
-  if (feature?.kind === 'slab' && state.kind === 'slab') return inspectSlab(feature, slabFrames(part, featureId), state)
-  throw new Error(`Cannot inspect ${featureId} on ${part.id} as ${state.kind}`)
 }

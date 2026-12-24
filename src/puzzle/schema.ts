@@ -47,7 +47,22 @@ export const curved = z.strictObject({ size: z.tuple([z.number().positive(), z.n
   .refine(({ size, radius }) => radius < Math.min(...size), 'The radius must be smaller than both sides of the plate')
 /** Width and height, and where the bore is, measured from the two edges that are datums. */
 const housing = z.strictObject({ size: z.tuple([z.number().positive(), z.number().positive()]), at: z.tuple([z.number().positive(), z.number().positive()]), thickness: range.optional() })
+const place = z.tuple([z.number(), z.number()])
+/** A slab of a part made from pieces: its corners with their radii, counterclockwise from where sides B and C meet, or a round one. */
+const heights = { from: z.number().nonnegative().default(0), to: z.number().positive().optional() }
+const layer = z.union([
+  z.strictObject({ corners: z.array(z.tuple([z.number(), z.number(), z.number().nonnegative()])).min(3), ...heights }),
+  z.strictObject({ round: place, radius: z.number().positive(), ...heights }),
+])
 const part = z.discriminatedUnion('use', [
+  /**
+   * A flat part of any shape, on face A with sides B and C against stops. See `src/parts/built.ts`. `profile` is for
+   * every surface without a frame of its own, and a bore can be a datum for the others.
+   */
+  z.strictObject({
+    use: z.literal('built'), thickness: range, layers: z.array(layer).min(1), profile: z.number().positive(),
+    bores: z.record(z.string(), z.strictObject({ at: place, size: range, datum: z.string().regex(/^[D-H]$/, 'A letter after C').optional(), controls: controls.optional() })),
+  }),
   z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern.extend({ called: z.string().regex(/^[a-z]+$/, 'One word, for one of them, such as stud').default('pin') }) }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
   /** The same holes, in a plate that is measured from two of its sides. */
@@ -69,7 +84,14 @@ const part = z.discriminatedUnion('use', [
 
 const pair = z.tuple([z.string(), z.string()])
 const limit = z.number().positive()
+/** What the part works in, with a sheet of its own. What it needs is in `must_hold`. */
+const machine = z.discriminatedUnion('use', [
+  /** The gear in the bore that `center_distance` is `from` comes first. */
+  z.strictObject({ use: z.literal('gear-pair'), module: z.number().positive(), teeth: z.tuple([count.min(8), count.min(8)]), carries: z.enum(['gripper']).optional() }),
+])
 const requirement = z.union([
+  /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
+  z.strictObject({ center_distance: z.strictObject({ part: z.string(), from: z.string(), to: z.string(), limit }) }),
   z.strictObject({ assembles: pair }),
   /** The same part twice means that both plates are made to its drawing. */
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
@@ -100,7 +122,8 @@ const requirement = z.union([
 const sampling = { seed: z.number().int(), count: count.default(2000) }
 const spread = z.number().nonnegative()
 const batch = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread }),
+  /** With `after`, another bore of the part is made first and this one from there. */
+  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread, after: z.strictObject({ feature: z.string(), size: range, location_spread: spread, tilt_spread: spread }).optional() }),
   z.strictObject({ kind: z.literal('pin'), ...sampling, size: range, bend_spread: spread.default(0), lean_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('slab'), ...sampling, size: range, bend_spread: spread.default(0), tilt_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('edge'), ...sampling, offset_mean: z.number().default(0), offset_spread: spread, waviness: spread }),
@@ -122,6 +145,7 @@ export const puzzleFile = z.strictObject({
     sets_size: z.boolean().optional(),
   }).refine((p) => p.tools.length > 0 || p.sets_size, 'The player needs a tool, or the size limits to set'),
   must_hold: z.array(requirement).min(1),
+  machine: machine.optional(),
   batch,
   solved_at: z.number().min(0).max(1).default(0.95),
   reference: answer,

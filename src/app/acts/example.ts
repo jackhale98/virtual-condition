@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, roundPart, tappedPart, turnedShaft } from '../../handbook/load'
-import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, roundPart, tappedPart, turnedShaft, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -11,6 +11,9 @@ import { exampleShaft, shaftPlan } from '../../stage/shaft-example'
 import { shaftShape } from '../../stage/shaft-shape'
 import { boreShapeFor, boreSliders, borePlan, usualBore } from './bore'
 import { boreExampleWords } from './bore-words'
+import { builtPlan, builtSliders } from './built'
+import { type BuiltMade, builtShapeFor, foundBy, readBuiltLive, usualBuilt } from './built-live'
+import { builtExampleWords } from './built-words'
 import { edgeSliders, lettersOn, usualEdge } from './edge'
 import { edgeNotes } from './edge-words'
 import { boltedWords, exampleWords } from './holes-words'
@@ -37,7 +40,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -109,6 +112,24 @@ function boreOn(example: BoreExample): Example {
       return {
         part, slider: { kind: 'part', ...(size as Slider) }, words: boreExampleWords(part, 'bore', value, plan),
         scene: { kind: 'bore', plan, shape, mode: 'live', part, feature: 'bore', made, view: 'place', alone: true },
+      }
+    },
+  }
+}
+
+function boresOn(example: BoresExample): Example {
+  const part = twoBores(example)
+  const plan = builtPlan(part, 'second')
+  const shape = builtShapeFor(part, 'second', plan)
+  return {
+    feature: 'second', modifiers: false, start: { value: 0.6, modifier: undefined },
+    show(value) {
+      const made: BuiltMade = { ...usualBuilt(part, 'second', plan), reach: 0.7, off: value }
+      const slider = builtSliders('datum', part, 'second', made, plan, false).find((s) => s.key === 'off')
+      const { distance = 0 } = readBuiltLive(part, 'second', made, 'place', plan, shape, 0, true)
+      return {
+        part, slider: { kind: 'part', ...(slider as Slider) }, words: builtExampleWords(distance, foundBy(part, 'second', plan).how, plan.letters.axis ?? ''),
+        scene: { kind: 'built', plan, shape, mode: 'live', part, feature: 'second', made, view: 'place', alone: true },
       }
     },
   }

@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
 import type { Part } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
+import { housingWithTwoBores } from '../parts/built'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -8,7 +9,7 @@ import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type EdgeExample, type HolesExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type HolesExample, page, type Page, type PlugExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -32,6 +33,9 @@ export function boredPart({ bore, callout }: BoreExample, change: { modifier?: '
     ? housingWithBore({ id: 'housing', size: [90, 70], at: [50, 40], bore: bore.size, controls })
     : bossWithBore({ id: 'nozzle', boss: bore.boss, bore: bore.size, controls })
 }
+
+/** The housing with two bores on a page. The first one is datum D. */
+export const twoBores = ({ bores, callout }: BoresExample): Part => housingWithTwoBores({ id: 'housing', ...bores, controls: toControls(callout, 'second') })
 
 /** The plate with tapped holes on a page, with another tolerance or another height for its zone. */
 export function tappedPart({ screws: { thread }, callout }: ScrewExample, change: { value?: number; projected?: number } = {}): Part {
@@ -83,6 +87,7 @@ export function turnedShaft(example: ShaftExample, runout?: 'circular-runout' | 
 export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
   'pin' in example ? { part: loosePin(example.pin.size), feature: 'pin' }
     : 'bore' in example ? { part: boredPart(example), feature: 'bore' }
+    : 'bores' in example ? { part: twoBores(example), feature: 'second' }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

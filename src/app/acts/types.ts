@@ -1,6 +1,10 @@
-import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstScrews, WorstSlab, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstScrews, WorstSlab, WorstStep, WorstWall } from '../../engine'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
+import type { GearPair } from '../../parts/machines'
+import type { BuiltPose } from '../../stage/built-film'
+import type { BuiltZone } from '../../stage/built-scenery'
+import type { BuiltBody, BuiltShape } from '../../stage/built-shape'
 import type { EdgeLines, EdgePose } from '../../stage/edge-film'
 import type { EdgeShape } from '../../stage/edge-shape'
 import type { Exaggeration } from '../../stage/exaggerate'
@@ -67,8 +71,8 @@ export type Film = {
 export type Act = {
   /** The first view is where the screen starts, and where it goes back to. */
   views: readonly ActView[]
-  /** The view that shows what a frame does. */
-  viewOf: (frame: FrameName | Control['characteristic'], locked: boolean) => string
+  /** The view that shows what a frame does. `on` is the feature that a locked frame is about. */
+  viewOf: (frame: FrameName | Control['characteristic'], locked: boolean, on?: string) => string
   /** Whether callouts on this feature say how many of it there are. */
   counted: boolean
   /** What to do once a control has been picked, or a place for it. */
@@ -107,7 +111,20 @@ export type SlabScene = { kind: 'slab'; plan: SlabPlan; shape: SlabShape } & (Li
 export type ScrewPlan = { feature: string; body: ScrewBody; letters: PlateLetters; cover: string; hole?: SizeLimits; opening?: number }
 export type ScrewScene = { kind: 'screws'; plan: ScrewPlan; shape: ScrewShape } & (Live | (Release<ScrewPose> & { worst: WorstScrews; drawing: Part; line: { through: Vec2; direction: Vec2 } }))
 
-export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene
+/**
+ * `own` is the bore that the player controls, and `from` the one it can be measured from, both by their place in the body.
+ * `pair` is there when a pair of gears runs in two of them.
+ */
+export type BuiltPlan = {
+  body: BuiltBody
+  own: number
+  from: number | undefined
+  letters: PlateLetters & { readonly axis?: string }
+  pair: { machine: GearPair; from: number; to: number } | undefined
+}
+export type BuiltScene = { kind: 'built'; plan: BuiltPlan; shape: BuiltShape } & (Live | (Release<BuiltPose> & { worst: WorstDistance; /** The player's own zone, around the axis in it. */ zone: BuiltZone | undefined }))
+
+export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

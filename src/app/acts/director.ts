@@ -11,7 +11,7 @@ export type Project = (point: Point3) => Vec2
  * A place the lens shows just as it is on the bench, only larger. For the views where the rules change
  * something other than the player's own feature. `slider` is the rule whose reading goes under the glass.
  */
-export type CloseUp = { name: string; where: string; at: Point3; slider: string }
+export type CloseUp = { name: string; where: string; at: Point3; slider: string; /** What to say under the glass instead, while no rule is being moved. */ caption?: string }
 
 /** One moment of a scene, worked out for the stage, the lens and the tags. */
 export type Moment<L> = {

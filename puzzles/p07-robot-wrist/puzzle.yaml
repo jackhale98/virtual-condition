@@ -1,0 +1,78 @@
+id: p07-robot-wrist
+title: Robot wrist
+standard: ASME-Y14.5-2018
+teaches: [position, bore-as-datum, datum-reference-frame]
+brief: This housing carries the last two gears in a robot's wrist. Too close, and they bind. Too far apart, and the gripper twitches. Their own drawing says what they need.
+
+parts:
+  wrist-housing:
+    use: built
+    thickness: [23.8, 24.2]
+    profile: 0.5
+    layers:
+      # A flange, the body on it, and a collar around each bore.
+      - { corners: [[0, 0, 0], [86, 0, 8], [86, 44, 10], [62, 92, 14], [0, 92, 8]], to: 8 }
+      - { corners: [[24, 7, 10], [77, 7, 12], [77, 41, 12], [54, 85, 14], [8, 85, 14], [8, 50, 14]], from: 8, to: 21 }
+      - { round: [54, 28], radius: 17, from: 21 }
+      - { round: [30, 60], radius: 17, from: 21 }
+    bores:
+      input:
+        at: [54, 28]
+        size: [26, 26.02]
+        datum: D
+        controls:
+          position: { value: 0.2, datums: [A, B, C] }
+          perpendicularity: { value: 0.02, datums: [A] }
+      output:
+        at: [30, 60]
+        size: [26, 26.02]
+
+player:
+  part: wrist-housing
+  feature: output
+  tools: [position, perpendicularity]
+
+# The bearings center themselves in the bores at any size, so only the axes matter.
+must_hold:
+  - center_distance: { part: wrist-housing, from: input, to: output, limit: 0.05 }
+machine: { use: gear-pair, module: 2, teeth: [15, 25], carries: gripper }
+
+# Simulated housings used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm. The output bore is made from the input bore.
+batch:
+  kind: cylinders
+  seed: 13
+  size: [26, 26.02]
+  location_spread: 0.015
+  tilt_spread: 0.002
+  after: { feature: input, size: [26, 26.02], location_spread: 0.03, tilt_spread: 0.003 }
+
+# With D first the zone leans with that bore, so its lean costs nothing and the gears' whole 0.05 each way is left.
+reference: { position: { value: 0.1, datums: [D, A, B] } }
+
+# margin is how much further off the distance could be. Negative means that the gears bind or run loose.
+expect:
+  # Measured from the edges, the input bore may be 0.1 off by itself. No value makes up for that.
+  - { answer: { position: { value: 0.08, datums: [A, B, C] } }, outcome: jams, margin: -0.09 }
+  - { answer: { position: { value: 0.02, datums: [A, B, C] } }, outcome: jams, margin: -0.06 }
+  # Face A first is sound too, but then the zone stands square to it, and the lean of the input bore uses up part of what is allowed.
+  - { answer: { position: { value: 0.08, datums: [A, D, B] } }, outcome: solved, margin: 0 }
+  - { answer: { position: { value: 0.1, datums: [A, D, B] } }, outcome: jams, margin: -0.01 }
+  - { answer: { position: { value: 0.08, modifier: M, datums: [A, D, B] } }, outcome: jams, margin: -0.01 }
+  - { answer: { position: { value: 0.04, datums: [A, D, B] } }, outcome: wasteful, margin: 0.02 }
+  # Side C stops the turning just as well.
+  - { answer: { position: { value: 0.08, datums: [A, D, C] } }, outcome: solved, margin: 0 }
+  - { answer: { position: { value: 0.1, datums: [D, A, C] } }, outcome: solved, margin: 0 }
+  - { answer: { position: { value: 0.12, datums: [D, A, B] } }, outcome: jams, margin: -0.01 }
+  # Nothing is missing here. Datum D first already stops all but turning and sliding along the bore, which changes nothing.
+  - { answer: { position: { value: 0.1, datums: [D, B] } }, outcome: solved, margin: 0 }
+  - { answer: { position: { value: 0.08, datums: [A, D] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.08, datums: [D] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.08, datums: [A, B, D] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: { position: { value: 0.08, datums: [A, { letter: D, boundary: M }, B] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: { perpendicularity: { value: 0.02, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Which distance do the gears care about? It is not the one to the edge of the housing.
+  - Measured from the edges, both bores can be off at once. Is there a datum that would leave one of them out of the sum?
+  - The input bore may lean a little. If your zone stands square to the face, that lean uses up part of what the gears allow. What if the zone leaned with it?

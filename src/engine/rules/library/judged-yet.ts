@@ -1,6 +1,7 @@
 import { controlsOn, findFeature, isRunout } from '../../model/lookup'
+import { measuredFrom } from '../../model/measured'
 import type { Control, Part } from '../../model/types'
-import { bossPlate, curvedPlate, frame, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
+import { bossPlate, curvedPlate, frame, gearHousing, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
 import { type Rule, unconfirmed } from '../types'
 
 const threaded = (options: Parameters<typeof frame>[1] = {}) => frame('position', { datums: ['A', 'B', 'C'].map((letter) => ({ letter })), ...options })
@@ -35,8 +36,9 @@ function canJudge(part: Part, control: Control): boolean {
         return feature.centers.length === 1 && feature.material === 'external' && letters.length === 0
           && (target.attach === 'surface' || controlsOn(part, feature.id).every((c) => c === control || c.target.attach === 'surface'))
       }
+      if (target.attach !== 'size' || !plain || letters.length === 0) return false
       // Datums that the part seats on later may be left out here. The audit has already asked for those that matter.
-      return target.attach === 'size' && plain && letters.length > 0 && letters.join() === part.seating.slice(0, letters.length).join()
+      return (characteristic === 'position' ? measuredFrom(part, feature.id, segment) !== undefined : letters.join() === part.seating.slice(0, letters.length).join())
         && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter && letters.length === 1 && isFlat(part, letters[0])))
     case 'slab':
       if (characteristic === 'flatness') return target.attach === 'surface' || segment.modifier !== 'L'
@@ -55,13 +57,14 @@ export const judgedYet: Rule = {
   clause: unconfirmed,
   find: (part) => part.controls.filter((c) => !canJudge(part, c)).map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), spigot([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })])],
+    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), gearHousing([locatedFrom('A', 'D', 'B')]), gearHousing([locatedFrom('D', 'A', 'B')]), spigot([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })])],
     invalid: [
       seal([frame('flatness', { attach: 'size', modifier: 'L', datums: [] })]),
       bossPlate([frame('perpendicularity'), frame('straightness', { attach: 'size', diameter: true, datums: [] })]),
       curvedPlate([frame('profile-of-a-surface', { datums: ['A', 'C', 'B'].map((letter) => ({ letter })) })]),
       shaft([frame('total-runout', { datums: [{ letter: 'A' }] })]),
       housing([locatedFrom('A', 'C', 'B')]),
+      gearHousing([locatedFrom('A', 'B', 'D')]),
       tappedPlate([threaded({ modifier: 'M' })]),
       tappedPlate([threaded(), frame('perpendicularity')]),
       spigot([frame('position', { datums: [{ letter: 'A', boundary: 'L' }] })]),

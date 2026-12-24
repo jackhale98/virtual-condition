@@ -1,11 +1,13 @@
 import { featureBounds } from '../bounds/bounds'
 import { onlySegment, requireFeature } from '../model/lookup'
+import { measuredFrom } from '../model/measured'
 import { axesOf, type Reseated, sidesOf } from '../model/sides'
 import type { CylinderPattern, FeatureState, Part, Requirement } from '../model/types'
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
+import { apart, distanceClosedForm, type Gears, searchDistance, type WorstDistance } from './distance'
 import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
 import { axisControls, runoutFrames, slabFrames, threadDepth } from './inspect'
 import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './round'
@@ -22,6 +24,7 @@ export type WorstCase =
   | ({ type: 'passes-through' } & WorstEntry)
   | ({ type: 'max-clearance' } & WorstPlay)
   | ({ type: 'max-offset' } & WorstOffset)
+  | ({ type: 'center-distance' } & WorstDistance)
   | ({ type: 'min-wall' } & WorstWall)
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
@@ -117,6 +120,23 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         works: (state) => state.kind === 'cylinders'
           ? state.cylinders.every(({ ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= limit + EPSILON))
           : wrongState(state),
+      }
+    }
+    case 'center-distance': {
+      const { limit, from, to, part: id } = requirement
+      const measured = measuredFrom(part(id), to, onlySegment(part(id), to, 'position'))
+      if (!measured) throw new Error(`${id} cannot be measured this way yet`)
+      const pair: Gears = { from: bore(id, from), to: bore(id, to), measured: measured.how }
+      const [a, b] = [pair.from.feature.centers[0], pair.to.feature.centers[0]]
+      if (!a || !b || (measured.by !== undefined && measured.by !== from)) throw new Error(`"${to}" is not measured from "${from}"`)
+      const basic = Math.hypot(b[0] - a[0], b[1] - a[1])
+      return {
+        closedForm: () => distanceClosedForm(pair, limit),
+        search: () => ({ type: 'center-distance', ...searchDistance(pair, limit) }),
+        works: (state) => {
+          const [first, second] = [state.kind === 'cylinders' ? state.others?.[from] : undefined, state.kind === 'cylinders' ? state.cylinders[0] : undefined]
+          return first && second ? apart(a, b, first, second).every((d) => Math.abs(d - basic) <= limit + EPSILON) : wrongState(state)
+        },
       }
     }
     case 'min-wall': {

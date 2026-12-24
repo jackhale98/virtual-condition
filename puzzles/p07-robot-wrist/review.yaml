@@ -1,0 +1,7 @@
+status: draft
+questions:
+  - The housing's shape is not dimensioned. A note on the drawing says that it is basic and comes from the model, with one profile for all of it. Is that how you would do it?
+  - Is 40 ±0.05 between the axes, at either end of the bores, a fair way to state what these gears need?
+  - The best answer names D first, so that the zone leans with the input bore and the whole 0.05 each way is left. A first works too, at ⌀0.08. Would you accept D first on a real gearbox, or is the housing always located on its face first?
+  - "⌀0.1 to D, then B counts as solved, without A. Datum D first already stops everything except turning, which B stops, and sliding along the bore, which doesn't change the distance. Do you agree?"
+  - On the bench, the stop at side B moves up to the housing after bore D is on its pin. That stands for a datum that only stops the turning. Is it clear enough?

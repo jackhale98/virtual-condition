@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { boreAct, borePlan, boreShapeFor, boreSliders, usualBore } from '../../src/app/acts/bore'
@@ -5,7 +7,7 @@ import { type BoreMade, readBoreLive } from '../../src/app/acts/bore-live'
 import { boreNotes, boreStepWords, boreVerdict } from '../../src/app/acts/bore-words'
 import { entries } from '../../src/app/puzzles'
 import { createJudge, releaseSteps } from '../../src/engine'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import { BORE_HEIGHTS } from '../../src/stage/bore-shape'
 import type { BorePose } from '../../src/stage/bore-film'
@@ -15,7 +17,9 @@ const puzzleOf = (id: string) => {
   if (!found) throw new Error(`No puzzle ${id}`)
   return found
 }
-const [gear, wall] = [puzzleOf('p07-gear-center'), puzzleOf('p12-thin-wall')]
+// No puzzle is about a plain housing with one bore any more, but the handbook still shows one with the same act.
+const gear = loadPuzzle(readFileSync(join(import.meta.dirname, '../fixtures/gear-center.yaml'), 'utf8'))
+const wall = puzzleOf('p12-thin-wall')
 const position = (value: number, letters: string, modifier?: 'M' | 'L'): Answer =>
   ({ position: { value, datums: [...letters].map((letter) => ({ letter })), ...(modifier && { modifier }) } })
 const share = fc.double({ min: 0, max: 1, noNaN: true })

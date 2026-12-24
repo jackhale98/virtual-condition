@@ -1,0 +1,25 @@
+id: bore-as-datum
+title: A bore as a datum
+order: 19
+symbol: { text: ◁D }
+short: How one bore can be measured from another
+says: >-
+  A datum letter on the size dimension of a bore makes its axis the datum. A frame that names it measures from that
+  axis, wherever the bore was made. The part can still turn about it, so another datum, such as a side, has to stop that.
+example:
+  bores: { size: [20, 20.1], at: [[28, 24], [55, 60]], first: { position: 0.3, perpendicularity: 0.04 } }
+  callout: { position: { value: 0.12, datums: [A, D, B] } }
+  slide: first
+  try: Slide bore D off its place. The zone of the other bore goes along, so the distance between the two hardly changes.
+use:
+  - Use it when two bores have to be the right distance apart, as for gears.
+  - Put the letter on the size dimension, so that it clearly means the axis.
+  - Name a side or a slot after it, to stop the turning.
+mixed_up:
+  - with: Measuring both from the edges
+    but: Then each can be off by itself, and the distance by both together.
+  - with: The order of the letters
+    but: Face first, and the zone stands square to it. Bore first, and the zone leans with the bore.
+  - with: Ⓜ after the datum letter
+    but: That lets the part shift on a loose datum pin. With no modifier the pin fills the bore, whatever its size.
+see: [datum-reference-frame, position, common-datum-axis]

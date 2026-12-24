@@ -1,6 +1,8 @@
 import { type ReactNode, useRef } from 'react'
 import type { Part } from '../engine'
+import { MachineDrawing } from '../drawing/MachineDrawing'
 import { type AttachPoint, PartDrawing } from '../drawing/PartDrawing'
+import type { Machine } from '../parts/machines'
 import { useSize } from './hooks'
 
 export type SheetName = 'own' | 'mate'
@@ -9,6 +11,8 @@ type Props = {
   own: Part
   /** The part it must fit. A part that only has to work by itself has none. */
   mate: Part | undefined
+  /** What it works in, if that has a sheet of its own. */
+  machine: { name: string; runs: Machine } | undefined
   feature: string
   sheet: SheetName
   onSheet: (sheet: SheetName) => void
@@ -47,21 +51,21 @@ export function sheetSize(width: number, height: number, large: false | 'fits' |
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
+export function Sheet({ own, mate, machine, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, large, onLarge, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const paper = sheetSize(width, height, large)
-  const tab = (name: SheetName, part: Part, note: string) => (
+  const tab = (name: SheetName, called: string, note: string) => (
     <button type="button" role="tab" id={`tab-${name}`} aria-controls="sheet-view" aria-selected={sheet === name} onClick={() => { onSheet(name) }}>
-      {title(part.id.replaceAll('-', ' '))} <small>{note}</small>
+      {title(called.replaceAll('-', ' '))} <small>{note}</small>
     </button>
   )
   return (
     <div className="page">
       <div className="page-top">
         <div className="tabs" role="tablist" aria-label="Drawings">
-          {tab('own', own, 'yours')}
-          {mate && tab('mate', mate, 'locked')}
+          {tab('own', own.id, 'yours')}
+          {mate ? tab('mate', mate.id, 'locked') : machine && tab('mate', machine.name, 'locked')}
         </div>
         {help}
         <button type="button" className="enlarge" aria-pressed={large !== false} aria-label={large ? 'Make the drawing smaller' : 'Make the drawing larger'} title={large ? 'Make the drawing smaller' : 'Make the drawing larger'} onClick={() => { onLarge(!large) }}>
@@ -70,9 +74,10 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, s
         </button>
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
-        {width > 200 && height > 120 && <div className="page-zoom" style={paper.zoom > 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{sheet === 'own' || !mate
+        {width > 200 && height > 120 && <div className="page-zoom" style={paper.zoom > 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{sheet === 'own' || !(mate ?? machine)
           ? <PartDrawing part={own} width={paper.width} height={paper.height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
-          : <PartDrawing part={mate} width={paper.width} height={paper.height} />}</div>}
+          : mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />
+          : machine && <MachineDrawing machine={machine.runs} width={paper.width} height={paper.height} />}</div>}
       </div>
       {children}
     </div>

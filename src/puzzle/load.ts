@@ -1,6 +1,8 @@
 import { parse } from 'yaml'
 import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
+import { builtPart } from '../parts/built'
+import type { Machine } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -10,6 +12,8 @@ import { type Answer, framesOf, puzzleFile, type PuzzleFile } from './schema'
 export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'player' | 'reference' | 'expect' | 'hints'> & {
   problem: Problem
   names: Names
+  /** What the part works in, where that has a sheet of its own. */
+  machine?: Machine
 }
 
 /** What to call things when talking about this puzzle: the player's part, and the pin it goes over, the part it must match or what it turns against. */
@@ -40,6 +44,14 @@ export function toControls(answer: Answer, feature: string): Control[] {
 
 function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
   switch (spec.use) {
+    case 'built': {
+      const { thickness, layers, profile } = spec
+      const top = (thickness.min + thickness.max) / 2
+      return builtPart({
+        id, thickness, profile, layers: layers.map((l) => ({ ...l, to: l.to ?? top })),
+        bores: Object.entries(spec.bores).map(([bore, { at, size, datum, controls }]) => ({ id: bore, at, size, datum, controls: toControls(controls ?? {}, bore) })),
+      })
+    }
     case 'plate-with-pins':
     case 'plate-with-holes': {
       const [build, feature, callout] = spec.use === 'plate-with-pins'
@@ -83,6 +95,7 @@ function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('passes_through' in spec) return { type: 'passes-through', part: spec.passes_through.part, feature: spec.passes_through.feature, opening: spec.passes_through.opening }
   if ('max_clearance' in spec) return { type: 'max-clearance', ...spec.max_clearance }
   if ('max_offset' in spec) return { type: 'max-offset', ...spec.max_offset }
+  if ('center_distance' in spec) return { type: 'center-distance', ...spec.center_distance }
   if ('min_wall' in spec) return { type: 'min-wall', ...spec.min_wall }
   if ('max_gap' in spec) return { type: 'max-gap', part: spec.max_gap.part, feature: spec.max_gap.feature, limit: spec.max_gap.limit }
   if ('max_variation' in spec) return { type: 'max-variation', ...spec.max_variation }
@@ -94,7 +107,8 @@ function toBatch(spec: PuzzleFile['batch']): BatchSpec {
   const { seed, count } = spec
   switch (spec.kind) {
     case 'cylinders':
-      return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread }
+      return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread,
+        ...(spec.after && { after: { feature: spec.after.feature, size: spec.after.size, locationSpread: spec.after.location_spread, tiltSpread: spec.after.tilt_spread } }) }
     case 'pin':
       return { kind: spec.kind, seed, count, size: spec.size, bendSpread: spec.bend_spread, leanSpread: spec.lean_spread }
     case 'slab':
@@ -116,6 +130,18 @@ function withAnswer(part: Part, featureId: string, answer: Answer): Part {
   }
 }
 
+/** What the machine needs is said once, in `must_hold`, and its sheet gives the same numbers. */
+function toMachine(spec: NonNullable<PuzzleFile['machine']>, parts: readonly Part[], needs: PuzzleFile['must_hold']): Machine {
+  const need = needs.flatMap((r) => ('center_distance' in r ? [r.center_distance] : []))[0]
+  const [from, to] = [need?.from, need?.to].map((id) => parts.find((p) => p.id === need?.part)?.features.find((f) => f.id === id && f.kind === 'cylinders'))
+  if (!need || from?.kind !== 'cylinders' || to?.kind !== 'cylinders') throw new Error('A gear pair needs a center_distance between two bores')
+  const [[ax = 0, ay = 0] = [], [bx = 0, by = 0] = []] = [from.centers[0], to.centers[0]]
+  const distance = Number(Math.hypot(bx - ax, by - ay).toFixed(6))
+  const teeth = (spec.module * (spec.teeth[0] + spec.teeth[1])) / 2
+  if (Math.abs(distance - teeth) > 1e-6) throw new Error(`These gears run ${teeth} apart, but the bores are ${distance} apart`)
+  return { ...spec, distance, limit: need.limit, bearing: { min: from.size.min, max: from.size.min }, bores: [need.from, need.to] }
+}
+
 function blankPart(problem: Pick<Problem, 'parts' | 'player'>): Part {
   const { parts, player } = problem
   const blank = parts.find((p) => p.id === player.part)
@@ -127,7 +153,7 @@ function blankPart(problem: Pick<Problem, 'parts' | 'player'>): Part {
 
 /** Reads a puzzle file. Throws with a readable message if anything in it is missing or misspelled. */
 export function loadPuzzle(text: string): Puzzle {
-  const file = puzzleFile.parse(parse(text))
+  const { machine: runs, ...file } = puzzleFile.parse(parse(text))
   const parts = Object.entries(file.parts).map(([id, spec]) => buildPart(id, spec))
   const player = { part: file.player.part, feature: file.player.feature }
   if (file.player.sets_size && parts.some((p) => p.id === player.part && p.features.some((f) => f.id === player.feature && f.kind !== 'cylinders'))) {
@@ -137,10 +163,12 @@ export function loadPuzzle(text: string): Puzzle {
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
   const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
-  const mate = pin ?? other ?? against ?? 'pin'
+  const machine = runs && toMachine(runs, parts, file.must_hold)
+  const mate = (machine && 'gears') ?? pin ?? other ?? against ?? 'pin'
   return {
     ...file,
     names: { part: player.part.replaceAll('-', ' '), mate },
+    ...(machine && { machine }),
     problem: {
       parts,
       player,
@@ -162,4 +190,4 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true }

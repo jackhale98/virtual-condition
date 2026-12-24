@@ -20,3 +20,24 @@ export function ticks(min: number, max: number, step = 0): Tick[] {
     return { value: n * minor, ...(n % 5 === 0 && { label: formatMm(n * minor) }) }
   })
 }
+
+/** Room for the name of a step on the release bar, in pixels. */
+const STEP_ROOM = 50
+
+/**
+ * Where a moment of the release is on its bar, from 0 to `duration`, and back. A short step gets at least the room that
+ * its name takes, or an equal share if the bar is too small for that. What is left is shared out by how long each takes.
+ */
+export function stepScale(stops: readonly { at: number }[], duration: number, width: number) {
+  const ends = [0, ...stops.map((s) => s.at)]
+  const least = Math.min(STEP_ROOM / Math.max(1, width), 1 / Math.max(1, stops.length)) * duration
+  const spare = duration - least * stops.length
+  const places = ends.map((end, i) => i * least + (duration > 0 ? (end / duration) * spare : 0))
+  const between = (from: readonly number[], to: readonly number[]) => (v: number): number => {
+    const i = Math.max(1, from.findIndex((end, k) => k > 0 && v <= end))
+    const [a, b, p, q] = [from[i - 1] ?? 0, from[i] ?? duration, to[i - 1] ?? 0, to[i] ?? duration]
+    if (v >= (from.at(-1) ?? duration)) return to.at(-1) ?? duration
+    return b > a ? p + ((v - a) / (b - a)) * (q - p) : p
+  }
+  return { place: between(ends, places), time: between(places, ends) }
+}

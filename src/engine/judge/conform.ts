@@ -33,6 +33,8 @@ export type CheckedControl = {
   segment: Segment
   /** Position only: whether the datums hold the zones in place. If not, the zones settle on the pattern as well as they can. */
   fixed?: boolean
+  /** Position from another hole only: where that puts the middle of the zone, at either face. */
+  from?: readonly [Vec2, Vec2]
   /** Position on a thread only: how high its projected zone stands, and how deep the thread goes. The axis is then checked above the face. */
   project?: { height: number; depth: number }
 }
@@ -60,7 +62,7 @@ export function conforms(
 
   if (states.some((s) => (s.bow ?? 0) > bendAllowed(feature, controls, s.size) + EPSILON)) return false
 
-  return controls.every(({ characteristic, segment, fixed, project }) => {
+  return controls.every(({ characteristic, segment, fixed, project, from }) => {
     if (characteristic === 'straightness') return true
     if (characteristic === 'perpendicularity') {
       // The axis lies in a cylinder square to the face, free to sit anywhere.
@@ -71,7 +73,7 @@ export function conforms(
       })
     }
     const inZone = project ? states.map((s): CylinderState => ({ ...s, ends: [threadAxis(s, project.depth, project.height), s.ends[0]] })) : states
-    if (fixed) return inZone.every(({ size, ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
+    if (fixed) return inZone.every(({ size, ends }) => ends.every(([x, y], k) => Math.hypot(x - (from?.[k]?.[0] ?? 0), y - (from?.[k]?.[1] ?? 0)) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
     const { points, offsets } = axisEnds(feature.centers, inZone)
     return fits(points, offsets, perEnd(inZone, (s) => zoneDiameter(feature, segment, s.size) / 2))

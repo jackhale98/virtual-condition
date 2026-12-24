@@ -93,6 +93,12 @@ export type Feature = PlanarFace | CylinderPattern | Edge | TurnedSurface | Slab
 
 export type DatumFeature = { letter: string; feature: string; attach: 'surface' | 'size' }
 
+/**
+ * A slab of the part between two heights above its seating face, for the drawing and the bench. Its corners run
+ * counterclockwise, each with the radius it is rounded to, or it is round.
+ */
+export type Layer = { from: number; to: number } & ({ corners: readonly (readonly [number, number, number])[] } | { round: Vec2; radius: number })
+
 export type Part = {
   id: string
   features: Feature[]
@@ -102,6 +108,8 @@ export type Part = {
   /** Datum letters in the order the part meets its supports in the assembly. */
   seating: string[]
   controls: Control[]
+  /** What the part looks like, where its features do not say. Nothing is judged by it. */
+  looks?: { layers: readonly Layer[] }
 }
 
 /**
@@ -125,7 +133,8 @@ export type SlabState = { face: readonly number[]; back: readonly number[] }
 
 /** The manufactured condition of the one feature the player controls. */
 export type FeatureState =
-  | { kind: 'cylinders'; cylinders: CylinderState[] }
+  /** `others` are the locked holes of the same part that this one is judged with, by feature. */
+  | { kind: 'cylinders'; cylinders: CylinderState[]; others?: Readonly<Record<string, CylinderState>> }
   | { kind: 'edge'; offsets: EdgeState }
   | { kind: 'turned'; sections: Section[] }
   | ({ kind: 'slab' } & SlabState)
@@ -148,6 +157,8 @@ export type Requirement =
   | { type: 'max-clearance'; parts: readonly [string, string]; limit: number }
   /** How far the axis of a hole may be from true position, at either end. */
   | { type: 'max-offset'; part: string; feature: string; limit: number }
+  /** How far the distance between two holes may be from what the drawing gives, at either face. */
+  | { type: 'center-distance'; part: string; from: string; to: string; limit: number }
   /** The thinnest wall allowed between a hole and the outside surface around it. */
   | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
   | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)
@@ -162,7 +173,8 @@ export type Requirement =
  * Spreads are one standard deviation, in mm.
  */
 export type BatchSpec = { seed: number; count: number } & (
-  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number }
+  /** With `after`, another hole is made first and this one from there, so both are off by what the first one is. */
+  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number; after?: { feature: string; size: SizeLimits; locationSpread: number; tiltSpread: number } }
   /** One pin, rod or boss. It can be bent, and one that stands on a face can lean. */
   | { kind: 'pin'; size: SizeLimits; bendSpread: number; leanSpread: number }
   | { kind: 'edge'; offsetMean: number; offsetSpread: number; waviness: number }

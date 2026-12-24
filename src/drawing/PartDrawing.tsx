@@ -1,5 +1,7 @@
 import type { Part } from '../engine'
+import { isBuilt } from '../parts/built'
 import { BoreDrawing } from './BoreDrawing'
+import { BuiltDrawing } from './BuiltDrawing'
 import { EdgeDrawing } from './EdgeDrawing'
 import { PlateDrawing } from './PlateDrawing'
 import type { DrawingProps } from './props'
@@ -11,12 +13,13 @@ import { SlabDrawing } from './SlabDrawing'
 
 export type { AttachPoint } from './props'
 
-type Shape = 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
+type Shape = 'built' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'slab'
 
 /** Which drawing fits a part, or none if this version cannot draw it. */
 export function shapeOf(part: Part): Shape | undefined {
   const { features } = part
   const round = features.filter((f) => f.kind === 'cylinders')
+  if (isBuilt(part)) return 'built'
   if (slabOf(part)) return 'slab'
   if (loneRod(part)) return 'rod'
   if (round.some((f) => f.material === 'internal' && f.centers.length === 1)) return 'bore'
@@ -31,6 +34,7 @@ export function shapeOf(part: Part): Shape | undefined {
 /** The drawing of any part the game can draw. */
 export function PartDrawing(props: DrawingProps) {
   switch (shapeOf(props.part)) {
+    case 'built': return <BuiltDrawing {...props} />
     case 'bore':
     case 'boss': return <BoreDrawing {...props} />
     case 'rod': return <RodDrawing {...props} />

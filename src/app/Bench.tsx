@@ -3,6 +3,7 @@ import type { Vec2 } from '../engine'
 import type { Shot } from '../stage/stage'
 import type { Director } from './acts/director'
 import { boreDirector } from './acts/bore-bench'
+import { builtDirector } from './acts/built-bench'
 import { edgeDirector } from './acts/edge-bench'
 import { holesDirector } from './acts/holes-bench'
 import { plugDirector } from './acts/plug-bench'
@@ -35,6 +36,7 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
     case 'holes': return <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
     case 'edge': return <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
     case 'bore': return <BenchView key="bore" scene={scene} director={boreDirector} {...rest} />
+    case 'built': return <BenchView key="built" scene={scene} director={builtDirector} {...rest} />
     case 'plug': return <BenchView key="plug" scene={scene} director={plugDirector} {...rest} />
     case 'slab': return <BenchView key="slab" scene={scene} director={slabDirector} {...rest} />
     case 'screws': return <BenchView key="screws" scene={scene} director={screwDirector} {...rest} />
@@ -102,7 +104,7 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
   const closeUp = close?.[chosen]
   const place = spots[chosen]
   const drawn = useMemo(() => now.lens(chosen), [now, chosen])
-  const view: LensView | undefined = closeUp ? { kind: 'close', center: [0, 0], caption: readings[closeUp.slider] ?? 'as drawn' } : drawn
+  const view: LensView | undefined = closeUp ? { kind: 'close', center: [0, 0], caption: closeUp.caption ?? readings[closeUp.slider] ?? 'as drawn' } : drawn
   useEffect(() => {
     if (!stage) return
     stage.magnify(closeUp && glass.current ? { canvas: glass.current, at: closeUp.at, reach: CLOSE } : undefined)

@@ -174,7 +174,7 @@ describe('section line', () => {
 })
 
 const play = (file: string, feature: string, answer: Answer) => {
-  const own = loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${file}/puzzle.yaml`), 'utf8'))
+  const own = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles', file.endsWith('.yaml') ? file : `${file}/puzzle.yaml`), 'utf8'))
   const drawing = answerToPart(own, answer)
   return releaseSteps(drawing, feature, createJudge(own.problem)(drawing))
 }
@@ -197,9 +197,19 @@ describe('release sequence for other uses of a hole', () => {
   })
 
   it('seats a housing on all three datums before its bore is checked', () => {
-    const steps = play('p07-gear-center', 'bore', at(0.1, 'ABC', 'M'))
+    const steps = play('../tests/fixtures/gear-center.yaml', 'bore', at(0.1, 'ABC', 'M'))
     expect(steps.map((s) => (s.kind === 'seat' ? `${s.datum}${s.left}` : s.kind))).toEqual(['A3', 'B1', 'C0', 'offset', 'offset-section'])
     expect(steps[3]).toMatchObject({ offset: expect.closeTo(0.06, 6) as number, limit: 0.05, margin: expect.closeTo(-0.01, 6) as number })
+  })
+
+  it('holds a housing by the datums in the order that its own frame names them, then runs its gears', () => {
+    const of = (value: number, letters: string) => play('p07-robot-wrist', 'output', at(value, letters))
+    const words = (value: number, letters: string) => of(value, letters).map((s) => (s.kind === 'seat' ? `${s.datum}${s.left}` : s.kind))
+    expect(words(0.08, 'ADB')).toEqual(['A3', 'D1', 'B0', 'fit-gears', 'run', 'distance'])
+    expect(words(0.1, 'DAB')).toEqual(['D2', 'A1', 'B0', 'fit-gears', 'run', 'distance'])
+    expect(words(0.08, 'ABC')).toEqual(['A3', 'B1', 'C0', 'fit-gears', 'run', 'distance'])
+    expect(words(0.05, 'DAB').at(-1)).toBe('scrap')
+    expect(of(0.08, 'ABC')[4]).toMatchObject({ basic: 40, limit: 0.05, distance: expect.closeTo(39.86, 5) as number, margin: expect.closeTo(-0.09, 5) as number })
   })
 
   it('holds a nozzle by its boss, then measures the wall', () => {
@@ -210,7 +220,7 @@ describe('release sequence for other uses of a hole', () => {
 
   it('ends with a good part in the scrap box when the drawing is wasteful', () => {
     expect(play('p09-bolted-plates', 'holes', { count: 4, ...at(0.25, 'A', 'M') }).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
-    expect(play('p07-gear-center', 'bore', at(0.05, 'ABC')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
+    expect(play('../tests/fixtures/gear-center.yaml', 'bore', at(0.05, 'ABC')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
     expect(play('p12-thin-wall', 'bore', at(0.6, 'A')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
   })
 })

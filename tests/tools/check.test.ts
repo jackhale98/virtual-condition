@@ -50,6 +50,16 @@ describe('a wrong puzzle is caught', () => {
     expect(check(text).problems.join()).toMatch(/Ⓜ A scores higher/)
   })
 
+  // Leaving a datum out can be sound, such as the face for a bore that starts from another one. The author then has to say so.
+  it('something is missing from an answer that works, unless the puzzle lists it', () => {
+    const wrist = read('puzzles/p07-robot-wrist/puzzle.yaml')
+    const known = /\n.*datums: \[D, B\].*(?=\n)/
+    expect(wrist).toMatch(known)
+    const of = (text: string) => checkPuzzle({ folder: 'p07-robot-wrist', text, review: 'status: draft\n', topics: [...topics, 'bore-as-datum'] }).problems
+    // That the puzzle itself has nothing to put right is tested with all the others.
+    expect(of(wrist.replace(known, '')).join()).toMatch(/D \| B: something is missing/)
+  })
+
   it('the folder has another name', () => {
     expect(check(good, { folder: 'p08-dowels' }).problems.join()).toMatch(/p08-dowels/)
   })

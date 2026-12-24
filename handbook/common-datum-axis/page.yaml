@@ -1,6 +1,6 @@
 id: common-datum-axis
 title: Common datum axis
-order: 23
+order: 24
 symbol: { text: A-B }
 short: One axis made by two features together
 says: >-

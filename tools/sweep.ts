@@ -41,6 +41,23 @@ function datumLists(letters: readonly string[]): string[][] {
   return lists
 }
 
+/** Tries these values, and then follows every change of outcome between two of them to 0.001. */
+export function followed<T extends { value: number; outcome: string }>(values: readonly number[], at: (value: number) => T): T[] {
+  const found = values.map(at)
+  const between = (low: T, high: T): void => {
+    if (low.outcome === high.outcome || round(high.value - low.value) <= 0.001) return
+    const next = at(round((low.value + high.value) / 2))
+    found.push(next)
+    between(low, next)
+    between(next, high)
+  }
+  for (const [i, low] of [...found].entries()) {
+    const high = found[i + 1]
+    if (high && i + 1 < values.length) between(low, high)
+  }
+  return found
+}
+
 /** Tries a wide grid of answers, sensible and not, and sorts them by what happens. */
 export function sweep(puzzle: Puzzle): Sweep {
   const { player, reference } = puzzle
@@ -92,19 +109,7 @@ export function sweep(puzzle: Puzzle): Sweep {
   const follow = (write: (value: number) => Answer, exact: boolean, { unequal, words }: { unequal?: string | undefined; words?: string } = {}) => {
     const at = (value: number) => ({ value, ...attempt(write(value)) })
     if ([main, 0, values.at(-1) ?? main].every((v) => at(v).outcome === 'sent-back')) return
-    const found = values.map(at)
-    if (exact) {
-      for (const [i, below] of [...found].entries()) {
-        let [low, high] = [below, found[i + 1]]
-        if (!high || low.outcome === high.outcome) continue
-        while (round(high.value - low.value) > 0.001) {
-          const next = at(round((low.value + high.value) / 2))
-          found.push(next)
-          if (next.outcome === low.outcome) low = next
-          else high = next
-        }
-      }
-    }
+    const found = exact ? followed(values, at) : values.map(at)
     const range = (outcome: Verdict['outcome']): Range | undefined => {
       const having = found.filter((f) => f.outcome === outcome).map((f) => f.value)
       return having.length ? { min: Math.min(...having), max: Math.max(...having) } : undefined

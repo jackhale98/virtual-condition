@@ -1,4 +1,4 @@
-import type { Characteristic, Control, CylinderPattern, Part, Segment, SizeLimits } from '../model/types'
+import type { Characteristic, Control, CylinderPattern, Part, Segment, SizeLimits, Vec2 } from '../model/types'
 
 /** Used only by rule examples. Each part is fully controlled apart from the one feature under test. */
 
@@ -73,6 +73,20 @@ export function housing(controls: Control[], options: { size?: SizeLimits } = {}
     ...stopped,
     id: 'housing',
     features: [...stopped.features.filter((f) => f.id !== 'tested'), { kind: 'cylinders', id: 'tested', material: 'internal', centers: [[45, 35]], size, statedCount: 1, squareTo: 'face' }],
+  }
+}
+
+/** The same housing with two bores. The first one is datum D, and is measured from the face and the two stops. */
+export function gearHousing(controls: Control[], options: { size?: SizeLimits } = {}): Part {
+  const { size = { min: 26, max: 26.02 } } = options
+  const stopped = housing(controls, { size })
+  const bore = (id: string, center: Vec2): CylinderPattern => ({ kind: 'cylinders', id, material: 'internal', centers: [center], size, statedCount: 1, squareTo: 'face' })
+  return {
+    ...stopped,
+    id: 'gear housing',
+    features: [...stopped.features.filter((f) => f.id !== 'tested'), bore('first', [30, 28]), bore('tested', [62, 52])],
+    datumFeatures: [...stopped.datumFeatures, { letter: 'D', feature: 'first', attach: 'size' }],
+    controls: [...stopped.controls, frame('position', { feature: 'first', value: 0.2, datums: letters('A', 'B', 'C') }), frame('perpendicularity', { feature: 'first', value: 0.02 })],
   }
 }
 

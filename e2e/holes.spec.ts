@@ -21,42 +21,72 @@ function tries(puzzle: string, title: string, list: Try[]) {
   }
 }
 
-test.describe('puzzle 7, a bore placed from three sides', () => {
-  const all = ['A', 'B', 'C']
-  tries('p07-gear-center', 'Gear center', [
-    ['a fixed zone on all three datums is the answer', { value: '0.1', datums: all }, 'They all work', /0\.05 off/],
-    ['MMC lets a large bore go too far', { value: '0.1', datums: all, modifier: 'M' }, 'Fails by 0.01', /Only 0\.05 is allowed/],
-    ['one datum short is sent back', { value: '0.1', datums: ['A', 'B'] }, 'Sent back', /not fully controlled/],
-    ['no diameter symbol is sent back', { value: '0.1', datums: all, diameter: false }, 'Sent back', /diameter/i],
+test.describe('puzzle 7, a bore that has to follow the other one', () => {
+  const open7 = (page: Page) => open(page, 'p07-robot-wrist', 'Robot wrist')
+  tries('p07-robot-wrist', 'Robot wrist', [
+    ['measured from the other bore, with its lean, is the answer', { value: '0.1', datums: ['D', 'A', 'B'] }, 'They all run', /./],
+    ['measured from the edges, the gears bind', { value: '0.08', datums: ['A', 'B', 'C'] }, 'The gears bind', /39\.86/],
+    ['too wide, and they rattle', { value: '0.12', datums: ['D', 'A', 'B'] }, 'The gears rattle', /40\.06/],
+    ['a zone that is tighter than it has to be is wasteful', { value: '0.04', datums: ['A', 'D', 'B'] }, 'Good, but wasteful', /of every 100/],
+    ['nothing against turning is sent back', { value: '0.08', datums: ['A', 'D'] }, 'Sent back', /not fully controlled/],
   ])
 
-  test('the bench says which way the bore can still go', async ({ page }) => {
-    await open(page, 'p07-gear-center', 'Gear center')
-    await draw(page, { value: '0.1', datums: ['A', 'B'] })
+  test('the gears have a drawing of their own, and it says what they need', async ({ page }) => {
+    await open7(page)
+    await toDrawing(page)
+    await page.getByRole('tab', { name: /^Gears/ }).click()
+    await expect(page.getByRole('group', { name: /two gears with 15 and 25 teeth/ })).toContainText('40 ±0.05')
+    await page.getByRole('tab', { name: /^Wrist housing/ }).click()
+    await expect(page.getByRole('group', { name: /two gears/ })).toHaveCount(0)
+  })
+
+  test('the bench says what the bore is measured from', async ({ page }) => {
+    await open7(page)
+    await draw(page, { value: '0.08', datums: ['A', 'D'] })
     await toBench(page)
-    await expect(page.getByText('Can slide along B')).toBeVisible()
+    await expect(page.getByText('Can swing around D')).toBeVisible()
     await toDrawing(page)
     await page.getByRole('button', { name: 'Add a datum' }).click()
-    await page.getByRole('menuitem', { name: 'C', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'B', exact: true }).click()
     await toBench(page)
-    await expect(page.getByText('Held in place')).toBeVisible()
+    await expect(page.getByText('Follows bore D')).toBeVisible()
+  })
+
+  test.describe('with the 3D bench', () => {
+    test.use({ solid: true })
+
+    test('every view opens, and the gears can be watched while they run loose', async ({ page }) => {
+      await open7(page)
+      await toBench(page)
+      for (const [view, slider] of [['Lean', 'Bore lean'], ['Bore D', 'Bore D position'], ['Face A', 'Thickness'], ['Sides B, C', 'Side B'], ['Outline', 'Outline']] as const) {
+        await page.getByRole('button', { name: view, exact: true }).click()
+        await expect(page.getByRole('slider', { name: slider })).toBeVisible()
+      }
+      await draw(page, { value: '0.12', datums: ['D', 'A', 'B'] })
+      await send(page)
+      await expect(note(page)).toContainText('The gears rattle')
+      await expect(page.locator('.lens-caption')).toHaveText('Your bore: 40.06 apart')
+      await page.getByRole('button', { name: 'Run it' }).press('Enter')
+      await expect(page.locator('.lens-caption')).toHaveText('The teeth: too much play')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    })
   })
 })
 
 test('the drawing can have the whole screen, and a frame can be drawn there', async ({ page }) => {
-  await open(page, 'p07-gear-center', 'Gear center')
+  await open(page, 'p07-robot-wrist', 'Robot wrist')
   const sheet = page.locator('#sheet-view svg')
   const before = await sheet.boundingBox()
   await page.getByRole('button', { name: 'Make the drawing larger' }).click()
   await expect(page.getByRole('button', { name: 'Make the drawing smaller' })).toBeVisible()
   const after = await sheet.boundingBox()
   expect((after?.width ?? 0) * (after?.height ?? 0)).toBeGreaterThan(1.4 * (before?.width ?? 0) * (before?.height ?? 0))
-  await draw(page, { value: '0.1', datums: ['A', 'B', 'C'] })
+  await draw(page, { value: '0.1', datums: ['D', 'A', 'B'] })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Make the drawing larger' })).toBeVisible()
   await send(page)
-  await expect(note(page)).toContainText('They all work')
+  await expect(note(page)).toContainText('They all run')
 })
 
 test.describe('puzzle 9, bolts through two plates', () => {
@@ -100,7 +130,7 @@ test.describe('with the 3D bench', () => {
   test.use({ solid: true })
 
   test('the lens moves the way the bench does, from any side', async ({ page }) => {
-    await open(page, 'p07-gear-center', 'Gear center')
+    await open(page, 'p07-robot-wrist', 'Robot wrist')
     await toBench(page)
     const rule = page.getByRole('slider', { name: 'Bore position' })
     /** Where the top of the bore is on the bench, and in the glass. */
@@ -136,7 +166,7 @@ test.describe('with the 3D bench', () => {
   })
 
   test('the lens shows the side that a rule is changing', async ({ page }) => {
-    await open(page, 'p07-gear-center', 'Gear center')
+    await open(page, 'p07-robot-wrist', 'Robot wrist')
     await toBench(page)
     await page.getByRole('button', { name: 'Sides B, C' }).click()
     const glass = page.locator('.lens canvas')

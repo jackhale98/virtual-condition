@@ -46,6 +46,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
       const sizes = puzzle.problem.parts.flatMap((p) => p.features.flatMap((f) => ('size' in f ? [f.size.min, f.size.max] : [])))
       if ('shaft' in page.example) expect(sizes).not.toContain(page.example.shaft.size.max)
       if ('round' in page.example) expect(sizes).not.toContain(page.example.round.size.max)
+      if ('bores' in page.example) expect(sizes).not.toContain(page.example.bores.size.min)
       if ('screws' in page.example) expect(puzzle.problem.parts.flatMap((p) => p.features.map((f) => ('thread' in f ? f.thread : undefined)))).not.toContain(page.example.screws.thread)
       if ('holes' in page.example) expect(sizes).not.toContain(page.example.holes.size.min)
     }

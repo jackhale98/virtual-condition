@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ReleaseStep } from '../engine'
 import type { Film } from './acts/types'
 import { useSize } from './hooks'
+import { stepScale } from './rule-scale'
 import type { ShopNote } from './words'
 
 type Reel = Pick<Film, 'duration' | 'stops'>
@@ -54,7 +55,8 @@ export function ReleaseBar({ words, timeline, time, playing, left, onSeek, onTog
   const pressed = useRef(0)
   const { width } = useSize(box)
   const { stops, duration } = timeline
-  const x = (t: number) => INSET + (t / duration) * (width - 2 * INSET)
+  const scale = stepScale(stops, duration, width - 2 * INSET)
+  const x = (t: number) => INSET + (scale.place(t) / duration) * (width - 2 * INSET)
   const now = stops.findIndex((s) => time <= s.at + 1e-6)
   const step = stops[now < 0 ? stops.length - 1 : now]
   return (
@@ -66,7 +68,7 @@ export function ReleaseBar({ words, timeline, time, playing, left, onSeek, onTog
         <p className="release-words">{step ? words(step.step) : ''}</p>
         <div className="rule by-part" ref={box}>
           <div className="rule-body">
-            <input type="range" min={0} max={duration} step={0.05} value={time} aria-label="Move through the release" aria-valuetext={step?.label} onChange={(e) => { onSeek(Number(e.target.value)) }}
+            <input type="range" min={0} max={duration} step={0.05} value={scale.place(time)} aria-label="Move through the release" aria-valuetext={step?.label} onChange={(e) => { onSeek(scale.time(Number(e.target.value))) }}
               onPointerDown={(e) => { pressed.current = e.clientX }}
               onPointerUp={(e) => {
                 // A tap on a label plays that step. Anything that moves is a drag along the rule.

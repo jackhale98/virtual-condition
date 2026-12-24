@@ -81,6 +81,15 @@ const screwExample = z.strictObject({
   slide: z.enum(['value', 'projected']),
   try: sentence,
 })
+/** A live housing with two bores, where the first one is datum D and the callout is on the second. The rule moves the first. */
+const boresExample = z.strictObject({
+  /** `first` is what the locked frames on datum D allow. */
+  bores: z.strictObject({ size: range, at: z.tuple([point, point]), first: z.strictObject({ position: z.number().positive(), perpendicularity: z.number().positive() }) }),
+  callout: answer,
+  slide: z.literal('first'),
+  try: sentence,
+})
+export type BoresExample = z.output<typeof boresExample>
 export type ScrewExample = z.output<typeof screwExample>
 export type SlabExample = z.output<typeof slabExample>
 export type PlugExample = z.output<typeof plugExample>
@@ -103,7 +112,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

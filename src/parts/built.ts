@@ -1,0 +1,102 @@
+import type { Control, Layer, Part, SizeLimits, Vec2 } from '../engine'
+import { flatness, onAxis, profile, squareTo } from './callouts'
+
+/*
+ * A part made from pieces. One recipe gives the engine its features and datums, the drawing its views and
+ * dimensions, and the bench its solid. A new part is then a few lines in a puzzle file and no new code.
+ */
+
+export type BuiltBore = { id: string; at: Vec2; size: SizeLimits; /** The letter, if this bore is a datum. */ datum?: string | undefined; controls: Control[] }
+export type Recipe = {
+  id: string
+  /** From the seating face up. The first one is the outline that the part sits against its stops with. */
+  layers: readonly Layer[]
+  thickness: SizeLimits
+  /** For every surface that no other frame is on. */
+  profile: number
+  bores: readonly BuiltBore[]
+}
+
+/** A flat part on face A, with side B along its bottom and side C along its left. All its bores go right through. */
+export function builtPart({ id, layers, thickness, profile: general, bores }: Recipe): Part {
+  const [base] = layers
+  if (!base || !('corners' in base)) throw new Error(`${id} needs an outline with corners first`)
+  const corners = base.corners.map(([x, y]): Vec2 => [x, y])
+  const [w, h] = [0, 1].map((k) => Math.max(...corners.map((c) => c[k as 0 | 1]))) as [number, number]
+  const [first] = corners
+  if (first?.[0] !== 0 || first[1] !== 0) throw new Error(`The outline of ${id} starts where sides B and C meet, at 0, 0`)
+  for (const b of bores) if (!inside(outlineOf(base), b.at)) throw new Error(`Bore ${b.id} is outside ${id}`)
+  const datums = bores.flatMap((b) => (b.datum ? [{ letter: b.datum, feature: b.id, attach: 'size' as const }] : []))
+  return {
+    id,
+    features: [
+      { kind: 'plane', id: 'face', normal: 'z' },
+      { kind: 'plane', id: 'long-stop', normal: 'y', length: w },
+      { kind: 'plane', id: 'end-stop', normal: 'x', length: h },
+      ...bores.map((b) => ({ kind: 'cylinders' as const, id: b.id, material: 'internal' as const, centers: [b.at], size: b.size, statedCount: 1, squareTo: 'face' })),
+      { kind: 'edge', id: 'edge', stations: corners.slice(1), squareTo: 'face' },
+    ],
+    datumFeatures: [
+      { letter: 'A', feature: 'face', attach: 'surface' },
+      { letter: 'B', feature: 'long-stop', attach: 'surface' },
+      { letter: 'C', feature: 'end-stop', attach: 'surface' },
+      ...datums,
+    ],
+    seating: ['A', 'B', 'C'],
+    thickness,
+    looks: { layers: [...layers] },
+    controls: [
+      flatness('face', 0.05), squareTo('long-stop', 0.05, 'A'), squareTo('end-stop', 0.05, 'A', 'B'), profile('edge', general, 'A', 'B', 'C'),
+      ...bores.flatMap((b) => b.controls),
+    ],
+  }
+}
+
+/** A plain housing with a collar around each of two bores, for the handbook. The first is datum D. */
+export function housingWithTwoBores({ id, size, at: [one, two], first, controls }: { id: string; size: SizeLimits; at: readonly [Vec2, Vec2]; first: { position: number; perpendicularity: number }; controls: Control[] }): Part {
+  const radius = size.max / 2 + 5
+  const [w, h] = [Math.max(one[0], two[0]) + radius + 8, Math.max(one[1], two[1]) + radius + 8]
+  return builtPart({
+    id, thickness: { min: 19.8, max: 20.2 }, profile: 0.6,
+    layers: [{ corners: [[0, 0, 0], [w, 0, 10], [w, h, 10], [0, h, 10]], from: 0, to: 14 }, { round: one, radius, from: 14, to: 20 }, { round: two, radius, from: 14, to: 20 }],
+    bores: [
+      { id: 'first', at: one, size, datum: 'D', controls: [onAxis('first', first.position, 'A', 'B', 'C'), { ...squareTo('first', first.perpendicularity, 'A'), target: { feature: 'first', attach: 'size' }, segments: [{ value: first.perpendicularity, diameter: true, datums: [{ letter: 'A' }] }] }] },
+      { id: 'second', at: two, size, controls },
+    ],
+  })
+}
+
+export const isBuilt = (part: Part): boolean => part.looks !== undefined
+
+const ARC = 8
+/** The outline of a layer as points, with its corners rounded. It runs counterclockwise. */
+export function outlineOf(layer: Layer): Vec2[] {
+  if ('round' in layer) {
+    const [x, y] = layer.round
+    return Array.from({ length: 72 }, (_, i): Vec2 => [x + layer.radius * Math.cos((i / 36) * Math.PI), y + layer.radius * Math.sin((i / 36) * Math.PI)])
+  }
+  const { corners } = layer
+  return corners.flatMap(([x, y, radius], i): Vec2[] => {
+    if (!radius) return [[x, y]]
+    const toward = ([px, py]: readonly [number, number, number]): Vec2 => { const d = Math.hypot(px - x, py - y); return [(px - x) / d, (py - y) / d] }
+    const [before, after] = [corners.at(i - 1), corners[(i + 1) % corners.length]]
+    if (!before || !after) return []
+    const [a, b] = [toward(before), toward(after)]
+    const half = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) / 2
+    // The middle of the arc is on the line that halves the corner.
+    const along = Math.hypot(a[0] + b[0], a[1] + b[1])
+    const reach = radius / Math.sin(half)
+    const middle: Vec2 = [x + ((a[0] + b[0]) / along) * reach, y + ((a[1] + b[1]) / along) * reach]
+    const touch = radius / Math.tan(half)
+    const angle = ([dx, dy]: Vec2) => Math.atan2(y + dy * touch - middle[1], x + dx * touch - middle[0])
+    const from = angle(a)
+    const sweep = ((angle(b) - from + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
+    return Array.from({ length: ARC + 1 }, (_, n): Vec2 => [middle[0] + radius * Math.cos(from + (sweep * n) / ARC), middle[1] + radius * Math.sin(from + (sweep * n) / ARC)])
+  })
+}
+
+/** Whether a place is inside an outline that has no dents. */
+const inside = (outline: readonly Vec2[], [x, y]: Vec2): boolean => outline.every(([ax, ay], i) => {
+  const [bx, by] = outline[(i + 1) % outline.length] as Vec2
+  return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= -1e-9
+})

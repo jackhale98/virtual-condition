@@ -1,4 +1,4 @@
-import type { BatchSpec, Feature, FeatureState, SizeLimits, Vec2 } from '../model/types'
+import type { BatchSpec, CylinderState, Feature, FeatureState, SizeLimits, Vec2 } from '../model/types'
 import { bell, createRandom } from './random'
 import { plateLike } from './slab'
 
@@ -13,14 +13,20 @@ export function makeBatch(spec: BatchSpec, feature: Feature): FeatureState[] {
   const make = (): FeatureState => {
     if (spec.kind === 'cylinders' && feature.kind === 'cylinders') {
       // Holes in one part share a size, as they would from one drill.
+      const { after } = spec
+      const drilled = (from: Vec2, size: number, location: number, tilt: number): CylinderState => {
+        const [x, y] = scatter(location)
+        const [tx, ty] = scatter(tilt)
+        return { size, ends: [[from[0] + x + tx, from[1] + y + ty], [from[0] + x - tx, from[1] + y - ty]] }
+      }
+      // A hole made after another one starts from the middle of that.
+      const first = after && drilled([0, 0], between(after.size), after.locationSpread, after.tiltSpread)
+      const from: Vec2 = first ? [(first.ends[0][0] + first.ends[1][0]) / 2, (first.ends[0][1] + first.ends[1][1]) / 2] : [0, 0]
       const size = between(spec.size)
       return {
         kind: 'cylinders',
-        cylinders: feature.centers.map(() => {
-          const [x, y] = scatter(spec.locationSpread)
-          const [tx, ty] = scatter(spec.tiltSpread)
-          return { size, ends: [[x + tx, y + ty], [x - tx, y - ty]] }
-        }),
+        cylinders: feature.centers.map(() => drilled(from, size, spec.locationSpread, spec.tiltSpread)),
+        ...(after && first && { others: { [after.feature]: first } }),
       }
     }
     if (spec.kind === 'pin' && feature.kind === 'cylinders' && feature.centers.length === 1) {

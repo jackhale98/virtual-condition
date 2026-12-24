@@ -347,6 +347,16 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 
 **A drawing must be complete.** It shows the outer sizes as basic dimensions where a profile locates the outline, the thickness with its limits, and how far pins stand out. The first version of puzzle 8 left these out and the owner noticed. The audit now refuses a plate with no thickness.
 
+**Parts made from pieces.** A puzzle can describe its part instead of naming a ready shape: `use: built`, with `layers` (an outline with corners cut by so much, or a round one, from one height to another) and `bores` (place, size, frames, and a letter if it is a datum). From that one description `src/parts/built.ts` makes the features for the judge, `src/drawing/built-layout.ts` the views with all their dimensions, frames and leaders, and `src/stage/built-shape.ts` the solid. A `machine:` line names what the part works in, and gives that its own sheet, its motion and its failure.
+
+| Another part like the robot wrist | Work |
+|---|---|
+| Two bores in a housing of any outline, for a gear pair with other teeth | One `puzzle.yaml`, no code. A second housing is tested on the drawing, and has not been played as a puzzle yet |
+| Another machine around the same kind of part, such as a belt or a pump | A file in `src/parts/machines.ts`, one in `src/stage/machines/`, and its sheet |
+| Another kind of piece, such as a bolt circle or a slot | The feature in `built.ts`, how it is drawn, and how it is cut from the solid |
+
+`src/drawing/place.ts` finds the place of every callout by itself, for any outline and sheet size. No leader crosses another view, a hole it is not for, or a text, unless the sheet has no other way. `tests/drawing/built-layout.test.ts` checks that at 11 sizes. The search has to stay quick, since it runs while the player waits: at most 0.25 s for the wrist on the slowest size here.
+
 ### Shapes and assemblies
 
 The engine does not judge solid models. It judges features (faces, hole and pin patterns, edges, turned surfaces) and how they are toleranced, so the rest of a part's shape is only for show and can be as elaborate as the artwork allows.
@@ -359,7 +369,8 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | One cover that must fit two other parts | Works, one pair at a time | Not yet |
 | A curved edge between two points | Works | Works since puzzles 13 and 14 |
 | Shafts in two bearings | Works, with one surface between two journals | Works since puzzles 15 and 16 |
-| One bore, held by datums | Works | Works since puzzles 7 and 12, in a rectangular housing or through a boss |
+| One bore, held by datums | Works | Works, in a rectangular housing (the handbook) or through a boss (puzzle 12) |
+| Two bores, one of them a datum, and the distance between them | Works, with D before or after the face. A, then B, then D is refused | Works since the robot wrist, in a housing of any outline |
 | Tapped holes, and screws through another part into them | Works, when the datums hold the pattern | Works since puzzle 10, with a projected zone |
 | A single pin, rod or boss, in or under something round | Works | Works since puzzles 1, 2 and 5 |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
@@ -423,9 +434,9 @@ Each page fits one screen on a desktop: the symbol, what it says, a live plate w
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
+Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
-### Package 1: sixteen real parts (proposed 24 December 2026, waiting for the owner)
+### Package 1: sixteen real parts (agreed 24 December 2026)
 
 The first drafts were 15 lessons on about seven plain shapes. The owner found them too alike, and so did an independent review. What the owner asked for:
 
@@ -442,7 +453,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 4. End with the machine at work, or failing loudly. The section view comes after that, as the explanation.
 5. Keep the live zones, tags and sliders. The owner asked for those, and they show what a frame allows, not whether it is the right one.
 
-`puzzle:check` should warn when a brief contains the reference value, and when two puzzles use the same shape.
+`puzzle:check` should warn when a brief contains the reference value, and when two puzzles use the same shape. It does neither yet.
 
 **Learn**
 
@@ -465,7 +476,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 | 10 | Diesel fuel rail | The thin side bursts | *Choose between three quotes*, and say which one bursts and which one wastes parts | Draft 12 |
 | 11 | Pipeline flanges, both to one drawing | The bolts don't go in | *Empty the reject pallet:* trade hole size against position until good flanges are no longer scrapped | Drafts 9 and 11 |
 | 12 | Reactor vessel head on its studs | It hangs up on leaning studs | A projected zone, and its height, read from the head's drawing | Draft 10 |
-| 13 | Gearbox in a robot's wrist | The gears bind, or the gripper twitches | Which datum. Measured from the edges, no value is small enough. It has to be the other bore | Draft 7 |
+| 13 | Gearbox in a robot's wrist | The gears bind, or the gripper twitches and drops its egg | Which datum. Measured from the edges, no value is small enough. It has to be the other bore, and with that one first the zone leans along with it. **Built**, as a draft in the place of puzzle 7 until the set is numbered | Draft 7 |
 | 14 | Boiler feed pump shaft | The seal drips, or the sleeve rubs | Two surfaces with different needs on one shaft | Draft 16 |
 | 15 | Battery module | The lid doesn't close, or the cells rattle | Share one overall length between twelve cells and two plates | New |
 | 16 | Turbocharger | The blades touch, or there is no boost | Three frames on three parts, with one gap to share | New |
@@ -476,8 +487,8 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 
 | Step | Piece | Puzzles it opens |
 |---|---|---|
-| 1 | **Parts made from pieces.** A puzzle file lists blocks, discs, bosses, bores, bolt circles and shaft steps with their places. One description gives the engine its features, the sheet its views and dimensions, and the bench its solid. Pieces that are only for show are marked so. Proved on the gearbox, with two bores and the distance between them | 3, 7, 11 to 16 |
-| 2 | **Machines apart from acts.** A puzzle names what stands around the part (gears, pads, a crane, a page) and how it runs or fails. The act and the judge don't change | 1 to 5 and 7 to 16 |
+| 1 | **Parts made from pieces.** A puzzle file lists blocks, discs, bosses, bores, bolt circles and shaft steps with their places. One description gives the engine its features, the sheet its views and dimensions, and the bench its solid. Pieces that are only for show are marked so. **Started on 24 December 2026** and proved on the gearbox: layers with cut corners or round collars, any two bores, a bore as a datum, and the distance between two axes. Bolt circles, holes and shaft steps come with the puzzles that need them | 3, 7, 11 to 16 |
+| 2 | **Machines apart from acts.** A puzzle names what stands around the part (gears, pads, a crane, a page) and how it runs or fails. The act and the judge don't change. The gearbox's `machine:` line, the sheet of its gears and `src/stage/machines/` are the first of these | 1 to 5 and 7 to 16 |
 | 3 | **Kinds of puzzle.** A drawing to start from, boxes that can't be changed, a choice between drawings, a reject pallet | 3, 7, 9, 10, 11 |
 | 4 | **Several features for the player**, on one part or on several. Answers, made parts and simulated batches are kept per part and feature | 14, 16, and a harder 12 |
 | 5 | **Sums along a chain of parts.** A formula, a search that must agree, and each part's share for the player to see | 15, 16 |
@@ -497,7 +508,7 @@ They stay on the drafts page until their replacement is there. Only puzzle 8 is 
 | 4 | A bracket seats on its large face, then a ledge, then an end stop | Datums A, B, C in that order, with position locked | Right faces in the wrong order |
 | 5 | A Ø11.9–12.0 boss enters a Ø12.1 boundary while the faces seat | Perpendicularity ⌀0.1 at MMC to A | Missing diameter symbol |
 | 6 | A 25 ±0.1 spacer varies at most 0.04 across its face | Parallelism 0.04 to A | Flatness allows tilt; 0.2 adds nothing beyond size |
-| 7 | A bearing bore (Ø22.00–22.02) keeps its axis within 0.05 of true position | Position ⌀0.1 RFS to A, B, C | MMC lets the axis reach 0.06 |
+| 7 | Two gears in a robot's wrist run at 40 ±0.05 between their bores | Position ⌀0.1 to D, A, B, where D is the other bore | Measured from the edges, both bores are off at once |
 | 8 | A cover drops over four Ø9.8–10.0 dowels | 4X, position ⌀0.2 at MMC to A | RFS works but scraps good covers; no 4X covers one hole |
 | 9 | M8 bolts pass through Ø8.5 minimum holes in two plates | Position ⌀0.5 at MMC on each plate | Splitting the tolerance as if the bolts were fixed |
 | 10 | M8 screws in tapped holes pass a 12 mm cover with Ø8.6 minimum holes held to ⌀0.3 | Position ⌀0.3 with a 12 mm projected zone | Without projection, it misses by 0.45 |
@@ -515,7 +526,7 @@ Notes on them:
 - **Puzzle 12** has the boss as datum A by itself. The first plan had the flange face as A and the boss as B, but then a boss that is not square to the face takes a little from the wall. LMB on the boss would keep the wall and accept more good parts than the reference. The engine cannot judge that yet, and the game says so.
 - **Puzzle 11** limits play to 0.7 on diameter, so that the largest hole has a reason. Its simulated shop drills close to ⌀10.2, which is why opening the size up saves parts.
 - **Puzzle 9** makes both plates to the player's one drawing, so one value is given to each.
-- **Puzzle 7** assumes the bearing centers itself in the bore at any size.
+- **Puzzle 7** is the first of the real parts. Its first draft, one bore in a plain housing, is now only a test file (`tests/fixtures/gear-center.yaml`). It assumes that the bearings center themselves in the bores at any size, and that the shape of the housing is basic by a general note. A frame that names A, then B, then D is sent back as not judged yet.
 - **Puzzle 8** makes the hole pattern datum B and locates the plate outline from it with a locked profile frame. Without that, the pattern would not be tied to the rest of the part. The owner finds edges as datums B and C more common, which they are. The pattern stays for now, because the dowels locate this cover and its edges touch nothing. It does mean that a pattern as a datum is seen here before package 3 explains it.
 - **Puzzles 13 and 14** assume both parts touch the same stops with no gap, and give the housing edge a profile of 0.2.
 - **Puzzles 15 and 16** give each bearing journal a locked total runout of 0.01 to A-B.
@@ -607,7 +618,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** The first drafts of 15 puzzles are built. The set of real parts in section 8 replaces them once the owner agrees to it, delivered for review in groups of three.
+**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts, in groups of three after that one.
 *Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
@@ -656,14 +667,13 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 1. Licence. Suggested: MIT for code, CC BY 4.0 for puzzles and text.
 2. Domain purchase.
 3. The reviewer name to credit in the game, if any.
-4. The set of real parts in section 8.
-5. Whether the rule `position-on-size` is worded too strictly. It says that position goes on a size dimension and never on a surface.
+4. Whether the rule `position-on-size` is worded too strictly. It says that position goes on a size dimension and never on a surface.
 
 ## 16. Starting the next session
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, section 8 above all. Here is what I think of the set of real parts: ___. Go on with step 1 of what it needs, proved on the gearbox.
+> Read PLAN.md, section 8 above all. Here is what I think of the robot wrist gearbox: ___. Go on with step 2 of the building order, machines apart from acts, and move the first three drafts to their real parts.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

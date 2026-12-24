@@ -1,5 +1,7 @@
 import type { Puzzle } from '../../puzzle/load'
+import { isBuilt } from '../../parts/built'
 import { boreAct } from './bore'
+import { builtAct } from './built'
 import { edgeAct } from './edge'
 import { holesAct } from './holes'
 import { plugAct } from './plug'
@@ -13,6 +15,7 @@ export function actFor(puzzle: Puzzle): Act {
   const { reference, player } = puzzle.problem
   const own = reference.features.find((f) => f.id === player.feature)
   const kind = own?.kind
+  if (isBuilt(reference) && kind === 'cylinders') return builtAct(puzzle)
   switch (kind) {
     // Screws go into tapped holes. One hole is measured from the rest of its part. A pattern only has to fit whatever goes through it.
     case 'cylinders': return own?.kind === 'cylinders' && own.thread ? screwsAct(puzzle) : own?.kind !== 'cylinders' || own.centers.length > 1 ? holesAct(puzzle) : own.material === 'external' ? plugAct(puzzle) : boreAct(puzzle)
