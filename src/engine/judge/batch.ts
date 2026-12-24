@@ -22,6 +22,10 @@ export function makeBatch(spec: BatchSpec, feature: Feature): FeatureState[] {
         }),
       }
     }
+    if (spec.kind === 'pin' && feature.kind === 'cylinders' && feature.centers.length === 1) {
+      const [tx, ty] = scatter(spec.leanSpread)
+      return { kind: 'cylinders', cylinders: [{ size: between(spec.size), ends: [[tx, ty], [-tx, -ty]], bow: Math.abs(bell(random)) * spec.bendSpread }] }
+    }
     if (spec.kind === 'edge' && feature.kind === 'edge') {
       const whole = spec.offsetMean + bell(random) * spec.offsetSpread
       return { kind: 'edge', offsets: feature.stations.map(() => whole + bell(random) * spec.waviness) }

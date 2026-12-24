@@ -27,6 +27,9 @@ const INSET = 24
 /** The size of the numbers on a rule, as in app.css. */
 const TEXT = 15.5
 
+/** A browser counts steps in exact decimals. The last bits of a divided step would leave the slider one step short of its end. */
+const exactly = (step: number) => Number(step.toFixed(6))
+
 export function Rule({ kind, label, value, min, max, step, readout, ends, spoken, disabled = false, onChange, onHold }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width } = useSize(box)
@@ -48,7 +51,7 @@ export function Rule({ kind, label, value, min, max, step, readout, ends, spoken
     <div className={`rule by-${kind}${disabled ? ' idle' : ''}`}>
       <div className="rule-head"><span className="rule-name">{label}</span>{readout}</div>
       <div className="rule-body" ref={box}>
-        <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} aria-label={label} aria-valuetext={spoken}
+        <input type="range" min={min} max={max} step={exactly(step)} value={value} disabled={disabled} aria-label={label} aria-valuetext={spoken}
           onChange={(e) => { onChange(Number(e.target.value)) }}
           onPointerDown={() => { onHold?.(true) }} onPointerUp={() => { onHold?.(false) }} onPointerCancel={() => { onHold?.(false) }} />
         {width > 0 && (

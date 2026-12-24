@@ -9,6 +9,7 @@ import { edgeDirector } from './acts/edge-bench'
 import { exampleFor } from './acts/example'
 import { holesDirector } from './acts/holes-bench'
 import { pinDirector } from './acts/pin-bench'
+import { plugDirector } from './acts/plug-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import type { PinScene, Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
@@ -41,6 +42,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
       {scene.kind === 'holes' ? <Picture scene={scene} director={holesDirector} calm={calm} />
         : scene.kind === 'edge' ? <Picture scene={scene} director={edgeDirector} calm={calm} />
         : scene.kind === 'bore' ? <Picture scene={scene} director={boreDirector} calm={calm} />
+        : scene.kind === 'plug' ? <Picture scene={scene} director={plugDirector} calm={calm} />
         : scene.kind === 'shaft' ? <Picture scene={scene} director={shaftDirector} calm={calm} />
         : <Picture scene={scene} director={pinDirector} calm={calm} />}
       <Rule key={key} {...rule} readout={<span className="reading" aria-hidden="true">{readout}</span>} onChange={(to) => { setState({ value: to, modifier }) }} />
@@ -75,18 +77,19 @@ function Picture<S extends Scene | PinScene, L>({ scene, director, calm }: { sce
   }, [stage, now])
   // The part is small and stands left of the lens if there is one, so it is framed more closely than a puzzle is.
   const lensed = spots.length > 0
+  const tall = scene.kind === 'plug' && scene.mode === 'live' && !scene.inside
   useEffect(() => {
     if (!stage || width <= 0 || height <= 0) return
     if (!lensed) {
       stage.resize(width, height, { x: 0, y: 0, width, height })
       return
     }
-    // An indicator stands on the shaft, so that needs more room above it.
-    const [close, down] = scene.kind === 'shaft' ? [0.84, 5] : [1, -13]
+    // An indicator stands on the shaft, so that needs more room above it. A rod or a boss by itself stands taller than a plate.
+    const [close, down] = scene.kind === 'shaft' ? [0.84, 5] : tall ? [1, -31] : [1, -13]
     const zoom = close * Math.min(width / 225, height / 130)
     const [w, h] = [zoom * 215, zoom * 188]
     stage.resize(width, height, { x: width * 0.37 - w / 2, y: height * 0.5 + down * zoom - h / 2, width: w, height: h })
-  }, [stage, width, height, lensed, scene.kind])
+  }, [stage, width, height, lensed, tall, scene.kind])
 
   const radius = Math.min(78, Math.max(46, Math.min(width * 0.16, height * 0.26)))
   const at: Vec2 = [width - radius - 16, height - radius - 40]

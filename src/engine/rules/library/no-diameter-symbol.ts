@@ -1,5 +1,5 @@
 import type { Characteristic } from '../../model/types'
-import { curvedPlate, frame, shaft } from '../examples'
+import { curvedPlate, frame, rod, shaft } from '../examples'
 import { type Rule, unconfirmed } from '../types'
 
 const NOT_ROUND = new Set<Characteristic>([
@@ -13,10 +13,11 @@ export const noDiameterSymbol: Rule = {
   clause: unconfirmed,
   find: (part) =>
     part.controls
-      .filter((c) => NOT_ROUND.has(c.characteristic) && c.segments.some((s) => s.diameter))
+      // On a surface, straightness looks at one line at a time. Only an axis can have a round zone.
+      .filter((c) => (NOT_ROUND.has(c.characteristic) || (c.characteristic === 'straightness' && c.target.attach === 'surface')) && c.segments.some((s) => s.diameter))
       .map((c) => ({ control: c.id })),
   examples: {
     valid: [curvedPlate([frame('profile-of-a-surface')]), shaft([frame('circular-runout')])],
-    invalid: [curvedPlate([frame('profile-of-a-surface', { diameter: true })]), shaft([frame('circular-runout', { diameter: true })])],
+    invalid: [curvedPlate([frame('profile-of-a-surface', { diameter: true })]), shaft([frame('circular-runout', { diameter: true })]), rod([frame('straightness', { diameter: true, datums: [] })])],
   },
 }

@@ -121,6 +121,8 @@ export function findLoose(part: Part): Loose[] {
     if (controls.length === 0 && !isPrimaryAxis) return loose('Nothing on the drawing controls where it is.')
 
     const held = heldBy(part, controls)
+    // How thick or how long a part is says how far apart its two end faces are.
+    if (feature.kind === 'plane' && feature.normal === 'z' && part.thickness) held.add('z')
     const free = mustHold(part, feature).filter((f) => !held.has(f))
     if (free.length) return loose(describe(free))
 

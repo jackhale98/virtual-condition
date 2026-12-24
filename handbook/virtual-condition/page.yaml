@@ -1,0 +1,25 @@
+id: virtual-condition
+title: Virtual condition
+order: 5
+symbol: { text: VC }
+short: The worst of size and tolerance together
+says: >-
+  The space that a feature and its tolerance take up together at their worst. For a pin or a boss with Ⓜ, add the tolerance
+  to the largest size. For a hole with Ⓜ, take it from the smallest size. It is the same for every part, so the other part
+  can be designed to it.
+example:
+  round: { part: boss, size: [15.8, 16] }
+  callout: { perpendicularity: { value: 0.15, modifier: M, datums: [A] } }
+  slide: size
+  modifiers: true
+  try: Slide the size. As the boss shrinks it may lean more, and the hole that it needs never changes. That hole is the virtual condition.
+use:
+  - Design the other part to it. If a hole is no smaller than the virtual condition of the boss, every boss goes in.
+  - Make a gauge to it. One fixed pin or ring then shows at once whether a part keeps to it. The size limits are checked by themselves.
+  - Give two parts that must fit the same virtual condition, and neither one wastes any room.
+mixed_up:
+  - with: Maximum material condition
+    but: That is only the size limit. Virtual condition also counts the tolerance in the frame.
+  - with: Resultant condition
+    but: That is the worst on the other side, such as the smallest boss leaning as far as it can. It decides how thin a wall can get.
+see: [mmc, bonus]

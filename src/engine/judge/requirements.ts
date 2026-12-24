@@ -7,6 +7,7 @@ import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
 import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
 import { axisControls, runoutFrames } from './inspect'
+import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './round'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
@@ -14,6 +15,7 @@ import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './
 export type WorstCase =
   | ({ type: 'assembles' } & WorstPair)
   | ({ type: 'bolts-through' } & WorstBolts)
+  | ({ type: 'passes-through' } & WorstEntry)
   | ({ type: 'max-clearance' } & WorstPlay)
   | ({ type: 'max-offset' } & WorstOffset)
   | ({ type: 'min-wall' } & WorstWall)
@@ -58,9 +60,27 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
           : wrongState(state),
       }
     }
+    case 'passes-through': {
+      const own = part(requirement.part)
+      const [first] = own.seating
+      const seat = own.features.find((f) => f.id === own.datumFeatures.find((d) => d.letter === first)?.feature)
+      const entering = { ...bore(requirement.part, requirement.feature), square: seat?.kind === 'plane' }
+      // By Rule #1 the smallest hole is a perfect one, so a part's own hole counts at its smallest size.
+      const opening = typeof requirement.opening === 'number' ? requirement.opening : patternOn(part(requirement.opening), 'internal').size.min
+      return {
+        closedForm: () => entryClosedForm(entering, opening),
+        search: () => ({ type: 'passes-through', ...searchEntry(entering, opening) }),
+        works: (state) => state.kind === 'cylinders'
+          ? state.cylinders.every((c) => roomNeeded(c, entering.square) <= opening + EPSILON)
+          : wrongState(state),
+      }
+    }
     case 'max-clearance': {
       const { limit } = requirement
-      const { pin, hole } = pinAndHole(requirement.parts.map((id) => patternOn(part(id))))
+      const [a, b] = requirement.parts.map(part) as [Part, Part]
+      const from = (p: Part, material: CylinderPattern['material']) => p.features.some((f) => f.kind === 'cylinders' && f.material === material)
+      const [pins, holes] = from(a, 'internal') ? [b, a] : [a, b]
+      const [pin, hole] = [patternOn(pins, 'external'), patternOn(holes, 'internal')]
       return {
         closedForm: () => clearanceClosedForm({ pin, hole }, limit),
         search: () => ({ type: 'max-clearance', ...searchClearance({ pin, hole }, limit) }),
@@ -129,8 +149,8 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
   }
 }
 
-function patternOn(part: Part): CylinderPattern {
-  const found = part.features.filter((f): f is CylinderPattern => f.kind === 'cylinders')
+function patternOn(part: Part, material?: CylinderPattern['material']): CylinderPattern {
+  const found = part.features.filter((f): f is CylinderPattern => f.kind === 'cylinders' && (material === undefined || f.material === material))
   if (found.length !== 1 || !found[0]) throw new Error(`Expected one cylinder pattern on ${part.id}`)
   return found[0]
 }
@@ -142,7 +162,7 @@ function pinAndHole(sides: readonly CylinderPattern[]): { pin: CylinderPattern; 
 }
 
 function pairFor(parts: Part[]): Pair {
-  const { pin, hole } = pinAndHole(parts.map(patternOn))
+  const { pin, hole } = pinAndHole(parts.map((p) => patternOn(p)))
   const frameOf = (feature: CylinderPattern) => onlySegment(parts.find((p) => p.features.includes(feature)) as Part, feature.id, 'position')
   return { pin, pinFrame: frameOf(pin), hole, holeFrame: frameOf(hole) }
 }

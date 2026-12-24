@@ -2,19 +2,26 @@ import { parse } from 'yaml'
 import type { Part } from '../engine'
 import { bossWithBore, housingWithBore } from '../parts/bores'
 import { loosePin } from '../parts/pins'
+import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type EdgeExample, type HolesExample, page, type Page, type ShaftExample } from './schema'
+import { type BoreExample, type EdgeExample, type HolesExample, page, type Page, type PlugExample, type ShaftExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
 
-/** A callout with another modifier or another value in its position frame. */
+/** A callout with another value in its position frame, or another modifier in every frame on the size. */
 function withModifier({ position, ...rest }: Answer, change: { value?: number; modifier?: 'M' | 'L' | undefined }): Answer {
-  const modifier = 'modifier' in change ? change.modifier : position?.modifier
-  return { ...rest, ...(position && { position: { ...position, modifier, ...(change.value !== undefined && { value: change.value }) } }) }
+  const swap = <T extends object>(frame: T): T => ('modifier' in change ? { ...frame, modifier: change.modifier } : frame)
+  const { straightness, perpendicularity } = rest
+  return {
+    ...rest,
+    ...(straightness?.attach === 'size' && { straightness: swap(straightness) }),
+    ...(perpendicularity && !position && { perpendicularity: swap(perpendicularity) }),
+    ...(position && { position: { ...swap(position), ...(change.value !== undefined && { value: change.value }) } }),
+  }
 }
 
 /** The part with one bore on a page. */
@@ -23,6 +30,14 @@ export function boredPart({ bore, callout }: BoreExample, change: { modifier?: '
   return bore.part === 'housing'
     ? housingWithBore({ id: 'housing', size: [90, 70], at: [50, 40], bore: bore.size, controls })
     : bossWithBore({ id: 'nozzle', boss: bore.boss, bore: bore.size, controls })
+}
+
+/** The rod or the plate with a boss on a page, and the round feature on it. */
+export function roundPart({ round: { part, size }, callout }: PlugExample, change: { modifier?: 'M' | 'L' | undefined } = {}): { part: Part; feature: string } {
+  const controls = toControls(withModifier(callout, change), part === 'boss' ? 'boss' : 'outside')
+  return part === 'boss'
+    ? { part: plateWithBoss({ id: 'plate', boss: size, controls }), feature: 'boss' }
+    : { part: roundRod({ id: 'rod', size, controls }), feature: 'outside' }
 }
 
 /** The plate with holes on a page, with its callout as written unless something in it is changed. */
@@ -55,6 +70,7 @@ export function turnedShaft(example: ShaftExample, runout?: 'circular-runout' | 
 export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
   'pin' in example ? { part: loosePin(example.pin.size), feature: 'pin' }
     : 'bore' in example ? { part: boredPart(example), feature: 'bore' }
+    : 'round' in example ? roundPart(example)
     : 'edge' in example ? { part: edgePlate(example), feature: 'edge' }
     : 'shaft' in example ? { part: turnedShaft(example), feature: 'roller' }
     : { part: holesPlate(example), feature: 'holes' }

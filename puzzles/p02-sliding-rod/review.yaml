@@ -1,0 +1,5 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - Sending the drawing with no frame works, because Rule 1 keeps every rod inside ⌀10. The game calls that wasteful, since good bent rods are scrapped. Do you agree?
+  - The rod is datum A so that its ends and length can be measured. Would you leave the datum off?

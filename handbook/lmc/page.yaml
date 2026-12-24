@@ -1,6 +1,6 @@
 id: lmc
 title: LMC and thin walls
-order: 6
+order: 7
 symbol: { modifier: L }
 short: Keeping enough metal beside a hole
 says: >-

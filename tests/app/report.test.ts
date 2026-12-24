@@ -32,7 +32,9 @@ describe.each(entries.map((e) => [e.puzzle.id, e] as const))('a report about %s'
 
   it('holds the drawing in a form that can be pasted into the puzzle file', () => {
     const [, written = ''] = get('drawing').split('\n')
-    expect(answerForm.parse(parse(written))).toEqual(answerForm.parse(answer))
+    // A size is a pair in the file, and has names once it is read.
+    const { size, ...frames } = answer
+    expect(answerForm.parse(parse(written))).toEqual(answerForm.parse({ ...frames, ...(size && { size: [size.min, size.max] }) }))
   })
 
   it('says what the shop answered', () => { expect(get('shop')).toContain(verdict.outcome) })

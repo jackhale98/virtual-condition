@@ -7,12 +7,13 @@ import type { DrawingProps } from './props'
 import { BasicDimension, DatumSymbol, FramePick, grow, Leader, line, Pick, reach, SizeAcross } from './shapes'
 import { RedRing } from './symbols'
 
-/** The two views of a part with one bore, with every callout. */
+/** The two views of a part with one bore or one boss, with every callout. */
 export function BoreDrawing(props: DrawingProps) {
   const { part, width, height, own, placing = false, selected, sizable = false, onAttach, onSelect, onLook, rings = [] } = props
   const at = useMemo(() => layoutBore(part, width, height), [part, width, height])
   const { text, bore, callout, boxes, leads, onSize, onSurface } = at
   const title = useId()
+  const called = bore.material === 'internal' ? 'bore' : 'boss'
   const yours = own === bore.id
   const target = yours && onAttach
   const paths = (list: readonly Vec2[][]) => list.map(line).join('')
@@ -24,11 +25,11 @@ export function BoreDrawing(props: DrawingProps) {
 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
-      <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')} with one bore, diameter ${callout.limits.slice(1)}`}</title>
+      <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')} with one ${called}, diameter ${callout.limits.slice(1)}`}</title>
       {at.circles.map((c, i) => <circle key={i} cx={c.at[0]} cy={c.at[1]} r={c.radius} className="view" />)}
       <path d={paths(at.seen)} className="view" />
       <path d={paths(at.hidden)} className="hidden" />
-      <circle cx={bore.at[0]} cy={bore.at[1]} r={bore.radius} className="hole" />
+      <circle cx={bore.at[0]} cy={bore.at[1]} r={bore.radius} className={called === 'bore' ? 'hole' : 'view'} />
       <path d={paths(at.centers)} className="center" />
 
       {at.basics.map((b) => <BasicDimension key={b.name} from={b.from} to={b.to} at={b.at} text={b.text} size={text} upright={b.upright} />)}
@@ -61,7 +62,7 @@ export function BoreDrawing(props: DrawingProps) {
         ) : <g className="ink">{sizeText}</g>}
         <g className="ink">{lead('callout')}</g>
         {target && (
-          <Pick label="Surface of the bore" on={() => { onAttach('surface') }}>
+          <Pick label={`Surface of the ${called}`} on={() => { onAttach('surface') }}>
             <circle cx={bore.at[0]} cy={bore.at[1]} r={Math.max(22, bore.radius + 8)} className="reach target round" />
           </Pick>
         )}

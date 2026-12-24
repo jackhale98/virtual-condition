@@ -1,5 +1,5 @@
-import { controlsOn, datumLetters, isRunout, requireFeature } from '../model/lookup'
-import type { Part } from '../model/types'
+import { controlsOn, datumLetters, firstSegment, isRunout, requireFeature } from '../model/lookup'
+import type { Part, Segment } from '../model/types'
 import { type Freedom, matters, stoppedBy } from './audit'
 
 /** What the drawing does for the members of a pattern, for the live view to act out. */
@@ -45,6 +45,18 @@ export function boreHold(part: Part, featureId: string): BoreHold {
   const positions = controlsOn(part, featureId).filter((c) => c.target.attach === 'size' && c.characteristic === 'position').flatMap((c) => c.segments)
   const stopped = stoppedBy(part, positions.flatMap(datumLetters))
   return { zone: located, free: (['x', 'y'] as const).filter((f) => !stopped.has(f)), square: square !== 'no' }
+}
+
+/**
+ * What limits how far a round feature may bend, for the live view to act out. By its size alone, by a frame
+ * on its surface that comes on top of that, or by one on its size dimension that replaces it.
+ */
+export type StraightHold = { by: 'size' } | { by: 'surface' | 'axis'; segment: Segment }
+
+export function straightHold(part: Part, featureId: string): StraightHold {
+  const frames = controlsOn(part, featureId).filter((c) => c.characteristic === 'straightness')
+  const [axis, surface] = [frames.find((c) => c.target.attach === 'size'), frames.find((c) => c.target.attach === 'surface')]
+  return axis ? { by: 'axis', segment: firstSegment(axis) } : surface ? { by: 'surface', segment: firstSegment(surface) } : { by: 'size' }
 }
 
 /** What the drawing does for an edge, for the live view to act out. */

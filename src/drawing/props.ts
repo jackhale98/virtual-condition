@@ -15,6 +15,8 @@ export type DrawingProps = {
   selected?: string | undefined
   /** Whether the player sets the size limits too, which are then blue. `selected` is `size` while they are edited. */
   sizable?: boolean
+  /** Whether the player can put frames on it. Without that, the size is all there is to change. */
+  framed?: boolean
   onAttach?: (to: AttachPoint) => void
   onSelect?: (control: string) => void
   /** Called when a locked frame is picked, to see on the part what it allows. */

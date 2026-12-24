@@ -19,8 +19,9 @@ export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
 export function axisControls(part: Part, featureId: string): CheckedControl[] {
   return controlsOn(part, featureId).map((control) => {
     const { characteristic } = control
-    if (characteristic !== 'position' && characteristic !== 'perpendicularity') throw new Error(`${characteristic} is not judged on a pattern yet`)
     const segment = firstSegment(control)
+    if (characteristic === 'straightness') return { characteristic, segment, surface: control.target.attach === 'surface' }
+    if (characteristic !== 'position' && characteristic !== 'perpendicularity') throw new Error(`${characteristic} is not judged on a pattern yet`)
     return { characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment) }
   })
 }

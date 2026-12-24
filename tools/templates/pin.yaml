@@ -1,0 +1,42 @@
+# A pin that has to go into a bushing without being too loose. The player sets its size and uses no frames. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  pin:
+    use: round-rod
+    length: [24.5, 25.5]
+    # Only where the player starts. They set the size themselves.
+    rod: { size: [7.9, 8.1] }
+  bushing:
+    use: boss-with-bore
+    boss: { size: [18, 18.2] }
+    bore: { size: [8, 8.08], controls: { position: { value: 0.2, datums: [A] } } }
+
+player: { part: pin, feature: outside, tools: [], sets_size: true }
+
+must_hold:
+  - passes_through: { part: pin, feature: outside, opening: bushing }
+  - max_clearance: { parts: [pin, bushing], limit: 0.12 }
+
+# Simulated pins for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 1, size: [7.93, 8.02], bend_spread: 0.004 }
+
+# The loosest answer that always works: the smallest hole, and the largest hole less the play.
+reference: { size: [7.96, 8] }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+expect:
+  - { answer: { size: [7.96, 8.01] }, outcome: jams, margin: -0.01 }
+  - { answer: { size: [7.95, 8] }, outcome: jams, margin: -0.01 }
+  - { answer: { size: [7.97, 7.99] }, outcome: wasteful, margin: 0.01 }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

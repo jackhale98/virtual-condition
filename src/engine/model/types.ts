@@ -88,8 +88,11 @@ export type Part = {
   controls: Control[]
 }
 
-/** One manufactured cylinder: its actual size, and how far its axis is off true position at each end. */
-export type CylinderState = { size: number; ends: readonly [Vec2, Vec2] }
+/**
+ * One manufactured cylinder: its actual size, and how far its axis is off true position at each end.
+ * `bow` is how far the middle of the axis is off the straight line between its ends. Left out, it is straight.
+ */
+export type CylinderState = { size: number; ends: readonly [Vec2, Vec2]; bow?: number }
 
 /** Distance of a manufactured edge outside (+) or inside (−) its true profile, at each station. */
 export type EdgeState = readonly number[]
@@ -113,6 +116,8 @@ export type Requirement =
   | { type: 'assembles'; parts: readonly [string, string] }
   /** Loose bolts of this diameter go through both plates. Naming one part twice means both plates are made to its drawing. */
   | { type: 'bolts-through'; parts: readonly [string, string]; bolt: number }
+  /** A pin, rod or boss goes into a round opening: one that is always at least this wide, or the hole in another part. */
+  | { type: 'passes-through'; part: string; feature: string; opening: number | string }
   /** The most play, on diameter, between a pin on one part and its hole in the other. */
   | { type: 'max-clearance'; parts: readonly [string, string]; limit: number }
   /** How far the axis of a hole may be from true position, at either end. */
@@ -128,6 +133,8 @@ export type Requirement =
  */
 export type BatchSpec = { seed: number; count: number } & (
   | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number }
+  /** One pin, rod or boss. It can be bent, and one that stands on a face can lean. */
+  | { kind: 'pin'; size: SizeLimits; bendSpread: number; leanSpread: number }
   | { kind: 'edge'; offsetMean: number; offsetSpread: number; waviness: number }
   | { kind: 'turned'; size: SizeLimits; eccentricSpread: number; taperSpread: number }
 )

@@ -2,6 +2,7 @@ import { parse } from 'yaml'
 import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
 import { bossWithBore, housingWithBore } from '../parts/bores'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
+import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings } from '../parts/shafts'
 import { type Answer, framesOf, puzzleFile, type PuzzleFile } from './schema'
 
@@ -52,6 +53,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
       return housingWithBore({ id, ...spec.layout, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
     case 'boss-with-bore':
       return bossWithBore({ id, boss: spec.boss.size, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
+    case 'round-rod':
+      return roundRod({ id, size: spec.rod.size, length: spec.length, controls: toControls(spec.rod.controls ?? {}, 'outside') })
+    case 'plate-with-boss':
+      return plateWithBoss({ id, boss: spec.boss.size, controls: toControls(spec.boss.controls ?? {}, 'boss') })
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -60,6 +65,7 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
 function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
   if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
+  if ('passes_through' in spec) return { type: 'passes-through', part: spec.passes_through.part, feature: spec.passes_through.feature, opening: spec.passes_through.opening }
   if ('max_clearance' in spec) return { type: 'max-clearance', ...spec.max_clearance }
   if ('max_offset' in spec) return { type: 'max-offset', ...spec.max_offset }
   if ('min_wall' in spec) return { type: 'min-wall', ...spec.min_wall }
@@ -72,6 +78,8 @@ function toBatch(spec: PuzzleFile['batch']): BatchSpec {
   switch (spec.kind) {
     case 'cylinders':
       return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread }
+    case 'pin':
+      return { kind: spec.kind, seed, count, size: spec.size, bendSpread: spec.bend_spread, leanSpread: spec.lean_spread }
     case 'edge':
       return { kind: spec.kind, seed, count, offsetMean: spec.offset_mean, offsetSpread: spec.offset_spread, waviness: spec.waviness }
     case 'turned':
@@ -106,7 +114,7 @@ export function loadPuzzle(text: string): Puzzle {
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
   // Some parts meet nothing that has a drawing, so those go by what they work with.
-  const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
+  const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
   const mate = pin ?? other ?? against ?? 'pin'
   return {
     ...file,
@@ -132,4 +140,4 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true }

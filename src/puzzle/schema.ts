@@ -46,6 +46,9 @@ const part = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
   z.strictObject({ use: z.literal('housing-with-bore'), layout: housing.default({ size: [90, 70], at: [50, 40] }), bore: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('boss-with-bore'), boss: z.strictObject({ size: range }), bore: pattern.omit({ count: true }) }),
+  /** A pin or a rod. The length has a usual value in `src/parts/rods.ts`. Its round outside is called `outside`. */
+  z.strictObject({ use: z.literal('round-rod'), length: range.optional(), rod: pattern.omit({ count: true }) }),
+  z.strictObject({ use: z.literal('plate-with-boss'), boss: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), layout: curved.default({ size: [100, 80], radius: 50 }), edge: z.strictObject({ controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
@@ -56,6 +59,8 @@ const requirement = z.union([
   z.strictObject({ assembles: pair }),
   /** The same part twice means that both plates are made to its drawing. */
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
+  /** `opening` is the hole in another part, or a size it always has. That one has no drawing, so `called` says what it is. */
+  z.strictObject({ passes_through: z.strictObject({ part: z.string(), feature: z.string(), opening: z.union([limit, z.string()]), called: z.string().regex(/^[a-z]+$/, 'One word, such as guide').optional() }) }),
   z.strictObject({ max_clearance: z.strictObject({ parts: pair, limit }) }),
   z.strictObject({ max_offset: z.strictObject({ part: z.string(), feature: z.string(), limit }) }),
   z.strictObject({ min_wall: z.strictObject({ part: z.string(), outer: z.string(), feature: z.string(), limit }) }),
@@ -77,6 +82,7 @@ const sampling = { seed: z.number().int(), count: count.default(2000) }
 const spread = z.number().nonnegative()
 const batch = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread }),
+  z.strictObject({ kind: z.literal('pin'), ...sampling, size: range, bend_spread: spread.default(0), lean_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('edge'), ...sampling, offset_mean: z.number().default(0), offset_spread: spread, waviness: spread }),
   z.strictObject({ kind: z.literal('turned'), ...sampling, size: range, eccentric_spread: spread, taper_spread: spread }),
 ])
@@ -89,10 +95,12 @@ export const puzzleFile = z.strictObject({
   brief: z.string().min(1).max(200),
   parts: z.record(z.string(), part),
   player: z.strictObject({
-    part: z.string(), feature: z.string(), tools: z.array(characteristic).min(1),
+    part: z.string(), feature: z.string(),
+    /** The symbols they may use. None, where the size limits are all there is to set. */
+    tools: z.array(characteristic),
     /** Whether the player also sets the size limits. The part's own limits are then only where they start. */
     sets_size: z.boolean().optional(),
-  }),
+  }).refine((p) => p.tools.length > 0 || p.sets_size, 'The player needs a tool, or the size limits to set'),
   must_hold: z.array(requirement).min(1),
   batch,
   solved_at: z.number().min(0).max(1).default(0.95),

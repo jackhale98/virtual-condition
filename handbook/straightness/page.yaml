@@ -1,0 +1,24 @@
+id: straightness
+title: Straightness
+order: 12
+symbol: { characteristic: straightness }
+short: How straight a line or an axis must be
+says: >-
+  Where the frame points decides what it holds. On the surface of a rod, each line along the surface must be straight.
+  Beside the size dimension, the axis must be straight, and Rule #1 no longer keeps the rod inside a perfect envelope.
+example:
+  round: { part: rod, size: [15.8, 16] }
+  callout: { straightness: { value: 0.1, modifier: M, attach: size, diameter: true, datums: [] } }
+  slide: size
+  modifiers: true
+  try: Slide the size down, then change the modifier. With Ⓜ a thinner rod may bend more, but the hole that it needs stays the same.
+use:
+  - Put it on the surface to ask for a straighter rod than the size limits already give.
+  - Put it on the size dimension, with ⌀, when a long rod may bend past its largest size and still work.
+  - Leave out any datum. Straightness compares a feature only with itself.
+mixed_up:
+  - with: Flatness
+    but: Flatness holds a whole face at once. Straightness holds single lines, or one axis.
+  - with: Total runout
+    but: Runout compares a surface with a datum axis. A straight rod can still sit off to one side of that axis.
+see: [envelope-rule, virtual-condition]

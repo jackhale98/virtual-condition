@@ -1,0 +1,43 @@
+id: p02-sliding-rod
+title: Sliding rod
+standard: ASME-Y14.5-2018
+teaches: [straightness, envelope-rule, virtual-condition, bonus]
+brief: Every rod must slide through a ⌀10.06 guide that is as long as the rod. A slightly bent rod is fine if it still goes through.
+
+parts:
+  rod:
+    use: round-rod
+    rod: { size: [9.9, 10] }
+
+player:
+  part: rod
+  feature: outside
+  tools: [straightness]
+
+must_hold:
+  - passes_through: { part: rod, feature: outside, opening: 10.06, called: guide }
+
+# Simulated rods used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 2, size: [9.9, 10], bend_spread: 0.06 }
+
+reference: { straightness: { value: 0.06, modifier: M, attach: size, diameter: true, datums: [] } }
+
+# margin is on diameter: how much smaller the guide could be. Negative means the rod does not go through.
+expect:
+  - { answer: { straightness: { value: 0.061, modifier: M, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.001 }
+  - { answer: { straightness: { value: 0.1, modifier: M, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.04 }
+  - { answer: { straightness: { value: 0.06, modifier: L, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.1 }
+  # The same number without the bonus works too, but scraps every rod that bends more.
+  - { answer: { straightness: { value: 0.06, attach: size, diameter: true, datums: [] } }, outcome: wasteful, margin: 0 }
+  # Rule 1 alone keeps the rod inside ⌀10, and so does any frame that points at the surface.
+  - { answer: {}, outcome: wasteful, margin: 0.06 }
+  - { answer: { straightness: { value: 0.06, datums: [] } }, outcome: wasteful, margin: 0.06 }
+  - { answer: { straightness: { value: 0.06, modifier: M, attach: size, diameter: false, datums: [] } }, outcome: sent-back, rule: axis-needs-round-zone }
+  - { answer: { straightness: { value: 0.06, modifier: M, datums: [] } }, outcome: sent-back, rule: modifier-needs-size }
+  - { answer: { straightness: { value: 0.06, modifier: M, attach: size, diameter: true, datums: [A] } }, outcome: sent-back, rule: form-no-datums }
+
+hints:
+  - Send the drawing as it is. Rule 1 already keeps a ⌀10 rod perfectly straight. Is that needed here?
+  - Straightness on the size dimension holds the axis instead of the surface, and then the rod may bend past its largest size.
+  - The guide is 0.06 wider than the largest rod. How much could a thinner rod bend and still go through?

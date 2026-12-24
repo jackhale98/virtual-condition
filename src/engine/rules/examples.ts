@@ -94,6 +94,39 @@ export function spigot(controls: Control[], options: { size?: SizeLimits; boss?:
   }
 }
 
+/** A rod by itself. Its two ends are square to its own axis, which is all there is to measure from. */
+export function rod(controls: Control[], size: SizeLimits = { min: 9.9, max: 10 }): Part {
+  const length = { min: 79.5, max: 80.5 }
+  return {
+    id: 'rod',
+    features: [
+      { kind: 'cylinders', id: 'tested', material: 'external', centers: [[0, 0]], size, height: length, statedCount: 1, squareTo: 'end' },
+      { kind: 'plane', id: 'end', normal: 'z' },
+    ],
+    datumFeatures: [{ letter: 'A', feature: 'tested', attach: 'size' }],
+    seating: ['A'],
+    thickness: length,
+    controls: [square('end', 'A'), ...controls],
+  }
+}
+
+/** A round plate that sits on its face, with a boss standing on it. The plate is measured from the boss. */
+export function bossPlate(controls: Control[], size: SizeLimits = { min: 11.9, max: 12 }): Part {
+  const round = (id: string, limits: SizeLimits, height: SizeLimits): CylinderPattern =>
+    ({ kind: 'cylinders', id, material: 'external', centers: [[0, 0]], size: limits, height, statedCount: 1, squareTo: 'face' })
+  return {
+    id: 'boss plate',
+    features: [{ kind: 'plane', id: 'face', normal: 'z' }, round('tested', size, { min: 19.5, max: 20.5 }), round('plate', { min: 59.5, max: 60.5 }, { min: 11.8, max: 12.2 })],
+    datumFeatures: [
+      { letter: 'A', feature: 'face', attach: 'surface' },
+      { letter: 'B', feature: 'tested', attach: 'size' },
+    ],
+    seating: ['A', 'B'],
+    thickness: { min: 11.8, max: 12.2 },
+    controls: [flat('face'), frame('position', { feature: 'plate', value: 0.5, datums: letters('A', 'B') }), ...controls],
+  }
+}
+
 /** A shaft that turns in two bearings, with one surface between them. */
 export function shaft(controls: Control[]): Part {
   const turned = (id: string, min: number, max: number, length: number) =>

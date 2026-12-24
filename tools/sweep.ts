@@ -1,3 +1,4 @@
+import { formatMm } from '../src/drawing/format'
 import { createJudge, requireFeature, type Verdict } from '../src/engine'
 import { answerToPart, type Puzzle, usualForm } from '../src/puzzle/load'
 import { type Answer, type FrameName as Name, framesOf, type FrameSpec as Frame } from '../src/puzzle/schema'
@@ -48,7 +49,7 @@ export function sweep(puzzle: Puzzle): Sweep {
   const feature = part.features.find((f) => f.id === player.feature)
   const { count, size } = reference
   // A reference of zero says nothing about which values to try, so those are taken from the bonus it can earn.
-  const main = Math.max(...framesOf(reference).map(([, f]) => f.value)) || (size ? round((size.max - size.min) / 2) : 0.2)
+  const main = Math.max(0, ...framesOf(reference).map(([, f]) => f.value)) || (size ? round((size.max - size.min) / (player.tools.length ? 2 : 1)) : 0.2)
 
   const letters = [...new Set([...part.datumFeatures.map((d) => d.letter), ...part.seating])]
   const plain = datumLists(letters).map((list): Frame['datums'] => list.map((letter) => ({ letter })))
@@ -85,7 +86,7 @@ export function sweep(puzzle: Puzzle): Sweep {
 
   /** `write` puts a value into the form. A form is only followed through the values if some value is allowed. */
   const forms: Form[] = []
-  const follow = (write: (value: number) => Answer, exact: boolean, unequal?: string) => {
+  const follow = (write: (value: number) => Answer, exact: boolean, { unequal, words }: { unequal?: string | undefined; words?: string } = {}) => {
     const at = (value: number) => ({ value, ...attempt(write(value)) })
     if ([main, 0, values.at(-1) ?? main].every((v) => at(v).outcome === 'sent-back')) return
     const found = values.map(at)
@@ -109,7 +110,7 @@ export function sweep(puzzle: Puzzle): Sweep {
     if (!works.length) return
     const example = write(main)
     forms.push({
-      words: describeAnswer(example, { value: 'v', unequal }), example, exact,
+      words: words ?? describeAnswer(example, { value: 'v', unequal }), example, exact,
       solved: range('solved'), wasteful: range('wasteful'), jamsFrom: range('jams')?.min,
       bestScore: Math.max(...works.map((f) => f.score ?? 0)),
     })
@@ -118,6 +119,13 @@ export function sweep(puzzle: Puzzle): Sweep {
   const { tools } = puzzle.player
   const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...(size && { size }), ...frames })
   attempt({})
+  // Where the size is all there is to set, each limit is followed by itself, and then both are moved together.
+  if (size && !tools.length) {
+    follow((v) => ({ size: { min: round(size.max - v), max: size.max } }), true, { words: `⌀(${formatMm(size.max)} − v) to ⌀${formatMm(size.max)}` })
+    follow((v) => ({ size: { min: size.min, max: round(size.min + v) } }), true, { words: `⌀${formatMm(size.min)} to ⌀(${formatMm(size.min)} + v)` })
+    const steps = Array.from({ length: 13 }, (_, i) => round((main * (i - 6)) / 4))
+    for (const low of steps) for (const high of steps) attempt({ size: { min: round(size.min + low), max: round(size.max + high) } })
+  }
   // Other size limits, each with the usual frame of every tool: as the drawing starts, and with either limit moved.
   if (size) {
     const step = round((size.max - size.min) / 4)
@@ -132,7 +140,7 @@ export function sweep(puzzle: Puzzle): Sweep {
       for (const diameter of [usual.diameter, !usual.diameter]) for (const attach of ['size', 'surface'] as const) for (const share of unequals(name)) {
         follow((value) => withCount(n, { [name]: {
           value, datums, diameter, attach, ...(modifier && { modifier }), ...(share !== undefined && { unequal: round(value * share) }),
-        } }), true, share === undefined ? undefined : shareWords[share])
+        } }), true, { unequal: share === undefined ? undefined : shareWords[share] })
       }
     }
   }

@@ -1,0 +1,22 @@
+id: size-limits
+title: Size limits
+order: 10
+symbol: { text: ± }
+short: The largest and the smallest a feature may be
+says: >-
+  A size with two limits says how large and how small a feature may be made. The largest pin and the smallest hole
+  decide whether the two always go together. The smallest pin and the largest hole decide how loose they can be.
+example:
+  round: { part: rod, size: [15.9, 16], into: 16.05 }
+  slide: size
+  try: Slide the size down. Everything the rod loses in size is added to the play beside it.
+use:
+  - Set the largest pin from the smallest hole it has to go into, and the smallest pin from the play that you can accept.
+  - Give the shop as much room between the two limits as the job allows. A closer size costs more to make.
+  - Remember that a size says nothing about where a feature is, or how square it is to anything else.
+mixed_up:
+  - with: Two parts at their middle sizes
+    but: Parts that fit well at their middle sizes can still jam or rattle. Check the two extremes instead.
+  - with: Play on one side
+    but: Play is counted across the whole diameter here. A pin in the middle of its hole has only half of it on each side.
+see: [envelope-rule]

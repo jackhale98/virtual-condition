@@ -44,6 +44,8 @@ export type ReleaseStep =
   | { kind: 'section'; margin: number; contacts: Contact[] }
   /** The loosest legal pair, slid from side to side. */
   | ({ kind: 'play' | 'play-section' } & PlayResult)
+  /** The worst legal pin, rod or boss, against the opening it has to go into. */
+  | ({ kind: 'enter' | 'enter-section' } & EntryResult)
   /** The worst legal hole, against the ring that its axis has to stay in. */
   | ({ kind: 'offset' | 'offset-section' } & OffsetResult)
   /** The worst legal hole, against the thinnest wall allowed around it. */
@@ -58,6 +60,8 @@ export type ReleaseStep =
   | { kind: 'scrap'; state: FeatureState }
 
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
+/** `needs` is the smallest perfect opening that this one goes into. */
+export type EntryResult = { needs: number; opening: number; margin: number }
 /** Play is on diameter. */
 export type PlayResult = { clearance: number; limit: number; margin: number }
 /** `offset` is how far the axis is from true position. */
@@ -76,7 +80,9 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
   switch (worst.type) {
     case 'bolts-through':
     case 'assembles': return [...fitSteps(drawing, featureId, outcome === 'jams', margin, worst), ...scrap]
-    case 'max-clearance': return [...seats(drawing).slice(0, 1), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
+    case 'passes-through': return [...twice('enter', { needs: worst.opening - margin, opening: worst.opening, margin }), ...scrap]
+    // A pin by itself is held by the hole it goes into, so there is nothing for it to come to rest on first.
+    case 'max-clearance': return [...(pattern(drawing, featureId) ? seats(drawing).slice(0, 1) : []), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
     case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
     case 'max-step': return [...seats(drawing), ...edgeSteps(worst, margin), ...scrap]
@@ -84,10 +90,11 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
   }
 }
 
+const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, id); return f?.kind === 'cylinders' && f.centers.length > 1 }
 const seats = (drawing: Part) => seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 
 /** Seen whole, then cut open. */
-function twice<K extends 'play' | 'offset' | 'wall', R extends object>(kind: K, result: R) {
+function twice<K extends 'enter' | 'play' | 'offset' | 'wall', R extends object>(kind: K, result: R) {
   return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 

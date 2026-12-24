@@ -103,8 +103,8 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, 'cylinders').size
   const size = player.sets_size ? sizeOf(own) : undefined
   const placed = tools.filter((t) => answer[t])
-  /** Whether the size limits are being changed, where the player may set them. */
-  const sizing = picked === 'size' && size !== undefined
+  /** Whether the size limits are being changed, where the player may set them. Without any controls to pick, they always are. */
+  const sizing = size !== undefined && (picked === 'size' || !tools.length)
   const current = sizing ? undefined : picked && picked !== 'size' && answer[picked] ? picked : placed[0]
   const frame = current && answer[current]
   const toleranceName = current && `${current.startsWith('profile') ? 'Profile' : nameOf(current)} tolerance`
@@ -351,7 +351,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <main className={`table${film ? ' playing' : ''}`}>
         <div className="bench-side">{benchView}</div>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} rings={rings} onAttach={attach}
+          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} framed={tools.length > 0} rings={rings} onAttach={attach}
             help={arrangement === 'wide' && help}
             onLook={(id) => { setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
             onSelect={(id) => { const name = tools.find((t) => id === `${t}-${feature}`); setPicked(name); setView(name ? act.viewOf(name, false) : home); setPlacing({}) }}>

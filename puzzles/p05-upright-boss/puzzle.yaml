@@ -1,0 +1,42 @@
+id: p05-upright-boss
+title: Upright boss
+standard: ASME-Y14.5-2018
+teaches: [perpendicularity, virtual-condition, mmc]
+brief: A cap with a ⌀12.1 hole, as deep as this boss is tall, goes down over the boss. It must sit flat on the plate every time.
+
+parts:
+  plate:
+    use: plate-with-boss
+    boss: { size: [11.9, 12] }
+
+player:
+  part: plate
+  feature: boss
+  tools: [perpendicularity, position]
+
+must_hold:
+  - passes_through: { part: plate, feature: boss, opening: 12.1, called: cap }
+
+# Simulated plates used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 5, size: [11.9, 12], lean_spread: 0.05 }
+
+reference: { perpendicularity: { value: 0.1, modifier: M, datums: [A] } }
+
+# margin is on diameter: how much smaller the hole in the cap could be. Negative means the cap does not sit flat.
+expect:
+  - { answer: { perpendicularity: { value: 0.101, modifier: M, datums: [A] } }, outcome: jams, margin: -0.001 }
+  - { answer: { perpendicularity: { value: 0.2, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { perpendicularity: { value: 0.1, modifier: L, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { perpendicularity: { value: 0.1, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { perpendicularity: { value: 0.03, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.07 }
+  - { answer: {}, outcome: sent-back, rule: uncontrolled }
+  - { answer: { perpendicularity: { value: 0.1, modifier: M, diameter: false, datums: [A] } }, outcome: sent-back, rule: axis-needs-round-zone }
+  - { answer: { perpendicularity: { value: 0.1, modifier: M, datums: [] } }, outcome: sent-back, rule: orientation-needs-datum }
+  - { answer: { perpendicularity: { value: 0.1, modifier: M, datums: [B] } }, outcome: sent-back, rule: datum-not-itself }
+  - { answer: { position: { value: 0.1, modifier: M, datums: [A] } }, outcome: sent-back, rule: position-needs-a-place }
+
+hints:
+  - The cap can slide sideways to find the boss, so where the boss stands does not matter. What does?
+  - The zone has to hold the boss upright in every direction, not only one.
+  - What do the largest boss and its tolerance add up to? A thinner boss leaves more room to lean.

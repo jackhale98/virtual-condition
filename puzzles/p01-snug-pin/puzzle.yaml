@@ -1,0 +1,49 @@
+id: p01-snug-pin
+title: Snug pin
+standard: ASME-Y14.5-2018
+teaches: [size-limits, envelope-rule]
+brief: This pin goes in the bushing. Every pin must go into every bushing, with never more than 0.15 of play.
+
+parts:
+  pin:
+    use: round-rod
+    length: [29.5, 30.5]
+    # Only where the player starts. They set the size themselves.
+    rod: { size: [9.9, 10.1] }
+  bushing:
+    use: boss-with-bore
+    boss: { size: [20, 20.2] }
+    bore:
+      size: [10, 10.1]
+      controls: { position: { value: 0.2, datums: [A] } }
+
+player:
+  part: pin
+  feature: outside
+  tools: []
+  sets_size: true
+
+must_hold:
+  # The smallest bushing is a perfect ⌀10 hole, by Rule #1.
+  - passes_through: { part: pin, feature: outside, opening: bushing }
+  - max_clearance: { parts: [pin, bushing], limit: 0.15 }
+
+# Simulated pins used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 1, size: [9.92, 10.02], bend_spread: 0.004 }
+
+reference: { size: [9.95, 10] }
+
+# margin is on diameter: the room left for the largest pin, or the play still allowed for the smallest. The smaller one counts.
+expect:
+  - { answer: { size: [9.95, 10.01] }, outcome: jams, margin: -0.01 }
+  - { answer: { size: [9.94, 10] }, outcome: jams, margin: -0.01 }
+  - { answer: { size: [9.9, 10.1] }, outcome: jams, margin: -0.1 }
+  - { answer: { size: [10, 10.1] }, outcome: jams, margin: -0.1 }
+  - { answer: { size: [9.97, 9.99] }, outcome: wasteful, margin: 0.01 }
+  - { answer: { size: [9.99, 10] }, outcome: wasteful, margin: 0 }
+
+hints:
+  - Look at the bushing's drawing. Which bushing is the hardest to get into?
+  - Play is what is left around the pin. It is worst with the largest bushing and the smallest pin.
+  - Do you need anything on the drawing to keep the pin straight? Read about Rule 1 in the handbook.

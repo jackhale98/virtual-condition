@@ -1,18 +1,7 @@
-import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../src/engine'
 import { curvedPlate, pin, plate, type Solid } from '../../src/stage/solids'
-
-/** Volume from the surface alone. It is only right when the surface is closed and faces outward. */
-function volume({ body, section }: Solid): number {
-  let sum = 0
-  for (const g of section ? [body, section] : [body]) {
-    const p = g.getAttribute('position')
-    const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p as THREE.BufferAttribute, i)
-    for (let i = 0; i < p.count; i += 3) sum += at(i).dot(at(i + 1).cross(at(i + 2))) / 6
-  }
-  return sum
-}
+import { volume } from './volume'
 
 const square: Vec2[] = [[-60, -60], [60, -60], [60, 60], [-60, 60]]
 const straight = (x: number, y: number, radius: number) => ({ top: [x, y] as Vec2, bottom: [x, y] as Vec2, radius })

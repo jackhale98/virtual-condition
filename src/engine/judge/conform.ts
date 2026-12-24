@@ -1,4 +1,4 @@
-import { zoneDiameter } from '../bounds/bounds'
+import { mmcSize, zoneDiameter } from '../bounds/bounds'
 import type { CylinderPattern, CylinderState, Segment, Vec2 } from '../model/types'
 import { bestFit, EPSILON, type Fit, fits } from './fit'
 
@@ -21,10 +21,24 @@ const perEnd = (states: readonly CylinderState[], f: (s: CylinderState) => numbe
   states.flatMap((s) => [f(s), f(s)])
 
 export type CheckedControl = {
-  characteristic: 'position' | 'perpendicularity'
+  characteristic: 'position' | 'perpendicularity' | 'straightness'
+  /** Straightness only: whether the frame points at the surface, and not at the size dimension. */
+  surface?: boolean
   segment: Segment
   /** Position only: whether the datums hold the zones in place. If not, the zones settle on the pattern as well as they can. */
   fixed?: boolean
+}
+
+/**
+ * How far the axis of a feature of this actual size may bend. By Rule #1 it has to fit inside a perfect
+ * one at its MMC size, so it may only bend by what it is away from that. Straightness on the size
+ * dimension replaces that limit. Straightness on the surface comes on top of it.
+ */
+export function bendAllowed(feature: CylinderPattern, controls: readonly CheckedControl[], actualSize: number): number {
+  const straight = controls.filter((c) => c.characteristic === 'straightness')
+  const axis = straight.find((c) => !c.surface)
+  const most = axis ? zoneDiameter(feature, axis.segment, actualSize) : Math.abs(mmcSize(feature) - actualSize)
+  return Math.min(most, ...straight.filter((c) => c.surface).map((c) => c.segment.value))
 }
 
 /** Would inspection accept this manufactured pattern? */
@@ -36,11 +50,17 @@ export function conforms(
   const { min, max } = feature.size
   if (states.some((s) => s.size < min - EPSILON || s.size > max + EPSILON)) return false
 
+  if (states.some((s) => (s.bow ?? 0) > bendAllowed(feature, controls, s.size) + EPSILON)) return false
+
   return controls.every(({ characteristic, segment, fixed }) => {
+    if (characteristic === 'straightness') return true
     if (characteristic === 'perpendicularity') {
       // The axis lies in a cylinder square to the face, free to sit anywhere.
-      return states.every(({ size, ends: [a, b] }) =>
-        Math.hypot(a[0] - b[0], a[1] - b[1]) <= zoneDiameter(feature, segment, size) + EPSILON)
+      return states.every(({ size, ends: [a, b], bow = 0 }) => {
+        const [lean, zone] = [Math.hypot(a[0] - b[0], a[1] - b[1]), zoneDiameter(feature, segment, size)]
+        // At MMC the surface may never cross the virtual condition, so a bend uses up some of the lean.
+        return lean + (segment.modifier === 'M' ? bow : 0) <= zone + EPSILON
+      })
     }
     if (fixed) return states.every(({ size, ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.

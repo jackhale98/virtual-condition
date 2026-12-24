@@ -80,9 +80,37 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'on diameter: how much thicker every bolt could be and still go through',
         }
       }
+      case 'passes-through': {
+        const own = part(need.part)
+        const feature = requireFeature(own, need.feature, 'cylinders')
+        const control = controlsOn(own, need.feature).find((c) => c.target.attach === 'size')
+        const other = typeof need.opening === 'string' ? part(need.opening).features.find((f): f is CylinderPattern => f.kind === 'cylinders' && f.material === 'internal') : undefined
+        const opening = typeof need.opening === 'number' ? need.opening : other?.size.min ?? NaN
+        const what = need.feature === 'boss' ? 'boss' : own.id
+        const { min, max } = feature.size
+        const frame = control && firstSegment(control)
+        const at = [max, min].map((size) => ({ size, zone: frame ? zoneDiameter(feature, frame, size) : 0 })) as [{ size: number; zone: number }, { size: number; zone: number }]
+        // Both reach the same with MMC. The one with no bonus is easier to follow.
+        const worst = at[1].size + at[1].zone > at[0].size + at[0].zone + 1e-9 ? at[1] : at[0]
+        const needs = worst.size + worst.zone
+        return {
+          asks: `Every ${what} must go into ${other ? `every ${String(need.opening)}` : `a ⌀${mm(opening)} opening as long as itself`}.`,
+          steps: [
+            ...(other ? [{ says: `The smallest hole in the ${String(need.opening)}. By Rule #1 it is a perfect one.`, sum: `⌀${mm(opening)}` }] : []),
+            frame
+              ? { says: `The most room the ${what} can need: at ⌀${mm(worst.size)}, plus ${zoneWords(frame, worst.zone)}. This is its ${featureBounds(feature, frame).outer.name}.`, sum: sum(worst.size, '+', worst.zone) }
+              : { says: `The most room the ${what} can need. No frame is on its size, so by Rule #1 it stays inside a perfect one of its largest size.`, sum: `⌀${mm(needs)}` },
+            { says: 'What is left between them.', sum: sum(opening, '−', needs) },
+          ],
+          margin: opening - needs,
+          means: 'on diameter: how much smaller the opening could be',
+        }
+      }
       case 'max-clearance': {
-        const patterns = need.parts.map((id) => part(id).features.find((f): f is CylinderPattern => f.kind === 'cylinders'))
-        const [pin, hole] = [patterns.find((p) => p?.material === 'external'), patterns.find((p) => p?.material === 'internal')]
+        const from = (material: CylinderPattern['material'], id: string) => part(id).features.find((f): f is CylinderPattern => f.kind === 'cylinders' && f.material === material)
+        // A bushing is round outside too, so the part with a hole is found first, and the pin is on the other.
+        const holed = need.parts.find((id) => from('internal', id))
+        const [hole, pin] = [from('internal', holed ?? ''), from('external', need.parts.find((id) => id !== holed) ?? '')]
         if (!pin || !hole) throw new Error('Play needs a pin and a hole')
         const play = hole.size.max - pin.size.min
         return {

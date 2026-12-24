@@ -16,6 +16,8 @@ type Props = {
   selected: string | undefined
   /** Whether the player sets the size limits too. */
   sizable: boolean
+  /** Whether there are any controls to put on the part. */
+  framed: boolean
   rings: readonly string[]
   onAttach: (to: AttachPoint) => void
   onSelect: (control: string) => void
@@ -28,7 +30,7 @@ type Props = {
 const title = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The paper with the player's drawing, and behind it the drawing of the part it must fit. */
-export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, sizable, rings, onAttach, onSelect, onLook, help, children }: Props) {
+export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, sizable, framed, rings, onAttach, onSelect, onLook, help, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width, height } = useSize(box)
   const tab = (name: SheetName, part: Part, note: string) => (
@@ -47,7 +49,7 @@ export function Sheet({ own, mate, feature, sheet, onSheet, placing, selected, s
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
         {width > 200 && height > 200 && (sheet === 'own' || !mate
-          ? <PartDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} sizable={sizable} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
+          ? <PartDrawing part={own} width={width} height={height} own={feature} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} onSelect={onSelect} onLook={onLook} rings={rings} />
           : <PartDrawing part={mate} width={width} height={height} />)}
       </div>
       {children}

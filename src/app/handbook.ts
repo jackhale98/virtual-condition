@@ -27,6 +27,8 @@ export const RULE_PAGES: Readonly<Record<string, string>> = {
   'zero-needs-modifier': 'bonus',
   'no-material-condition': 'mmc',
   'unequal-within-total': 'unequally-disposed',
+  'axis-needs-round-zone': 'straightness',
+  'position-needs-a-place': 'position',
   uncontrolled: 'datum-reference-frame',
   'runout-needs-axis': 'common-datum-axis',
   'runout-datum-as-made': 'common-datum-axis',

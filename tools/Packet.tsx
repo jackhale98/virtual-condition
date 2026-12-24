@@ -89,6 +89,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   ? `a ${example.edge.size.map(formatMm).join(' × ')} plate with an R${formatMm(example.edge.radius)} corner`
   : 'shaft' in example ? `a ⌀${formatMm(example.shaft.size.min)} to ⌀${formatMm(example.shaft.size.max)} surface between two journals`
   : 'bore' in example ? `a ⌀${formatMm(example.bore.size.min)} to ⌀${formatMm(example.bore.size.max)} bore in a ${example.bore.part === 'boss' ? `⌀${formatMm(example.bore.boss.min)} to ⌀${formatMm(example.bore.boss.max)} boss` : 'housing'}`
+  : 'round' in example ? `a ⌀${formatMm(example.round.size.min)} to ⌀${formatMm(example.round.size.max)} ${example.round.part}${example.round.into === undefined ? '' : ` in a ⌀${formatMm(example.round.into)} hole`}`
   : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes${example.bolt ? `, with M${formatMm(example.bolt)} bolts through two of these plates` : ''}`)
 
 function Pages({ pages }: { pages: readonly ReviewedPage[] }) {
@@ -139,7 +140,7 @@ export function Packet({ puzzle, sweep, content, status, questions, pages, missi
         <p>Review packet, {status.replace('-', ' ')}</p>
         <h1>{puzzle.title}</h1>
         <p className="brief">{puzzle.brief}</p>
-        <p className="aside">{puzzle.id}. The player may use {puzzle.player.tools.map((t) => t.replaceAll('-', ' ')).join(', ')}.</p>
+        <p className="aside">{puzzle.id}. The player {puzzle.player.tools.length ? `may use ${puzzle.player.tools.map((t) => t.replaceAll('-', ' ')).join(', ')}${puzzle.player.sets_size ? ', and sets the size limits' : ''}` : 'only sets the size limits'}.</p>
       </header>
 
       {questions.length > 0 && <Section title="For you to decide"><ol>{questions.map((q) => <li key={q}>{q}</li>)}</ol></Section>}

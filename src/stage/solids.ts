@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Vec2 } from '../engine'
 import type { ShownCylinder } from './exaggerate'
+import { RIGHT } from './view'
 
 /** Cuts a part open along a line. Whatever lies on the side `toward` points to is taken away. */
 export type Cut = { through: Vec2; toward: Vec2 }
@@ -236,6 +237,44 @@ export function shaft(lengths: readonly Round[], along: Vec2, side: Vec2, cut = 
       section.triangle([a, b, c], [face, face, face])
       section.triangle([a, c, d], [face, face, face])
     }
+  }
+  return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
+}
+
+/** One height of an upright round part. `tilt` is how much higher its right side is than its left. */
+export type Ring = { z: number; at: Vec2; radius: number; tilt?: number }
+
+/**
+ * An upright round part built from rings, so that it can bend or lean. With a cut, its middle has to stay
+ * on the cut, and the half on the side that `toward` points to is taken away.
+ */
+export function column(rings: readonly Ring[], cut?: Cut): Solid {
+  type P = [number, number, number]
+  const start = cut ? Math.atan2(cut.toward[1], cut.toward[0]) + Math.PI / 2 : 0
+  const sweep = cut ? Math.PI : 2 * Math.PI
+  const unit = (i: number): Vec2 => [Math.cos(start + (sweep * i) / SEGMENTS), Math.sin(start + (sweep * i) / SEGMENTS)]
+  const [body, section] = [new Mesher(), new Mesher()]
+  const on = ({ z, at, radius, tilt = 0 }: Ring, i: number): P => {
+    const [c, s] = unit(i)
+    return [at[0] + radius * c, at[1] + radius * s, z + (tilt / 2) * (c * RIGHT[0] + s * RIGHT[1])]
+  }
+  const middle = ({ z, at }: Ring): P => [...at, z]
+  rings.slice(1).forEach((upper, n) => {
+    const lower = rings[n] as Ring
+    for (let i = 0; i < SEGMENTS; i++) {
+      const [a, b]: [P, P] = [[...unit(i), 0], [...unit(i + 1), 0]]
+      body.triangle([on(lower, i), on(lower, i + 1), on(upper, i + 1)], [a, b, b])
+      body.triangle([on(lower, i), on(upper, i + 1), on(upper, i)], [a, b, a])
+    }
+    if (!cut) return
+    const face: P = [...cut.toward, 0]
+    const [a, b, c, d] = [on(lower, 0), on(lower, SEGMENTS), on(upper, SEGMENTS), on(upper, 0)]
+    section.triangle([a, b, c], [face, face, face])
+    section.triangle([a, c, d], [face, face, face])
+  })
+  for (const [ring, up] of [[rings[0], -1], [rings.at(-1), 1]] as const) {
+    if (!ring) continue
+    for (let i = 0; i < SEGMENTS; i++) body.triangle([middle(ring), on(ring, i), on(ring, i + 1)], [[0, 0, up], [0, 0, up], [0, 0, up]])
   }
   return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
 }

@@ -5,7 +5,7 @@ import { checkDrawing } from '../../src/engine'
 import { pages, RULE_PAGES } from '../../src/app/handbook'
 import { entries } from '../../src/app/puzzles'
 import { rules } from '../../src/engine'
-import { boredPart, edgePlate, exampleOn, holesPlate, loadPage, turnedShaft } from '../../src/handbook/load'
+import { boredPart, edgePlate, exampleOn, holesPlate, loadPage, roundPart, turnedShaft } from '../../src/handbook/load'
 import { topicsOf } from '../../src/puzzle/load'
 
 const root = join(import.meta.dirname, '../../handbook')
@@ -27,6 +27,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
       if (example.slide === 'unequal') for (const unequal of [0, width]) expect(checkDrawing(edgePlate(example, { unequal }))).toEqual([])
     } else if ('shaft' in example) for (const runout of ['circular-runout', 'total-runout'] as const) expect(checkDrawing(turnedShaft(example, runout))).toEqual([])
     else if ('bore' in example) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(boredPart(example, { modifier }))).toEqual([])
+    else if ('round' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(roundPart(example, { modifier }).part)).toEqual([])
     else if ('holes' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(holesPlate(example, { modifier }))).toEqual([])
   })
 
@@ -40,9 +41,10 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
     for (const { puzzle } of entries.filter((e) => e.puzzle.teaches.includes(page.id))) {
       const [own, theirs] = [page.example.callout, puzzle.reference]
       if (own.count !== undefined) expect(own.count).not.toBe(theirs.count)
-      for (const name of ['position', 'perpendicularity', 'profile-of-a-surface', 'circular-runout', 'total-runout'] as const) if (own[name]?.value && theirs[name]) expect(own[name].value).not.toBe(theirs[name].value)
+      for (const name of ['position', 'perpendicularity', 'straightness', 'profile-of-a-surface', 'circular-runout', 'total-runout'] as const) if (own[name]?.value && theirs[name]) expect(own[name].value).not.toBe(theirs[name].value)
       const sizes = puzzle.problem.parts.flatMap((p) => p.features.flatMap((f) => ('size' in f ? [f.size.min, f.size.max] : [])))
       if ('shaft' in page.example) expect(sizes).not.toContain(page.example.shaft.size.max)
+      if ('round' in page.example) expect(sizes).not.toContain(page.example.round.size.max)
       if ('holes' in page.example) expect(sizes).not.toContain(page.example.holes.size.min)
     }
   })

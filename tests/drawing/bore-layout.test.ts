@@ -5,6 +5,7 @@ import type { Control, Part } from '../../src/engine'
 import { frame } from '../../src/engine/rules/examples'
 import { bossWithBore, housingWithBore } from '../../src/parts/bores'
 import { plateWithHoles } from '../../src/parts/plates'
+import { crowded } from '../../src/drawing/leaders'
 
 const to = (letters: string) => [...letters].map((letter) => ({ letter }))
 const place = frame('position', { value: 0.1, datums: to('ABC') })
@@ -59,6 +60,8 @@ describe('layout of a part with one bore', () => {
       expect([name, [...hits]]).toEqual([name, []])
     }
   })
+
+  it.each(all)('keeps its leaders easy to tell apart: %s', (_name, part, width, height) => { expect(crowded(layoutBore(part, width, height).leads)).toEqual([]) })
 
   it('points the size at the bore, and draws both views to one scale', () => {
     for (const [, part, w, h] of all) {

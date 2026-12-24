@@ -3,7 +3,7 @@ import type { Vec2 } from '../engine'
 import { type Circle, crescent } from '../stage/exaggerate'
 
 /** What the lens shows, seen from above and drawn like the stage. Everything is in mm on the stage. */
-export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView)
+export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView)
 
 type HoleView = {
   kind: 'hole'
@@ -43,6 +43,22 @@ type RingView = {
   /** The two circles it must stay between. */
   zone?: { inner: number; outer: number; center: Vec2 } | undefined
   /** Whether to show where it does not reach the inner one. */
+  short?: boolean
+}
+
+/** A pin, a rod or a boss at one height, seen from above. All radii are as drawn. */
+type PlugView = {
+  kind: 'plug'
+  body: Circle
+  /** The other end or the middle of it, where it bends or leans. */
+  far?: Circle
+  /** The hole it has gone into. */
+  opening?: Circle
+  /** Where the axis must stay, around the middle of the glass. */
+  zone?: number
+  /** The room that it needs, or that no legal one leaves. */
+  envelope?: number
+  /** Whether that is more room than there is. */
   short?: boolean
 }
 
@@ -120,6 +136,23 @@ function RingGlass({ center: [cx, cy], body, zone, short }: LensView & RingView)
   )
 }
 
+function PlugGlass({ center: [cx, cy], body, far, opening, zone, envelope, short }: LensView & PlugView) {
+  return (
+    <>
+      <rect x={cx - 40} y={-cy - 40} width={80} height={80} className={opening ? 'metal' : 'bare'} />
+      {opening && <circle cx={opening.at[0]} cy={-opening.at[1]} r={opening.radius} className="wall" />}
+      <circle cx={body.at[0]} cy={-body.at[1]} r={body.radius} className="dowel" />
+      {zone !== undefined && <circle cx={cx} cy={-cy} r={zone} className="zone" />}
+      {envelope !== undefined && short && opening && <path d={round([cx, cy], envelope) + round([cx, cy], opening.radius)} fillRule="evenodd" className="clash" />}
+      {envelope !== undefined && !short && <circle cx={cx} cy={-cy} r={envelope} className="clear" />}
+      {far && <circle cx={far.at[0]} cy={-far.at[1]} r={far.radius} className="far" />}
+      {far && <path d={`M${body.at[0]},${-body.at[1]}L${far.at[0]},${-far.at[1]}`} className="lean" />}
+      <path d={`M${cx - 2.2},${-cy}h4.4M${cx},${-cy - 2.2}v4.4`} className="cross" />
+      <circle cx={body.at[0]} cy={-body.at[1]} r={0.55} className="axis" />
+    </>
+  )
+}
+
 export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: Props) {
   const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
   const { center: [cx, cy], caption, bad } = view
@@ -161,7 +194,7 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext }: 
           <clipPath id="lens-glass"><circle r={radius} /></clipPath>
           <g clipPath="url(#lens-glass)">
             <g transform={`scale(${radius / (view.reach ?? REACH)}) translate(${-cx},${cy})`}>
-              {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : <RingGlass {...view} />}
+              {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : <RingGlass {...view} />}
             </g>
           </g>
           <circle r={radius} className="rim" />

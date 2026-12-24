@@ -1,3 +1,4 @@
+import { axisNeedsRoundZone } from './axis-needs-round-zone'
 import type { Rule } from '../types'
 import { countMatches } from './count-matches'
 import { datumExists } from './datum-exists'
@@ -10,6 +11,7 @@ import { modifierNeedsSize } from './modifier-needs-size'
 import { noDiameterSymbol } from './no-diameter-symbol'
 import { noMaterialCondition } from './no-material-condition'
 import { orientationNeedsDatum } from './orientation-needs-datum'
+import { positionNeedsAPlace } from './position-needs-a-place'
 import { positionNeedsRoundZone } from './position-needs-round-zone'
 import { positionOnSize } from './position-on-size'
 import { removedIn2018 } from './removed-in-2018'
@@ -44,6 +46,8 @@ export const rules: readonly Rule[] = [
   runoutDatumAsMade,
   countMatches,
   positionNeedsRoundZone,
+  axisNeedsRoundZone,
+  positionNeedsAPlace,
   uncontrolled,
   judgedYet,
 ]

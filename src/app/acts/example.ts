@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, holesPlate, turnedShaft } from '../../handbook/load'
-import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, ShaftExample } from '../../handbook/schema'
+import { boredPart, edgePlate, holesPlate, roundPart, turnedShaft } from '../../handbook/load'
+import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, PlugExample, ShaftExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -14,6 +14,8 @@ import { boreExampleWords } from './bore-words'
 import { edgeSliders, lettersOn, usualEdge } from './edge'
 import { edgeNotes } from './edge-words'
 import { boltedWords, exampleWords } from './holes-words'
+import { plugPlan, plugShapeFor, plugSliders, usualPlug } from './plug'
+import { plugExampleWords } from './plug-words'
 import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
 import type { EdgePlan, HolesPlan, PinScene, Scene, Slider } from './types'
 
@@ -30,7 +32,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -102,6 +104,28 @@ function boreOn(example: BoreExample): Example {
       return {
         part, slider: { kind: 'part', ...(size as Slider) }, words: boreExampleWords(part, 'bore', value, plan),
         scene: { kind: 'bore', plan, shape, mode: 'live', part, feature: 'bore', made, view: 'place', alone: true },
+      }
+    },
+  }
+}
+
+function plugOn(example: PlugExample): Example {
+  const { round: { size, into }, callout, modifiers } = example
+  const { part: whole, feature } = roundPart(example)
+  const plan = plugPlan(whole, feature)
+  // Every modifier is drawn with the same factor, so that changing it does not change the scale.
+  const opening = into ?? size.max
+  const shape = plugShapeFor(roundPart(example, { modifier: 'M' }).part, feature, plan, { min: opening, max: opening })
+  const view = plan.body.form === 'boss' ? 'lean' : 'shape'
+  return {
+    feature, modifiers, start: { value: (size.min + size.max) / 2, modifier: callout.straightness?.modifier ?? callout.perpendicularity?.modifier },
+    show(value, modifier) {
+      const { part } = modifiers ? roundPart(example, { modifier }) : { part: whole }
+      const made = { ...usualPlug(part, feature), size: value }
+      const [slider] = plugSliders(view, part, feature, made, plan, false)
+      return {
+        part, slider: { kind: 'part', ...(slider as Slider) }, words: plugExampleWords(part, feature, value, plan, into),
+        scene: { kind: 'plug', plan, shape, mode: 'live', part, feature, made, view, ...(into === undefined ? { alone: true } : { inside: true }) },
       }
     },
   }

@@ -2,6 +2,7 @@ import type { Puzzle } from '../../puzzle/load'
 import { boreAct } from './bore'
 import { edgeAct } from './edge'
 import { holesAct } from './holes'
+import { plugAct } from './plug'
 import { shaftAct } from './shaft'
 import type { Act } from './types'
 
@@ -12,7 +13,7 @@ export function actFor(puzzle: Puzzle): Act {
   const kind = own?.kind
   switch (kind) {
     // One hole is measured from the rest of its part. A pattern only has to fit whatever goes through it.
-    case 'cylinders': return own?.kind === 'cylinders' && own.centers.length === 1 ? boreAct(puzzle) : holesAct(puzzle)
+    case 'cylinders': return own?.kind !== 'cylinders' || own.centers.length > 1 ? holesAct(puzzle) : own.material === 'external' ? plugAct(puzzle) : boreAct(puzzle)
     case 'edge': return edgeAct(puzzle)
     case 'turned': return shaftAct(puzzle)
     default: throw new Error(`This screen cannot show a feature of kind "${kind ?? 'none'}" yet`)

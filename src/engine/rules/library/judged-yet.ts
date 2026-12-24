@@ -1,6 +1,6 @@
 import { controlsOn, findFeature, isRunout } from '../../model/lookup'
 import type { Control, Part } from '../../model/types'
-import { curvedPlate, frame, housing, located, locatedFrom, plate, shaft, spigot } from '../examples'
+import { bossPlate, curvedPlate, frame, housing, located, locatedFrom, plate, rod, shaft, spigot } from '../examples'
 import { type Rule, unconfirmed } from '../types'
 
 const isFlat = (part: Part, letter: string | undefined) => {
@@ -23,6 +23,11 @@ function canJudge(part: Part, control: Control): boolean {
     case 'plane':
       return target.attach === 'surface' && (characteristic === 'flatness' || characteristic === 'perpendicularity')
     case 'cylinders':
+      if (characteristic === 'straightness') {
+        // On its own a rod or a pin. With a frame that also holds it square, the two would have to be taken together.
+        return feature.centers.length === 1 && feature.material === 'external' && letters.length === 0
+          && (target.attach === 'surface' || controlsOn(part, feature.id).every((c) => c === control || c.target.attach === 'surface'))
+      }
       // Datums that the part seats on later may be left out here. The audit has already asked for those that matter.
       return target.attach === 'size' && plain && letters.length > 0 && letters.join() === part.seating.slice(0, letters.length).join()
         && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter && letters.length === 1 && isFlat(part, letters[0])))
@@ -40,8 +45,9 @@ export const judgedYet: Rule = {
   clause: unconfirmed,
   find: (part) => part.controls.filter((c) => !canJudge(part, c)).map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), spigot([locatedFrom('A')])],
+    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), spigot([locatedFrom('A')]), rod([frame('straightness', { datums: [] })])],
     invalid: [
+      bossPlate([frame('perpendicularity'), frame('straightness', { attach: 'size', diameter: true, datums: [] })]),
       curvedPlate([frame('profile-of-a-surface', { datums: ['A', 'C', 'B'].map((letter) => ({ letter })) })]),
       shaft([frame('total-runout', { datums: [{ letter: 'A' }] })]),
       housing([locatedFrom('A', 'C', 'B')]),

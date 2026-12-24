@@ -1,0 +1,37 @@
+# A rod that may bend, as long as it still goes through a hole of one size. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  rod:
+    use: round-rod
+    rod: { size: [7.9, 8] }
+
+player: { part: rod, feature: outside, tools: [straightness] }
+
+must_hold:
+  # The hole is as long as the rod. Its name is what the player reads.
+  - passes_through: { part: rod, feature: outside, opening: 8.05, called: guide }
+
+# Simulated rods for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: pin, seed: 1, size: [7.9, 8], bend_spread: 0.06 }
+
+# The loosest answer that always works: the hole less the largest rod.
+reference: { straightness: { value: 0.05, modifier: M, attach: size, diameter: true, datums: [] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is how much smaller the hole could be. Negative means the rod does not go through.
+expect:
+  - { answer: { straightness: { value: 0.1, modifier: M, attach: size, diameter: true, datums: [] } }, outcome: jams, margin: -0.05 }
+  - { answer: { straightness: { value: 0.05, attach: size, diameter: true, datums: [] } }, outcome: wasteful, margin: 0 }
+  - { answer: {}, outcome: wasteful, margin: 0.05 }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

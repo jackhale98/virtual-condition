@@ -68,12 +68,15 @@ export const fingerprint = (facts: object): string => createHash('sha256').updat
 const works = (v: Verdict) => v.outcome === 'solved' || v.outcome === 'wasteful'
 const said = (v: Verdict) => (v.outcome === 'sent-back' ? `is sent back for ${v.rules.map((r) => r.rule).join(', ')}` : { jams: 'jams', wasteful: 'is wasteful', solved: 'solves the puzzle' }[v.outcome])
 
+const FORM: ReadonlySet<string> = new Set(['straightness', 'flatness'])
+
 /** The answer with one thing missing at a time: a frame, a datum reference or the count. */
 export function weakened(answer: Answer): Answer[] {
   const { count, ...rest } = answer
   const found: Answer[] = count === undefined ? [] : [{ ...rest }]
   for (const [name, frame] of framesOf(answer)) {
-    found.push({ ...answer, [name]: undefined })
+    // Without a form control the size limits still hold the shape, by Rule #1, so nothing is left loose.
+    if (!FORM.has(name)) found.push({ ...answer, [name]: undefined })
     frame.datums.forEach((_, i) => found.push({ ...answer, [name]: { ...frame, datums: frame.datums.filter((_d, j) => j !== i) } }))
   }
   return found

@@ -55,6 +55,15 @@ const boreExample = z.strictObject({
   modifiers: z.boolean().default(false),
   try: sentence,
 })
+/** A live rod or boss, with one rule for its size. With `into`, it is already in a hole of that size, and the page is about play. */
+const plugExample = z.strictObject({
+  round: z.strictObject({ part: z.enum(['rod', 'boss']), size: range, into: z.number().positive().optional() }),
+  callout: answer.default({}),
+  slide: z.literal('size'),
+  modifiers: z.boolean().default(false),
+  try: sentence,
+})
+export type PlugExample = z.output<typeof plugExample>
 export type BoreExample = z.output<typeof boreExample>
 export type PinExample = z.output<typeof pinExample>
 export type HolesExample = z.output<typeof holesExample>
@@ -67,14 +76,14 @@ export const page = z.strictObject({
   title: z.string().min(1).max(40),
   order: z.number().int().positive(),
   symbol: z.union([
-    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
+    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'straightness', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
     z.strictObject({ modifier: z.enum(['M', 'L', 'U']) }),
     z.strictObject({ text: z.string().max(4) }),
   ]),
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

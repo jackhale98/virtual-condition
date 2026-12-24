@@ -1,6 +1,6 @@
 id: zero-at-mmc
 title: Zero at MMC
-order: 7
+order: 8
 symbol: { text: ⌀0 }
 short: Letting size and position share one allowance
 says: >-
