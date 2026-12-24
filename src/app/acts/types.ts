@@ -1,4 +1,6 @@
-import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstFim, WorstStep } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, Vec2, Verdict, WorstFim, WorstOffset, WorstStep, WorstWall } from '../../engine'
+import type { BorePose, BoreSeat } from '../../stage/bore-film'
+import type { BoreBody, BoreShape } from '../../stage/bore-shape'
 import type { EdgeLines, EdgePose } from '../../stage/edge-film'
 import type { EdgeShape } from '../../stage/edge-shape'
 import type { Exaggeration } from '../../stage/exaggerate'
@@ -46,7 +48,7 @@ export type Desk = { sliders: readonly Slider[]; notes: readonly Note[]; scene: 
 export type Film = {
   duration: number
   stops: readonly Stop[]
-  leftAt: (time: number) => number
+  leftAt: (time: number) => number | undefined
   /** The step that shows what the shop's note says, so the note can wait for it. */
   tells: Stop | undefined
   sceneAt: (time: number, playing: boolean, scrapping: boolean) => Scene
@@ -73,7 +75,7 @@ export type Act = {
 type Live = { mode: 'live'; part: Part; feature: string; made: Chosen; view: string; alone?: boolean }
 type Release<P> = { mode: 'release'; timeline: Timeline<P>; time: number; playing: boolean; focus: number; scrapping: boolean }
 
-export type HolesPlan = { outline: readonly Vec2[]; centers: readonly Vec2[]; /** What one thing in a hole is called. */ mate: string }
+export type HolesPlan = { outline: readonly Vec2[]; centers: readonly Vec2[]; /** What one thing in a hole is called. */ mate: string; /** The part goes over a second one like itself, with loose bolts through both. */ bolted?: boolean }
 export type HolesScene = { kind: 'holes'; plan: HolesPlan; show: Exaggeration } & (Live | (Release<Pose> & { section: SectionLine }))
 
 /** The shape at true size, for the stops, and the letters that stand on them. */
@@ -83,7 +85,11 @@ export type EdgeScene = { kind: 'edge'; plan: EdgePlan; shape: EdgeShape } & (Li
 export type ShaftScenePlan = ShaftPlan & { letters: readonly [string, string] }
 export type ShaftScene = { kind: 'shaft'; plan: ShaftScenePlan; shape: ShaftShape } & (Live | (Release<ShaftPose> & { worst: WorstFim }))
 
-export type Scene = HolesScene | EdgeScene | ShaftScene
+/** The letters of the datums, by what each one is on this part. */
+export type BorePlan = { body: BoreBody; letters: Readonly<Partial<Record<BoreSeat, string>>> }
+export type BoreScene = { kind: 'bore'; plan: BorePlan; shape: BoreShape } & (Live | (Release<BorePose> & { worst: WorstOffset | WorstWall }))
+
+export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

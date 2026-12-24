@@ -19,6 +19,11 @@ export function totalRunout(feature: string, value: number, ...datums: string[])
   return surface('total-runout', feature, value, datums)
 }
 
+/** Holds one round feature to the axis of another. */
+export function onAxis(feature: string, value: number, ...datums: string[]): Control {
+  return { id: `position-${feature}`, characteristic: 'position', target: { feature, attach: 'size' }, segments: [{ value, diameter: true, datums: letters(datums) }], composite: false }
+}
+
 function surface(characteristic: Control['characteristic'], feature: string, value: number, datums: string[]): Control {
   return {
     id: `${characteristic}-${feature}`,

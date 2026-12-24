@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { edgePlate, holesPlate, turnedShaft } from '../../handbook/load'
-import type { EdgeExample, HolesExample, Page, PinExample, ShaftExample } from '../../handbook/schema'
+import { boredPart, edgePlate, holesPlate, turnedShaft } from '../../handbook/load'
+import type { BoreExample, EdgeExample, HolesExample, Page, PinExample, ShaftExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -9,9 +9,11 @@ import { axisFrames, leanRoom } from '../../stage/example'
 import { chooseFactor, exaggerate } from '../../stage/exaggerate'
 import { exampleShaft, shaftPlan } from '../../stage/shaft-example'
 import { shaftShape } from '../../stage/shaft-shape'
+import { boreShapeFor, boreSliders, borePlan, usualBore } from './bore'
+import { boreExampleWords } from './bore-words'
 import { edgeSliders, lettersOn, usualEdge } from './edge'
 import { edgeNotes } from './edge-words'
-import { exampleWords } from './holes-words'
+import { boltedWords, exampleWords } from './holes-words'
 import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
 import type { EdgePlan, HolesPlan, PinScene, Scene, Slider } from './types'
 
@@ -28,7 +30,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -84,28 +86,52 @@ function shaftOn(example: ShaftExample): Example {
   }
 }
 
+function boreOn(example: BoreExample): Example {
+  const { bore, callout, modifiers } = example
+  const whole = boredPart(example)
+  const plan = borePlan(whole, 'bore')
+  // The wall that the drawing leaves is drawn at its true size, so that the zone and the boss keep their places.
+  const wall = bore.part === 'boss' ? (bore.boss.min - bore.size.max - (callout.position?.value ?? 0)) / 2 : undefined
+  const shape = boreShapeFor(boredPart(example, { modifier: 'M' }), 'bore', plan.body, { wall, offset: 0 })
+  return {
+    feature: 'bore', modifiers, start: { value: (bore.size.min + bore.size.max) / 2, modifier: callout.position?.modifier },
+    show(value, modifier) {
+      const part = boredPart(example, { modifier })
+      const made = { ...usualBore(part, 'bore'), size: value, ...(bore.part === 'boss' && { boss: bore.boss.min }) }
+      const [size] = boreSliders('place', part, 'bore', made, plan, false)
+      return {
+        part, slider: { kind: 'part', ...(size as Slider) }, words: boreExampleWords(part, 'bore', value, plan),
+        scene: { kind: 'bore', plan, shape, mode: 'live', part, feature: 'bore', made, view: 'place', alone: true },
+      }
+    },
+  }
+}
+
 function holesOn(example: HolesExample): Example {
-  const { slide, holes, callout, modifiers } = example
+  const { slide, holes, callout, modifiers, bolt } = example
   const whole = holesPlate(example)
   const plan: HolesPlan = {
     outline: whole.features.find((f): f is Edge => f.kind === 'edge')?.stations ?? [],
-    centers: requireFeature(whole, 'holes', 'cylinders').centers, mate: 'pin',
+    centers: requireFeature(whole, 'holes', 'cylinders').centers, mate: bolt ? 'bolt' : 'pin', ...(bolt && { bolted: true }),
   }
+  /** As far as a tolerance can be slid: well past the point where the bolts stop fitting. */
+  const widest = bolt ? 2 * (holes.size.min - bolt) : 0
   // Smaller than any hole here, so that the zone, the clear ring and the wall are easy to tell apart.
-  const reference = holes.size.min - 0.4
-  const show = exaggerate(chooseFactor({ reference, size: holes.size, zone: (callout.position?.value ?? 0) + holes.size.max - holes.size.min, room: 22 }), reference)
-  const starts = { place: 0.5, lean: 0.6, size: (holes.size.min + holes.size.max) / 2, count: callout.count ?? 1 }
+  const reference = bolt ?? holes.size.min - 0.4
+  const show = exaggerate(chooseFactor({ reference, size: holes.size, zone: Math.max(widest, callout.position?.value ?? 0) + holes.size.max - holes.size.min, room: 22 }), reference)
+  const starts = { place: 0.5, lean: 0.6, size: (holes.size.min + holes.size.max) / 2, count: callout.count ?? 1, value: callout.position?.value ?? 0 }
 
   return {
     feature: 'holes', modifiers, start: { value: starts[slide], modifier: callout.position?.modifier },
     show(value, modifier) {
-      const part = holesPlate(example, { modifier, ...(slide === 'count' && { count: value }) })
+      const part = holesPlate(example, { modifier, ...(slide === 'count' && { count: value }), ...(slide === 'value' && { value }) })
       const pattern = requireFeature(part, 'holes', 'cylinders')
       const made = { size: slide === 'size' ? value : holes.size.min, reach: slide === 'place' ? value : 1, lean: slide === 'lean' ? value : 0, face: 0, outline: 0 }
       const position = axisFrames(part, 'holes').position
       const zone = position ? zoneDiameter(pattern, position, made.size) : 0
       const off = (value * zone) / 2
       const sliders = {
+        value: (): Shown['slider'] => ({ kind: 'drawing', key: slide, label: 'Position tolerance', value, min: 0, max: widest, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` }),
         count: (): Shown['slider'] => ({ kind: 'drawing', key: slide, label: 'Count on the callout', value, min: 1, max: pattern.centers.length, step: 1, spoken: `${value}X`, readout: `${value}X` }),
         size: (): Shown['slider'] => ({ kind: 'part', key: slide, label: 'Hole size, as made', value, ...holes.size, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` }),
         place: (): Shown['slider'] => ({ kind: 'part', key: slide, label: 'Hole position, as made', value, min: 0, max: 1, step: 0.02, ends: ['true position', 'edge of zone'], spoken: `${formatMm(off)} millimetres off`, readout: `${off.toFixed(2)} off` }),
@@ -115,8 +141,8 @@ function holesOn(example: HolesExample): Example {
         },
       }
       return {
-        part, slider: sliders[slide](), words: exampleWords(slide, part, 'holes', made.size),
-        scene: { kind: 'holes', plan, show, mode: 'live', part, feature: 'holes', made, view: slide === 'lean' ? 'lean' : 'place', alone: true },
+        part, slider: sliders[slide](), words: slide === 'value' ? boltedWords(part, 'holes', bolt ?? 0) : exampleWords(slide, part, 'holes', made.size),
+        scene: { kind: 'holes', plan, show, mode: 'live', part, feature: 'holes', made, view: slide === 'lean' ? 'lean' : 'place', alone: !bolt },
       }
     },
   }

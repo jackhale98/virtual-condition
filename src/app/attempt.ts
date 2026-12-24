@@ -1,7 +1,7 @@
-import type { Answer } from '../puzzle/schema'
+import type { SizeLimits } from '../engine'
+import type { Answer, FrameName, FrameSpec } from '../puzzle/schema'
 
-export type FrameName = Exclude<keyof Answer, 'count'>
-export type FrameSpec = NonNullable<Answer[FrameName]>
+export type { FrameName, FrameSpec }
 export type Attach = NonNullable<FrameSpec['attach']>
 
 export type History = {
@@ -14,6 +14,7 @@ export type History = {
 
 export type Change =
   | { type: 'count'; value: number | undefined }
+  | { type: 'size'; value: SizeLimits; gesture?: string }
   | { type: 'place'; frame: FrameName; attach: Attach }
   | { type: 'edit'; frame: FrameName; set: { [K in keyof FrameSpec]?: FrameSpec[K] | undefined }; gesture?: string }
   | { type: 'remove'; frame: FrameName }
@@ -34,6 +35,7 @@ export const start = (answer: Answer): History => ({ past: [], present: tidy(ans
 function next(present: Answer, change: Exclude<Change, { type: 'undo' | 'redo' | 'settle' }>): Answer {
   switch (change.type) {
     case 'count': return tidy({ ...present, count: change.value })
+    case 'size': return { ...present, size: change.value }
     case 'place': return { ...present, [change.frame]: { ...(present[change.frame] ?? blankFrame), attach: change.attach } }
     case 'edit': {
       const frame = present[change.frame]
@@ -63,7 +65,7 @@ export function change(history: History, action: Change): History {
   if (action.type === 'settle') return { past, present, future }
   const answer = next(present, action)
   if (same(answer, present)) return history
-  const gesture = action.type === 'edit' ? action.gesture : undefined
+  const gesture = action.type === 'edit' || action.type === 'size' ? action.gesture : undefined
   const continues = gesture !== undefined && gesture === history.gesture
   return { past: continues ? past : [...past, present], present: answer, future: [], ...(gesture !== undefined && { gesture }) }
 }

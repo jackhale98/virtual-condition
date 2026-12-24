@@ -11,8 +11,10 @@ const holesExample = z.strictObject({
   holes: z.strictObject({ at: z.array(point).min(1), size: range }),
   /** The callout, written as a puzzle's answer is. */
   callout: answer,
-  /** What the rule changes on the part, or how many holes the callout covers. */
-  slide: z.enum(['place', 'lean', 'size', 'count']),
+  /** Puts a second plate like this one below, with bolts of this size through both. */
+  bolt: z.number().positive().optional(),
+  /** What the rule changes on the part, how many holes the callout covers, or the tolerance in the position frame. */
+  slide: z.enum(['place', 'lean', 'size', 'count', 'value']),
   /** Lets the reader change the material condition modifier. */
   modifiers: z.boolean().default(false),
   /** What to try, and what to notice. */
@@ -42,6 +44,18 @@ const shaftExample = z.strictObject({
   slide: z.enum(['off', 'taper', 'journals', 'control']),
   try: sentence,
 })
+/** A live part with one bore: a housing measured from its sides, or a boss with a wall to keep. The rule changes the bore's size. */
+const boreExample = z.strictObject({
+  bore: z.discriminatedUnion('part', [
+    z.strictObject({ part: z.literal('housing'), size: range }),
+    z.strictObject({ part: z.literal('boss'), size: range, boss: range }),
+  ]),
+  callout: answer,
+  slide: z.literal('size'),
+  modifiers: z.boolean().default(false),
+  try: sentence,
+})
+export type BoreExample = z.output<typeof boreExample>
 export type PinExample = z.output<typeof pinExample>
 export type HolesExample = z.output<typeof holesExample>
 export type EdgeExample = z.output<typeof edgeExample>
@@ -60,7 +74,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

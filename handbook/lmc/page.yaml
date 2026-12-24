@@ -1,0 +1,25 @@
+id: lmc
+title: LMC and thin walls
+order: 6
+symbol: { modifier: L }
+short: Keeping enough metal beside a hole
+says: >-
+  A wall is thinnest where the hole is largest and furthest off. With Ⓛ the stated tolerance applies to the
+  largest hole, and a smaller hole gets a zone as much wider as the hole is smaller. The hole then never reaches past
+  one fixed circle, so the wall never gets thinner than that circle leaves it.
+example:
+  bore: { part: boss, size: [15, 15.4], boss: [25, 25.3] }
+  callout: { position: { value: 0.5, modifier: L, datums: [A] } }
+  slide: size
+  modifiers: true
+  try: Slide the size with Ⓛ. At the edge of its zone the bore always reaches the same blue circle. Choose Ⓜ, and the circle moves out, because the largest bore now goes furthest.
+use:
+  - Use Ⓛ where metal has to be left, such as a wall that holds pressure or a hole near an edge.
+  - Work it out from the smallest outside, the largest hole and the stated tolerance.
+  - Measure the hole from the surface on the other side of the wall, so that nothing else adds to the error.
+mixed_up:
+  - with: MMC
+    but: Ⓜ keeps a clear space for a pin. Ⓛ keeps a solid ring of metal. A larger hole helps the first and harms the second.
+  - with: A fixed gauge
+    but: The circle that Ⓛ keeps is inside the metal, so no pin or ring can check it. It has to be measured.
+see: [mmc, bonus, rfs]

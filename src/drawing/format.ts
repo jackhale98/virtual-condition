@@ -5,6 +5,9 @@ export function formatMm(value: number): string {
   return String(Math.round(value * 1000) / 1000)
 }
 
+/** To the nearest 0.01. Rounding away what is left over from the arithmetic first makes every 0.125 a 0.13. */
+export const toHundredth = (value: number): number => Math.round(Math.round(value * 1e5) / 1000) / 100
+
 /** A pair of limits is written with the same number of decimal places. */
 export function formatLimits({ min, max }: SizeLimits): string {
   const texts = [formatMm(min), formatMm(max)]

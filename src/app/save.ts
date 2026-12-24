@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { answer } from '../puzzle/schema'
+import { answer as answerInFile } from '../puzzle/schema'
+
+/** A puzzle file writes a size as [min, max], but an answer in play holds it by name. */
+const answer = answerInFile.extend({ size: z.object({ min: z.number(), max: z.number() }).optional() })
 
 const attempt = z.object({
   answer,

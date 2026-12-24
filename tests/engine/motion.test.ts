@@ -172,3 +172,45 @@ describe('section line', () => {
     expect([[0, 2], [1, 3]]).toContainEqual(members)
   })
 })
+
+const play = (file: string, feature: string, answer: Answer) => {
+  const own = loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${file}/puzzle.yaml`), 'utf8'))
+  const drawing = answerToPart(own, answer)
+  return releaseSteps(drawing, feature, createJudge(own.problem)(drawing))
+}
+const at = (value: number, letters: string, modifier?: 'M' | 'L') => ({ position: { value, datums: [...letters].map((letter) => ({ letter })), ...(modifier && { modifier }) } })
+
+describe('release sequence for other uses of a hole', () => {
+  it('checks both plates with one gauge, then puts bolts through them', () => {
+    const steps = play('p09-bolted-plates', 'holes', { count: 4, ...at(0.5, 'A', 'M') })
+    expect(steps.map((s) => s.kind)).toEqual(['seat', 'gauge', 'assemble', 'section'])
+    // The gauge pins are as thick as the bolts: holes of 8.5, less 0.5.
+    expect(steps[1]).toMatchObject({ diameter: expect.closeTo(8, 9) as number })
+    expect(play('p09-bolted-plates', 'holes', { count: 4, ...at(0.6, 'A', 'M') })[2]).toMatchObject({ kind: 'clash', overlap: expect.closeTo(0.1, 6) as number })
+  })
+
+  it('slides the loosest pair from side to side when play is what fails', () => {
+    const steps = play('p11-room-to-drill', 'holes', { count: 4, size: { min: 10.1, max: 10.6 }, ...at(0, 'A', 'M') })
+    expect(steps.map((s) => s.kind)).toEqual(['seat', 'assemble', 'play', 'play-section'])
+    expect(steps[1]).toMatchObject({ loose: true })
+    expect(steps[2]).toMatchObject({ clearance: expect.closeTo(0.8, 9) as number, limit: expect.closeTo(0.7, 9) as number, margin: expect.closeTo(-0.1, 9) as number })
+  })
+
+  it('seats a housing on all three datums before its bore is checked', () => {
+    const steps = play('p07-gear-center', 'bore', at(0.1, 'ABC', 'M'))
+    expect(steps.map((s) => (s.kind === 'seat' ? `${s.datum}${s.left}` : s.kind))).toEqual(['A3', 'B1', 'C0', 'offset', 'offset-section'])
+    expect(steps[3]).toMatchObject({ offset: expect.closeTo(0.06, 6) as number, limit: 0.05, margin: expect.closeTo(-0.01, 6) as number })
+  })
+
+  it('holds a nozzle by its boss, then measures the wall', () => {
+    const steps = play('p12-thin-wall', 'bore', at(0.6, 'A', 'M'))
+    expect(steps.map((s) => (s.kind === 'seat' ? `${s.datum}${s.left}` : s.kind))).toEqual(['A2', 'B1', 'wall', 'wall-section'])
+    expect(steps[2]).toMatchObject({ wall: expect.closeTo(3.5, 6) as number, limit: 3.6, margin: expect.closeTo(-0.1, 6) as number })
+  })
+
+  it('ends with a good part in the scrap box when the drawing is wasteful', () => {
+    expect(play('p09-bolted-plates', 'holes', { count: 4, ...at(0.25, 'A', 'M') }).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
+    expect(play('p07-gear-center', 'bore', at(0.05, 'ABC')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
+    expect(play('p12-thin-wall', 'bore', at(0.6, 'A')).at(-1)).toMatchObject({ kind: 'scrap', state: { kind: 'cylinders' } })
+  })
+})

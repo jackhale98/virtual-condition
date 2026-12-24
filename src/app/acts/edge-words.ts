@@ -17,16 +17,19 @@ const shares = ({ outside, inside }: Zone) =>
     : inside < 5e-4 ? 'all of it outside the true profile'
     : 'more on one side of the true profile than the other'
 
+/** What holds the two sides that meet the stops. */
+export const sidesNote = (limits: { long: number; end: number }, { x: end, y: long, z: face }: Letters): Note => ({
+  head: `Square within ${formatMm(Math.max(limits.long, limits.end))}`,
+  body: `Each side stays between two flat planes this far apart, square to ${face}. Those of ${end} are square to ${long} as well.`, about: 'sides',
+})
+
 /** What to write on the paper tags beside the part while the player edits. */
 export function edgeNotes(part: Part, feature: string, letters: Letters, view: EdgeView = 'edge'): Note[] {
-  const { x: end, y: long, z: face } = letters
+  const { x: end, y: long } = letters
   const limits = plateLimits(part, feature)
   if (view === 'face') return [{ head: `Flat within ${formatMm(limits.face)}`, body: `The face can bow, dip or ripple between two flat planes this far apart.${thicknessWords(part)}`, about: 'face' }]
   if (view === 'sides') {
-    return [{
-      head: `Square within ${formatMm(Math.max(limits.long, limits.end))}`,
-      body: `Each side stays between two flat planes this far apart, square to ${face}. Those of ${end} are square to ${long} as well.`, about: 'sides',
-    }]
+    return [sidesNote(limits, letters)]
   }
 
   const frames = controlsOn(part, feature)

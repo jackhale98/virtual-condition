@@ -1,0 +1,56 @@
+id: p11-room-to-drill
+title: Room to drill
+standard: ASME-Y14.5-2018
+teaches: [zero-at-mmc, bonus, mmc]
+brief: The shop drills these holes close to 10.2, and this drawing scraps most of them. You may change the hole size too, but no dowel may have more than 0.7 of play.
+
+parts:
+  base:
+    use: plate-with-pins
+    layout: { rect: [80, 80] }
+    pins:
+      called: dowel
+      size: [9.8, 10.0]
+      count: 4
+      controls: { position: { value: 0.1, modifier: M, datums: [A] } }
+  cover:
+    use: plate-with-holes
+    layout: { rect: [80, 80] }
+    holes:
+      # Where the drawing starts, which is the size in puzzle 8.
+      size: [10.3, 10.5]
+
+player:
+  part: cover
+  feature: holes
+  tools: [position, perpendicularity]
+  sets_size: true
+
+must_hold:
+  - assembles: [base, cover]
+  - max_clearance: { parts: [base, cover], limit: 0.7 }
+
+# Simulated covers used for the score, from a drill that cuts close to 10.2 and places its holes well.
+# An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm, for each hole axis.
+batch: { kind: cylinders, seed: 11, size: [10.1, 10.35], location_spread: 0.025, tilt_spread: 0.005 }
+
+reference: { count: 4, size: [10.1, 10.5], position: { value: 0, modifier: M, datums: [A] } }
+
+# margin is on diameter, and is the smaller of two: how much smaller the holes could be and still fit,
+# and how much larger they could be before a dowel has too much play.
+expect:
+  - { answer: { count: 4, position: { value: 0.2, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 4, size: [10.2, 10.5], position: { value: 0.1, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 4, size: [10.1, 10.6], position: { value: 0, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { count: 4, size: [10, 10.5], position: { value: 0, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { count: 4, size: [10.1, 10.5], position: { value: 0.05, modifier: M, datums: [A] } }, outcome: jams, margin: -0.05 }
+  - { answer: { count: 4, size: [10.1, 10.5], position: { value: 0, modifier: L, datums: [A] } }, outcome: jams, margin: -0.4 }
+  - { answer: { count: 4, size: [10.1, 10.5], position: { value: 0, datums: [A] } }, outcome: sent-back, rule: zero-needs-modifier }
+  - { answer: { count: 4, size: [10.5, 10.1], position: { value: 0, modifier: M, datums: [A] } }, outcome: sent-back, rule: size-limits-in-order }
+  - { answer: { size: [10.1, 10.5], position: { value: 0, modifier: M, datums: [A] } }, outcome: sent-back, rule: count-matches }
+
+hints:
+  - A hole of 10.15 that is almost exactly in place would drop on. Does the drawing accept it?
+  - The dowels need a clear ⌀10.1. Size and position share what is left. Who should decide how, you or the drill?
+  - At MMC, a hole earns extra tolerance as it gets larger. Could it earn all of its tolerance that way?

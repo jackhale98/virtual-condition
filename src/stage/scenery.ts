@@ -1,12 +1,12 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec2 } from '../engine'
+import type { ShownCylinder } from './exaggerate'
 import { type Tint, wash } from './ink'
-import { band, type Cut, frame, rim, slab, type Solid, wires } from './solids'
+import { band, type Cut, frame, rim, rod, slab, type Solid, wires } from './solids'
+import { HOME, RIGHT } from './view'
 
-/** The usual view: 28 degrees above the bench, from the front right. */
-export const HOME = { azimuth: -0.944, elevation: 0.492 }
-/** To the right in that view, along the bench. */
-export const RIGHT: Vec2 = [-Math.sin(HOME.azimuth), Math.cos(HOME.azimuth)]
+export { HOME, RIGHT }
 /** Far enough that a part slid aside is out of sight. */
 const ASIDE = 330
 
@@ -27,6 +27,25 @@ export function paintShell({ outer, inner, closed }: Shell, z0: number, height: 
 /** Paints the lowest and the highest the top of a plate may be, as two thin frames around it. */
 export function paintLimits(outline: readonly Vec2[], middle: number, half: number, paint: Paint): void {
   for (const z of [middle - half, middle + half]) paint(wires(rim(outline, z, true), 0.9), 'line')
+}
+
+/** A center line through both ends of a hole: long and short dashes, carried well past the faces. */
+export function axisLine({ top, bottom }: ShownCylinder, lift: number, depth: number, width = 0.28): THREE.BufferGeometry {
+  const at = (z: number): [number, number, number] => {
+    const u = z / depth
+    return [bottom[0] + (top[0] - bottom[0]) * u, bottom[1] + (top[1] - bottom[1]) * u, lift + z]
+  }
+  const dashes: THREE.BufferGeometry[] = []
+  for (let z = -14; z < depth + 24; z += 21) dashes.push(rod(at(z), at(z + 13), width), rod(at(z + 15.5), at(z + 18.5), width))
+  return mergeGeometries(dashes)
+}
+
+/** Paints where an axis must stay: a pin, or a wide slot where the zone is only two planes. `short` keeps it inside the part, which is as far as it applies. */
+export function paintPin({ at: [x, y], radius, shape, short }: { at: Vec2; radius: number; shape: 'round' | 'one-way'; short: boolean }, lift: number, depth: number, paint: Paint): void {
+  const least = Math.max(0.25, radius)
+  const [from, height] = short ? [lift, depth + 2.5] : [lift - 9, depth + 9 + 28]
+  if (shape === 'round') paint(new THREE.CylinderGeometry(least, least, height, 48).rotateX(Math.PI / 2).translate(x, y, from + height / 2))
+  else paint(new THREE.BoxGeometry(2 * least, 34, height).translate(x, y, from + height / 2))
 }
 
 /** One kind of part on the bench, with whatever it meets. `T` says how everything stands at one moment. */

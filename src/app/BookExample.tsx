@@ -4,6 +4,7 @@ import { CalloutPicture } from '../drawing/CalloutPicture'
 import { ModifierIcon } from '../drawing/symbols'
 import type { Page } from '../handbook/schema'
 import type { Director } from './acts/director'
+import { boreDirector } from './acts/bore-bench'
 import { edgeDirector } from './acts/edge-bench'
 import { exampleFor } from './acts/example'
 import { holesDirector } from './acts/holes-bench'
@@ -39,6 +40,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
       </div>
       {scene.kind === 'holes' ? <Picture scene={scene} director={holesDirector} calm={calm} />
         : scene.kind === 'edge' ? <Picture scene={scene} director={edgeDirector} calm={calm} />
+        : scene.kind === 'bore' ? <Picture scene={scene} director={boreDirector} calm={calm} />
         : scene.kind === 'shaft' ? <Picture scene={scene} director={shaftDirector} calm={calm} />
         : <Picture scene={scene} director={pinDirector} calm={calm} />}
       <Rule key={key} {...rule} readout={<span className="reading" aria-hidden="true">{readout}</span>} onChange={(to) => { setState({ value: to, modifier }) }} />

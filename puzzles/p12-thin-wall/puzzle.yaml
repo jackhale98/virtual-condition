@@ -1,0 +1,43 @@
+id: p12-thin-wall
+title: Thin wall
+standard: ASME-Y14.5-2018
+teaches: [lmc, position, bonus]
+brief: Oil under pressure runs through this bore. The wall around it must be at least 3.6 thick, on every nozzle you accept.
+
+parts:
+  nozzle:
+    use: boss-with-bore
+    boss: { size: [22, 22.2] }
+    bore:
+      size: [14, 14.2]
+
+player:
+  part: nozzle
+  feature: bore
+  tools: [position, concentricity]
+
+must_hold:
+  - min_wall: { part: nozzle, outer: boss, feature: bore, limit: 3.6 }
+
+# Simulated nozzles used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 12, size: [14, 14.2], location_spread: 0.17, tilt_spread: 0.02 }
+
+reference: { position: { value: 0.6, modifier: L, datums: [A] } }
+
+# margin is how much thinner the wall could be. Negative means it is too thin.
+expect:
+  - { answer: { position: { value: 0.601, modifier: L, datums: [A] } }, outcome: jams, margin: -0.0005 }
+  - { answer: { position: { value: 0.8, modifier: L, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { position: { value: 0.6, modifier: M, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { position: { value: 0.4, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { position: { value: 0.6, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { position: { value: 0.6, modifier: L, datums: [B] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.6, modifier: L, datums: [] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.6, modifier: L, datums: [{ letter: A, boundary: L }] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: { concentricity: { value: 0.6, datums: [A] } }, outcome: sent-back, rule: removed-in-2018 }
+
+hints:
+  - Which feature is on the other side of the wall? The bore should be measured from that.
+  - The wall is thinnest with the smallest boss and the largest bore. How far off may the bore be then?
+  - A smaller bore leaves more wall. Should it be allowed further off than a large one?

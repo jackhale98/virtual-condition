@@ -29,3 +29,38 @@ export const toBench = async (page: Page) => {
 
 export const send = (page: Page) => page.getByRole('button', { name: 'Send to the shop' }).click()
 export const note = (page: Page) => page.getByRole('status').filter({ has: page.getByRole('heading') })
+
+export type PositionFrame = {
+  /** The hole count, for a feature that is a pattern. */
+  count?: string
+  /** Smallest and largest, for a puzzle where the player sets the size. */
+  size?: [string, string]
+  value: string
+  diameter?: boolean
+  modifier?: 'M' | 'L'
+  datums?: string[]
+  on?: RegExp
+}
+
+/** Draws a position frame the way a player does, one box at a time. */
+export async function drawPosition(page: Page, { count, size, value, diameter = true, modifier, datums = ['A'], on = /^Size dimension/ }: PositionFrame) {
+  await toDrawing(page)
+  if (count) await page.getByLabel(/^How many holes/).fill(count)
+  if (size) {
+    await page.getByRole('button', { name: 'Size', exact: true }).click()
+    await page.getByLabel('Smallest size allowed').first().fill(size[0])
+    await page.getByLabel('Largest size allowed').first().fill(size[1])
+  }
+  await page.getByRole('button', { name: 'Position', exact: true }).click()
+  await page.getByRole('button', { name: on }).click()
+  await page.getByLabel('Position tolerance in mm').fill(value)
+  if (diameter) await page.getByRole('button', { name: 'Diameter symbol' }).click()
+  if (modifier) {
+    await page.getByRole('button', { name: /^Material condition/ }).click()
+    await page.getByRole('menuitemradio', { name: modifier === 'M' ? 'At MMC' : 'At LMC' }).click()
+  }
+  for (const letter of datums) {
+    await page.getByRole('button', { name: 'Add a datum' }).click()
+    await page.getByRole('menuitem', { name: letter, exact: true }).click()
+  }
+}

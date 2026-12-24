@@ -1,8 +1,9 @@
 import { parse } from 'yaml'
 import type { BatchSpec, Characteristic, Control, Part, Problem, Requirement, Segment } from '../engine'
+import { bossWithBore, housingWithBore } from '../parts/bores'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { shaftInBearings } from '../parts/shafts'
-import { type Answer, puzzleFile, type PuzzleFile } from './schema'
+import { type Answer, framesOf, puzzleFile, type PuzzleFile } from './schema'
 
 export type Puzzle = Pick<PuzzleFile, 'id' | 'title' | 'teaches' | 'brief' | 'player' | 'reference' | 'expect' | 'hints'> & {
   problem: Problem
@@ -20,12 +21,9 @@ export function usualForm(characteristic: Characteristic): { diameter: boolean; 
 }
 
 export function toControls(answer: Answer, feature: string): Control[] {
-  const { count, ...frames } = answer
   // The frame that places a feature goes above the one that only refines it.
-  const inOrder = Object.entries(frames).sort(([a], [b]) => Number(b === 'position') - Number(a === 'position'))
-  return inOrder.flatMap(([name, frame]) => {
-    if (!frame) return []
-    const characteristic = name as keyof typeof frames
+  const inOrder = framesOf(answer).sort(([a], [b]) => Number(b === 'position') - Number(a === 'position'))
+  return inOrder.map(([characteristic, frame]) => {
     const usual = usualForm(characteristic)
     const { attach = usual.attach, diameter = usual.diameter, modifier, unequal, value, datums } = frame
     const segment: Segment = {
@@ -33,7 +31,7 @@ export function toControls(answer: Answer, feature: string): Control[] {
       ...(modifier !== undefined && { modifier }),
       ...(unequal !== undefined && { unequal }),
     }
-    return [{ id: `${name}-${feature}`, characteristic, target: { feature, attach }, segments: [segment], composite: false }]
+    return { id: `${characteristic}-${feature}`, characteristic, target: { feature, attach }, segments: [segment], composite: false }
   })
 }
 
@@ -50,6 +48,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
     }
     case 'plate-with-curved-edge':
       return plateWithCurvedEdge({ id, ...spec.layout, controls: toControls(spec.edge.controls ?? {}, 'edge') })
+    case 'housing-with-bore':
+      return housingWithBore({ id, ...spec.layout, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
+    case 'boss-with-bore':
+      return bossWithBore({ id, boss: spec.boss.size, bore: spec.bore.size, controls: toControls(spec.bore.controls ?? {}, 'bore') })
     case 'shaft-in-bearings':
       return shaftInBearings({ id, size: spec.roller.size, controls: toControls(spec.roller.controls ?? {}, 'roller') })
   }
@@ -57,6 +59,10 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
 
 function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
+  if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
+  if ('max_clearance' in spec) return { type: 'max-clearance', ...spec.max_clearance }
+  if ('max_offset' in spec) return { type: 'max-offset', ...spec.max_offset }
+  if ('min_wall' in spec) return { type: 'min-wall', ...spec.min_wall }
   if ('max_step' in spec) return { type: 'max-step', ...spec.max_step }
   return { type: 'max-fim', ...spec.max_fim }
 }
@@ -74,11 +80,11 @@ function toBatch(spec: PuzzleFile['batch']): BatchSpec {
 }
 
 function withAnswer(part: Part, featureId: string, answer: Answer): Part {
-  const { count } = answer
+  const { count, size } = answer
   return {
     ...part,
     features: part.features.map((f) =>
-      f.id === featureId && f.kind === 'cylinders' && count !== undefined ? { ...f, statedCount: count } : f),
+      f.id === featureId && f.kind === 'cylinders' ? { ...f, ...(count !== undefined && { statedCount: count }), ...(size && { size }) } : f),
     controls: [...part.controls.filter((c) => c.target.feature !== featureId), ...toControls(answer, featureId)],
   }
 }
@@ -99,8 +105,8 @@ export function loadPuzzle(text: string): Puzzle {
   const player = { part: file.player.part, feature: file.player.feature }
   const pin = Object.values(file.parts).flatMap((p) => (p.use === 'plate-with-pins' ? [p.pins.called] : []))[0]
   const other = parts.find((p) => p.id !== player.part)?.id.replaceAll('-', ' ')
-  // Nothing on a drawing meets a surface that turns, so it goes by what it runs against.
-  const against = file.must_hold.flatMap((r) => ('max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
+  // Some parts meet nothing that has a drawing, so those go by what they work with.
+  const against = file.must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
   const mate = pin ?? other ?? against ?? 'pin'
   return {
     ...file,
@@ -126,4 +132,4 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'max-step': true, 'max-fim': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'max-step': true, 'max-fim': true }

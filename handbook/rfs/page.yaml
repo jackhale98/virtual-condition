@@ -1,0 +1,25 @@
+id: rfs
+title: Regardless of feature size
+order: 5
+symbol: { text: RFS }
+short: What a frame means with no Ⓜ or Ⓛ in it
+says: >-
+  With no modifier after the tolerance, the zone has the same width whatever size the feature is made. This is
+  called regardless of feature size, or RFS. Since 1994 it needs no symbol, because it is what a frame means
+  when nothing else is written.
+example:
+  bore: { part: housing, size: [30, 30.05] }
+  callout: { position: { value: 0.15, datums: [A, B, C] } }
+  slide: size
+  modifiers: true
+  try: Slide the bore size with no modifier, and the blue zone keeps its width. Then choose Ⓜ and slide again. The zone now grows with the bore.
+use:
+  - Use it when the feature centers something at any size, such as a bearing, a press fit or a chuck.
+  - Use it when balance, sealing or running true matters. None of these gets easier because a hole came out larger.
+  - Check such a feature with a measurement. No single fixed pin can stand in for a zone that ignores size.
+mixed_up:
+  - with: A tighter tolerance
+    but: The stated value is the same. What is missing is the bonus, so a fixed pin cannot check it.
+  - with: RMB
+    but: That is the same idea for a datum letter. The datum is then found from the real feature, at whatever size it is.
+see: [mmc, bonus]

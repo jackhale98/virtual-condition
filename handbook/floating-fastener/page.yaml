@@ -1,0 +1,26 @@
+id: floating-fastener
+title: Floating fastener
+order: 8
+symbol: { text: H−F }
+short: Loose bolts through clearance holes in both parts
+says: >-
+  A bolt that passes through clearance holes in both parts is held by neither, so it can move to wherever they leave it room.
+  Each part may then use the whole clearance as its position tolerance: the smallest hole less the largest bolt,
+  often written T = H − F.
+example:
+  plate: [124, 84]
+  holes: { at: [[-32, 0], [32, 0]], size: [6.4, 6.6] }
+  callout: { count: 2, position: { value: 0.3, modifier: M, datums: [A] } }
+  bolt: 6
+  slide: value
+  try: Slide the tolerance up. The two plates are off opposite ways. The opening between them reaches the size of the bolt when the tolerance reaches the clearance.
+use:
+  - Give the result to each part. It is not a total to be shared out between them.
+  - Add Ⓜ, because a larger hole gives the bolt more room to move.
+  - If one part must have less, the other may have as much more.
+mixed_up:
+  - with: A fixed fastener
+    but: A screw in a tapped hole, or a pressed-in pin, cannot move over. There the two parts do have to share the clearance.
+  - with: The nominal hole size
+    but: Use the smallest hole and the largest bolt. The usual sizes would promise room that the worst parts do not have.
+see: [position, mmc]

@@ -6,15 +6,17 @@ import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import { clearance } from '../../src/stage/exaggerate'
 import { HEIGHTS, makeTimeline } from '../../src/stage/timeline'
 
-const puzzle = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles/p08-dowel-cover/puzzle.yaml'), 'utf8'))
-const judge = createJudge(puzzle.problem)
+const open = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${id}/puzzle.yaml`), 'utf8'))
+const puzzle = open('p08-dowel-cover')
 const pins = requireFeature(puzzle.problem.reference, 'holes', 'cylinders')
 
-function play(position: { value: number; modifier?: 'M' | 'L' }) {
-  const drawing = answerToPart(puzzle, { count: 4, position: { datums: [{ letter: 'A' }], ...position } })
-  const verdict = judge(drawing)
-  if (verdict.worst?.type !== 'assembles') throw new Error('Expected a worst pair')
-  const line = makeTimeline({ steps: releaseSteps(drawing, 'holes', verdict), worst: verdict.worst, centers: pins.centers, factor: 20, reference: 10 })
+type Position = { value: number; modifier?: 'M' | 'L' }
+function play(position: Position, from = puzzle, size?: { min: number; max: number }) {
+  const drawing = answerToPart(from, { count: 4, ...(size && { size }), position: { datums: [{ letter: 'A' }], ...position } })
+  const verdict = createJudge(from.problem)(drawing)
+  const { worst } = verdict
+  if (worst?.type !== 'assembles' && worst?.type !== 'bolts-through' && worst?.type !== 'max-clearance') throw new Error('Expected a worst pair')
+  const line = makeTimeline({ steps: releaseSteps(drawing, 'holes', verdict), worst, centers: pins.centers, factor: 20, reference: worst.type === 'bolts-through' ? 8 : 10 })
   const poses = Array.from({ length: 1001 }, (_, i) => line.poseAt((i / 1000) * line.duration))
   return { line, poses, verdict }
 }
@@ -77,5 +79,42 @@ describe.each(cases)('release animation: %s', (_name, position) => {
       expect(before.cover.aside).toBeGreaterThan(0.98)
       expect(pose.cover.aside).toBeLessThan(-0.98)
     })
+  })
+})
+
+const bolted = open('p09-bolted-plates')
+describe.each([['solved', { value: 0.5, modifier: 'M' }], ['jams', { value: 0.6, modifier: 'M' }], ['wasteful', { value: 0.25, modifier: 'M' }]] as const)('bolts through two plates: %s', (_name, position) => {
+  const { line, poses, verdict } = play(position, bolted)
+
+  it('keeps every bolt inside its hole in the lower plate, all the way through', () => {
+    for (const { base } of poses) base.pins.forEach((p, i) => { expect(clearance(p, base.holes?.[i] ?? p)).toBeGreaterThanOrEqual(-1e-6) })
+  })
+
+  it('lowers the upper plate only as far as the bolts let it', () => {
+    const over = poses.filter((p) => Math.abs(p.base.aside) < 0.7 && Math.abs(p.cover.aside) < 0.7)
+    expect(Math.min(...over.map((p) => p.cover.lift))).toBeCloseTo(verdict.outcome === 'jams' ? HEIGHTS.pinTop : HEIGHTS.base, 9)
+    for (const { base, cover } of over) {
+      if (cover.lift >= HEIGHTS.pinTop - 1e-9) continue
+      expect(Math.min(...cover.holes.map((h, i) => clearance(base.pins[i] ?? h, h)))).toBeGreaterThanOrEqual(-1e-6)
+    }
+  })
+
+  it('moves the bolts smoothly', () => {
+    const at = (i: number) => poses[i]?.base.pins[0]?.top ?? [0, 0]
+    poses.slice(1).forEach((_p, i) => { expect(Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1])).toBeLessThan(0.5) })
+    expect(line.stops.at(-1)?.step.kind).toBe(verdict.outcome === 'wasteful' ? 'scrap' : 'section')
+  })
+})
+
+describe('too much play', () => {
+  const { line, poses } = play({ value: 0, modifier: 'M' }, open('p11-room-to-drill'), { min: 10.1, max: 10.6 })
+  it('slides the cover until it touches on both sides, and never through a dowel', () => {
+    expect(line.stops.map((s) => s.step.kind)).toEqual(['seat', 'assemble', 'play', 'play-section'])
+    const gaps = poses.filter((p) => p.cover.lift === HEIGHTS.base && p.base.aside === 0).map((p) => clearance(p.base.pins[0] as never, p.cover.holes[0] as never))
+    expect(Math.min(...gaps)).toBeCloseTo(0, 3)
+    const shifts = poses.map((p) => p.cover.shift[0])
+    // The play is 0.8 on diameter: a 10.6 hole on a 9.8 dowel, drawn 20 times larger.
+    expect(Math.max(...shifts)).toBeCloseTo(8, 3)
+    expect(Math.min(...shifts)).toBeCloseTo(-8, 3)
   })
 })

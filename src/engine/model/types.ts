@@ -111,6 +111,14 @@ export type FimLimit = { over: 'any-one-section' | 'whole-surface'; limit: numbe
 
 export type Requirement =
   | { type: 'assembles'; parts: readonly [string, string] }
+  /** Loose bolts of this diameter go through both plates. Naming one part twice means both plates are made to its drawing. */
+  | { type: 'bolts-through'; parts: readonly [string, string]; bolt: number }
+  /** The most play, on diameter, between a pin on one part and its hole in the other. */
+  | { type: 'max-clearance'; parts: readonly [string, string]; limit: number }
+  /** How far the axis of a hole may be from true position, at either end. */
+  | { type: 'max-offset'; part: string; feature: string; limit: number }
+  /** The thinnest wall allowed between a hole and the outside surface around it. */
+  | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
   | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)
   | ({ type: 'max-fim'; part: string; feature: string } & FimLimit)
 

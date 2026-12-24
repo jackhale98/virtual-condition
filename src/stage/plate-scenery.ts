@@ -1,11 +1,10 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { SectionLine, Vec2 } from '../engine'
 import { makeCrate } from './bench'
 import { atTop, crescent, type ShownCylinder } from './exaggerate'
 import { wash } from './ink'
-import { type Paint, paintLimits, paintShell, PartMesh, type Scenery, slideAside, towardViewer } from './scenery'
-import { band, bow, type Cut, offsetOutline, pin, plate, rod, slab } from './solids'
+import { axisLine, type Paint, paintLimits, paintPin, paintShell, PartMesh, type Scenery, slideAside, towardViewer } from './scenery'
+import { band, bow, type Cut, offsetOutline, pin, plate, slab } from './solids'
 import { HEIGHTS, type Pose } from './timeline'
 
 /** What the current drawing allows, drawn over the example part. */
@@ -27,7 +26,18 @@ export type Body = { face: number; outline: number; top: number }
 
 export type PlateLook = { pose: Pose; bounds?: Bounds; body?: Body; section?: SectionLine; axes: boolean }
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** `bolted` means that the plate goes over a second one like itself, with loose bolts through both. */
+export type PlatePlan = { outline: readonly Vec2[]; centers: readonly Vec2[]; bolted?: boolean }
+
+/** Bolted plates are drawn thinner, so that the lower one and the bolt heads fit where a base would be. */
+export const coverHeight = ({ bolted }: Pick<PlatePlan, 'bolted'>): number => (bolted ? 10 : HEIGHTS.cover)
+
+/** A hexagon head, as wide as those on M8 bolts. */
+function boltHead([x, y]: Vec2, height: number, cut?: Cut) {
+  const corners = Array.from({ length: 6 }, (_, i): Vec2 => [x + 9.5 * Math.cos((i * Math.PI) / 3), y + 9.5 * Math.sin((i * Math.PI) / 3)])
+  const behind = !cut || corners.some(([cx, cy]) => (cx - cut.through[0]) * cut.toward[0] + (cy - cut.through[1]) * cut.toward[1] < -0.5)
+  return behind ? plate(corners, [], 0, height, cut) : undefined
+}
 
 /** A plate with holes, over a base with pins. */
 export class PlateScenery implements Scenery<PlateLook> {
@@ -41,7 +51,14 @@ export class PlateScenery implements Scenery<PlateLook> {
   private readonly crate = makeCrate()
   private readonly axes: THREE.Mesh[]
 
-  constructor(private readonly plan: { outline: readonly Vec2[]; centers: readonly Vec2[] }) {
+  private readonly heads: PartMesh[]
+  /** How thick the plate is drawn. */
+  private readonly thick: number
+
+  constructor(private readonly plan: PlatePlan) {
+    this.thick = coverHeight(plan)
+    this.heads = plan.bolted ? plan.centers.map(() => new PartMesh('#c9b48a')) : []
+    this.heads.forEach((h) => this.base.group.add(h.group))
     this.pins = plan.centers.map((_, i) => new PartMesh('#dbe3e4', 203 + 4 * (i % 12)))
     this.gaugePins = plan.centers.map(() => new PartMesh('#a7b094'))
     this.axes = plan.centers.map(() => new THREE.Mesh(new THREE.BufferGeometry(), wash('#2b1e16')))
@@ -63,15 +80,21 @@ export class PlateScenery implements Scenery<PlateLook> {
 
     const { holes, lift, shift, turn, tip } = pose.cover
     const { face, outline: out, top } = look.body ?? { face: 0, outline: 0, top: 0 }
-    const height = HEIGHTS.cover + top
+    const height = this.thick + top
     const edge = out ? offsetOutline(outline, Math.max(out, -this.roomInside(holes))) : outline
     const moved = edge.map(([x, y]): Vec2 => [x + shift[0] - turn * y, y + shift[1] + turn * x])
     this.cover.update([moved, holes, cut, face, height], () => (face ? bow(moved, holes, 0, height, face) : plate(moved, holes, 0, height, cut)))
     slideAside(this.cover.group, pose.cover.aside, lift + 4 * tip)
     this.cover.group.rotation.set(0.05 * tip, 0.03 * tip, 0.22 * tip)
 
-    this.base.update([outline, cut], () => plate(outline, [], 0, HEIGHTS.base, cut))
-    pose.base.pins.forEach((p, i) => this.pins[i]?.update([p, cut], () => pin(p.top, p.radius, HEIGHTS.base, HEIGHTS.pin, cut)))
+    const { pins, holes: under } = pose.base
+    // Bolts come up from below: a second plate like the first lies on their heads.
+    const from = under ? HEIGHTS.base - this.thick : 0
+    this.base.update([outline, under, cut], () => plate(outline, under ?? [], from, HEIGHTS.base - from, cut))
+    pins.forEach((p, i) => {
+      this.pins[i]?.update([p, cut], () => pin(p.top, p.radius, under ? from : HEIGHTS.base, HEIGHTS.pinTop - (under ? from : HEIGHTS.base), cut))
+      this.heads[i]?.update([p.top, cut], () => boltHead(p.top, from, cut))
+    })
     slideAside(this.base.group, pose.base.aside)
 
     this.gauge.update([outline], () => plate(outline, [], 0, HEIGHTS.base))
@@ -88,7 +111,7 @@ export class PlateScenery implements Scenery<PlateLook> {
       mesh.visible = look.axes && hole !== undefined
       if (!hole || !look.axes) return
       mesh.geometry.dispose()
-      mesh.geometry = this.axis(hole, lift)
+      mesh.geometry = axisLine(hole, lift, this.thick)
     })
     this.paintZones(look, cut, paint)
   }
@@ -100,30 +123,15 @@ export class PlateScenery implements Scenery<PlateLook> {
     return Math.max(0, Math.min(x ?? 0, y ?? 0) - 1)
   }
 
-  /** A center line through both ends of a hole: long and short dashes, carried well past the faces. */
-  private axis({ top, bottom }: ShownCylinder, lift: number): THREE.BufferGeometry {
-    const at = (z: number): [number, number, number] => {
-      const u = z / HEIGHTS.cover
-      return [mix(bottom[0], top[0], u), mix(bottom[1], top[1], u), lift + z]
-    }
-    const dashes: THREE.BufferGeometry[] = []
-    for (let z = -14; z < HEIGHTS.cover + 24; z += 21) dashes.push(rod(at(z), at(z + 13), 0.28), rod(at(z + 15.5), at(z + 18.5), 0.28))
-    return mergeGeometries(dashes)
-  }
-
   private paintZones({ pose, bounds }: PlateLook, cut: Cut | undefined, paint: Paint): void {
     const { lift } = pose.cover
     const { zone, clear } = bounds ?? {}
     for (const i of zone?.members ?? []) {
-      const [x, y] = this.plan.centers[i] as Vec2
-      const radius = Math.max(0.25, zone?.radius ?? 0)
-      const [from, height] = zone?.short ? [lift, HEIGHTS.cover + 2.5] : [lift - 9, HEIGHTS.cover + 9 + 28]
-      if (zone?.shape === 'round') paint(new THREE.CylinderGeometry(radius, radius, height, 48).rotateX(Math.PI / 2).translate(x, y, from + height / 2))
-      else paint(new THREE.BoxGeometry(2 * radius, 34, height).translate(x, y, from + height / 2))
+      if (zone) paintPin({ ...zone, at: this.plan.centers[i] as Vec2, short: zone.short ?? false }, lift, this.thick, paint)
     }
     for (const i of clear?.members ?? []) {
       const [x, y] = this.plan.centers[i] as Vec2
-      if (clear && clear.radius > 0) paint(new THREE.TorusGeometry(clear.radius, 0.42, 10, 80).translate(x, y, lift + HEIGHTS.cover + 0.6))
+      if (clear && clear.radius > 0) paint(new THREE.TorusGeometry(clear.radius, 0.42, 10, 80).translate(x, y, lift + this.thick + 0.6))
     }
     const { face, outline, top } = bounds ?? {}
     // Two thin planes, so that the bow of the face shows between them. 
@@ -131,9 +139,9 @@ export class PlateScenery implements Scenery<PlateLook> {
       const edge = offsetOutline(this.plan.outline, 1.6)
       for (const z of [lift - 0.7, lift + face]) paint(band(edge, offsetOutline(edge, -1.7), z, 0.7))
     }
-    if (top) paintLimits(offsetOutline(this.plan.outline, 1.5), lift + HEIGHTS.cover, top, paint)
+    if (top) paintLimits(offsetOutline(this.plan.outline, 1.5), lift + this.thick, top, paint)
     // A profile tolerance holds the whole surface, so its zone stands from the seating face to the top.
-    if (outline) paintShell({ outer: offsetOutline(this.plan.outline, outline.outside), inner: offsetOutline(this.plan.outline, -outline.inside), closed: true }, lift, HEIGHTS.cover, paint)
+    if (outline) paintShell({ outer: offsetOutline(this.plan.outline, outline.outside), inner: offsetOutline(this.plan.outline, -outline.inside), closed: true }, lift, this.thick, paint)
     if (pose.mark > 0) {
       const grow = 1 + 0.02 * pose.mark
       paint(slab(this.plan.outline.map(([x, y]): Vec2 => [x * grow, y * grow]), HEIGHTS.base - 0.7, 1.4))
@@ -144,7 +152,7 @@ export class PlateScenery implements Scenery<PlateLook> {
       pose.cover.holes.forEach((hole, i) => {
         const base = pose.base.pins[i]
         const points = base ? crescent(atTop(base), atTop(hole)) : []
-        if (points.length) paint(slab(points, lift, HEIGHTS.cover * pose.clash + 0.5, near), 'clash')
+        if (points.length) paint(slab(points, lift, this.thick * pose.clash + 0.5, near), 'clash')
       })
     }
   }

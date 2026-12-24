@@ -13,8 +13,15 @@ type HoleView = {
   /** The dowel or gauge pin in the hole. */
   pin?: Circle | undefined
   gauge?: boolean
-  zone?: { radius: number; stated: number; shape: 'round' | 'one-way' } | undefined
+  /** The hole in the plate below, when bolts go through both. */
+  under?: Circle
+  /** `at` is only given where the zone itself is loose, and so is not around the true position. */
+  zone?: { at?: Vec2; radius: number; stated: number; shape: 'round' | 'one-way' } | undefined
   clear?: number | undefined
+  /** The outside of the part, where only a wall of metal is left around the hole. */
+  outside?: Circle | undefined
+  /** The circle that the hole must stay inside, so that enough metal is left. */
+  keep?: Circle | undefined
 }
 
 type EdgeView = {
@@ -57,15 +64,20 @@ const REACH = 13.5
 const path = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}`
 const outline = (points: readonly Vec2[]) => `${path(points)}Z`
 
-function HoleGlass({ center: [cx, cy], hole, far, pin, gauge, zone, clear }: LensView & HoleView) {
-  const clash = pin ? crescent(pin, hole) : []
+function HoleGlass({ center: [cx, cy], hole, far, pin, gauge, under, zone, clear, outside, keep }: LensView & HoleView) {
+  const clash = pin ? crescent(pin, hole) : keep ? crescent(hole, keep) : []
+  const [zx, zy] = zone?.at ?? [cx, cy]
   return (
     <>
+      {outside && <rect x={cx - 40} y={-cy - 40} width={80} height={80} className="bare" />}
+      {outside && <circle cx={outside.at[0]} cy={-outside.at[1]} r={outside.radius} className="metal" />}
+      {keep && outside && <path d={round(outside.at, outside.radius) + round(keep.at, keep.radius)} fillRule="evenodd" className="zone" />}
       <circle cx={hole.at[0]} cy={-hole.at[1]} r={hole.radius} className="wall" />
+      {under && <circle cx={under.at[0]} cy={-under.at[1]} r={under.radius} className="far" />}
       {pin && <circle cx={pin.at[0]} cy={-pin.at[1]} r={pin.radius} className={gauge ? 'dowel gauge' : 'dowel'} />}
-      {zone?.shape === 'round' && <circle cx={cx} cy={-cy} r={zone.radius} className="zone" />}
-      {zone?.shape === 'one-way' && <rect x={cx - zone.radius} y={-cy - 20} width={2 * zone.radius} height={40} className="zone" />}
-      {zone?.shape === 'round' && zone.stated < zone.radius - 1e-6 && <circle cx={cx} cy={-cy} r={zone.stated} className="stated" />}
+      {zone?.shape === 'round' && <circle cx={zx} cy={-zy} r={zone.radius} className="zone" />}
+      {zone?.shape === 'one-way' && <rect x={zx - zone.radius} y={-zy - 20} width={2 * zone.radius} height={40} className="zone" />}
+      {zone?.shape === 'round' && zone.stated < zone.radius - 1e-6 && <circle cx={zx} cy={-zy} r={zone.stated} className="stated" />}
       {clear !== undefined && clear > 0 && <circle cx={cx} cy={-cy} r={clear} className="clear" />}
       {clash.length > 0 && <path d={outline(clash)} className="clash" />}
       {far && <circle cx={far.at[0]} cy={-far.at[1]} r={far.radius} className="far" />}

@@ -4,12 +4,19 @@ import type { CylinderPattern, FeatureState, Part, Requirement } from '../model/
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
-import { runoutFrames } from './inspect'
+import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
+import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
+import { axisControls, runoutFrames } from './inspect'
+import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
 
 export type WorstCase =
   | ({ type: 'assembles' } & WorstPair)
+  | ({ type: 'bolts-through' } & WorstBolts)
+  | ({ type: 'max-clearance' } & WorstPlay)
+  | ({ type: 'max-offset' } & WorstOffset)
+  | ({ type: 'min-wall' } & WorstWall)
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
 
@@ -33,7 +40,56 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
     throw new Error(`"${requirement.type}" cannot be checked on a ${state.kind} feature`)
   }
 
+  const bore = (partId: string, feature: string) => ({ feature: requireFeature(part(partId), feature, 'cylinders'), frames: axisControls(part(partId), feature) })
+
   switch (requirement.type) {
+    case 'bolts-through': {
+      const [first, second] = requirement.parts.map((id) => {
+        const feature = patternOn(part(id))
+        return { feature, frame: onlySegment(part(id), feature.id, 'position') }
+      }) as [BoltedPair['first'], BoltedPair['second']]
+      const pair = { first, second, bolt: requirement.bolt }
+      const gauge = boltGauge(second, requirement.bolt)
+      return {
+        closedForm: () => boltsClosedForm(pair),
+        search: () => ({ type: 'bolts-through', ...searchBolts(pair) }),
+        works: (state) => state.kind === 'cylinders'
+          ? state.cylinders.every((c) => c.size >= requirement.bolt - EPSILON) && passesGauge(first.feature.centers, state.cylinders, gauge)
+          : wrongState(state),
+      }
+    }
+    case 'max-clearance': {
+      const { limit } = requirement
+      const { pin, hole } = pinAndHole(requirement.parts.map((id) => patternOn(part(id))))
+      return {
+        closedForm: () => clearanceClosedForm({ pin, hole }, limit),
+        search: () => ({ type: 'max-clearance', ...searchClearance({ pin, hole }, limit) }),
+        works: (state) => state.kind === 'cylinders' ? state.cylinders.every((c) => c.size - pin.size.min <= limit + EPSILON) : wrongState(state),
+      }
+    }
+    case 'max-offset': {
+      const { limit } = requirement
+      const located = bore(requirement.part, requirement.feature)
+      return {
+        closedForm: () => offsetClosedForm(located, limit),
+        search: () => ({ type: 'max-offset', ...searchOffset(located, limit) }),
+        works: (state) => state.kind === 'cylinders'
+          ? state.cylinders.every(({ ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= limit + EPSILON))
+          : wrongState(state),
+      }
+    }
+    case 'min-wall': {
+      const { limit } = requirement
+      const outer = requireFeature(part(requirement.part), requirement.outer, 'cylinders')
+      const located = { ...bore(requirement.part, requirement.feature), outer }
+      return {
+        closedForm: () => wallClosedForm(located, limit),
+        search: () => ({ type: 'min-wall', ...searchWall(located, limit) }),
+        works: (state) => state.kind === 'cylinders'
+          ? state.cylinders.every((c) => wallAround(outer.size.min, c) >= limit - EPSILON)
+          : wrongState(state),
+      }
+    }
     case 'assembles': {
       const pair = pairFor(requirement.parts.map(part))
       const gauge = featureBounds(pair.pin, pair.pinFrame).outer.diameter
@@ -73,14 +129,20 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
   }
 }
 
-function pairFor(parts: Part[]): Pair {
-  const sides = parts.map((part) => {
-    const found = part.features.filter((f): f is CylinderPattern => f.kind === 'cylinders')
-    if (found.length !== 1 || !found[0]) throw new Error(`Expected one cylinder pattern on ${part.id}`)
-    return { feature: found[0], frame: onlySegment(part, found[0].id, 'position') }
-  })
-  const pin = sides.find((s) => s.feature.material === 'external')
-  const hole = sides.find((s) => s.feature.material === 'internal')
+function patternOn(part: Part): CylinderPattern {
+  const found = part.features.filter((f): f is CylinderPattern => f.kind === 'cylinders')
+  if (found.length !== 1 || !found[0]) throw new Error(`Expected one cylinder pattern on ${part.id}`)
+  return found[0]
+}
+
+function pinAndHole(sides: readonly CylinderPattern[]): { pin: CylinderPattern; hole: CylinderPattern } {
+  const [pin, hole] = [sides.find((s) => s.material === 'external'), sides.find((s) => s.material === 'internal')]
   if (!pin || !hole) throw new Error('An assembly needs pins on one part and holes on the other')
-  return { pin: pin.feature, pinFrame: pin.frame, hole: hole.feature, holeFrame: hole.frame }
+  return { pin, hole }
+}
+
+function pairFor(parts: Part[]): Pair {
+  const { pin, hole } = pinAndHole(parts.map(patternOn))
+  const frameOf = (feature: CylinderPattern) => onlySegment(parts.find((p) => p.features.includes(feature)) as Part, feature.id, 'position')
+  return { pin, pinFrame: frameOf(pin), hole, holeFrame: frameOf(hole) }
 }

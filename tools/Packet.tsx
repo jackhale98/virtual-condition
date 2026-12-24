@@ -88,7 +88,8 @@ function Approve({ path, content }: { path: string; content: string }) {
 const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(example.pin.size.min)} to ⌀${formatMm(example.pin.size.max)} pin` : 'edge' in example
   ? `a ${example.edge.size.map(formatMm).join(' × ')} plate with an R${formatMm(example.edge.radius)} corner`
   : 'shaft' in example ? `a ⌀${formatMm(example.shaft.size.min)} to ⌀${formatMm(example.shaft.size.max)} surface between two journals`
-  : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes`)
+  : 'bore' in example ? `a ⌀${formatMm(example.bore.size.min)} to ⌀${formatMm(example.bore.size.max)} bore in a ${example.bore.part === 'boss' ? `⌀${formatMm(example.bore.boss.min)} to ⌀${formatMm(example.bore.boss.max)} boss` : 'housing'}`
+  : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes${example.bolt ? `, with M${formatMm(example.bolt)} bolts through two of these plates` : ''}`)
 
 function Pages({ pages }: { pages: readonly ReviewedPage[] }) {
   return pages.map(({ page, review, content }) => {

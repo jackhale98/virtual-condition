@@ -1,19 +1,33 @@
 import { parse } from 'yaml'
 import type { Part } from '../engine'
+import { bossWithBore, housingWithBore } from '../parts/bores'
 import { loosePin } from '../parts/pins'
 import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
-import { type EdgeExample, type HolesExample, page, type Page, type ShaftExample } from './schema'
+import type { Answer } from '../puzzle/schema'
+import { type BoreExample, type EdgeExample, type HolesExample, page, type Page, type ShaftExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
 
-/** The plate with holes on a page, with its callout as written unless something in it is changed. */
-export function holesPlate(example: HolesExample, change: { count?: number; modifier?: 'M' | 'L' | undefined } = {}): Part {
-  const { position, ...rest } = example.callout
+/** A callout with another modifier or another value in its position frame. */
+function withModifier({ position, ...rest }: Answer, change: { value?: number; modifier?: 'M' | 'L' | undefined }): Answer {
   const modifier = 'modifier' in change ? change.modifier : position?.modifier
-  const callout = { ...rest, ...(position && { position: { ...position, modifier } }) }
+  return { ...rest, ...(position && { position: { ...position, modifier, ...(change.value !== undefined && { value: change.value }) } }) }
+}
+
+/** The part with one bore on a page. */
+export function boredPart({ bore, callout }: BoreExample, change: { modifier?: 'M' | 'L' | undefined } = {}): Part {
+  const controls = toControls(withModifier(callout, change), 'bore')
+  return bore.part === 'housing'
+    ? housingWithBore({ id: 'housing', size: [90, 70], at: [50, 40], bore: bore.size, controls })
+    : bossWithBore({ id: 'nozzle', boss: bore.boss, bore: bore.size, controls })
+}
+
+/** The plate with holes on a page, with its callout as written unless something in it is changed. */
+export function holesPlate(example: HolesExample, change: { count?: number; value?: number; modifier?: 'M' | 'L' | undefined } = {}): Part {
+  const callout = withModifier(example.callout, change)
   return plateWithHolesAt({
     id: 'plate', at: example.holes.at, edge: example.plate, size: example.holes.size,
     statedCount: change.count ?? example.callout.count ?? 1, controls: toControls(callout, 'holes'),
@@ -40,6 +54,7 @@ export function turnedShaft(example: ShaftExample, runout?: 'circular-runout' | 
 /** The part on a page, exactly as written, and the feature on it that the page is about. */
 export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
   'pin' in example ? { part: loosePin(example.pin.size), feature: 'pin' }
+    : 'bore' in example ? { part: boredPart(example), feature: 'bore' }
     : 'edge' in example ? { part: edgePlate(example), feature: 'edge' }
     : 'shaft' in example ? { part: turnedShaft(example), feature: 'roller' }
     : { part: holesPlate(example), feature: 'holes' }

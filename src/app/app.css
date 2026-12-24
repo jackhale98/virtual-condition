@@ -27,6 +27,16 @@ a { color: inherit; }
 .paper { position: absolute; }
 .wide .paper { left: 24px; top: 18px; bottom: 22px; width: min(540px, 45vw); }
 
+/* A low laptop screen gives what it can to the drawing. */
+@media (max-height: 820px) {
+  .puzzle.wide { grid-template-rows: 52px minmax(0, 1fr) auto; }
+  .wide .paper { top: 12px; bottom: 14px; }
+  .wide .page-top { padding-top: 6px; }
+  .wide .panel { padding: 4px 14px 10px; gap: 7px; }
+  .wide .rail.bottom { padding: 10px 24px 10px; }
+  .wide .header-slip { top: 48px; }
+}
+
 /* ---- slips of paper that open from the header ---- */
 .header-slip { position: absolute; right: 24px; top: 56px; width: min(380px, calc(100vw - 24px)); max-height: 60dvh; overflow: auto; background: var(--tag); color: var(--ink); padding: 18px 20px; box-shadow: 5px 6px 0 rgb(43 30 22 / 0.35); border: 1px solid var(--pencil); }
 .header-slip ol { padding-left: 1.3em; }
@@ -62,6 +72,10 @@ a { color: inherit; }
 .tool[aria-pressed='true'] { background: var(--blue); border-color: var(--blue); color: var(--white); }
 .tool.plain { border-color: transparent; margin-left: auto; padding: 0 9px; color: var(--pencil); text-decoration: underline; text-underline-offset: 3px; }
 .editor-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-height: 52px; }
+.size-sign { width: 26px; font-size: 1.45rem; line-height: 1; text-align: center; }
+.size-editor { display: flex; align-items: center; gap: 8px; min-height: 52px; color: var(--blue); font: 1.35rem var(--drawn); }
+.size-editor .entry { width: 92px; height: 48px; }
+.size-editor .entry input { border: 1.6px solid var(--blue); border-radius: 3px; font-size: 1.25rem; }
 .frame-empty { color: var(--pencil); border: 1.6px dashed var(--pencil); border-radius: 5px; min-height: 52px; padding: 0 18px; display: flex; align-items: center; }
 .entry { position: relative; display: inline-flex; }
 .entry input { width: 100%; height: 100%; text-align: center; background: var(--white); color: var(--blue); border: 0; font-family: var(--drawn); }
@@ -100,9 +114,10 @@ a { color: inherit; }
 /* ---- rules ---- */
 .rules { flex: 1; display: flex; align-items: flex-end; gap: clamp(20px, 3.4vw, 52px); min-width: 0; }
 .rule { flex: 1; min-width: 0; }
-.made { flex: 2; min-width: 0; display: flex; align-items: flex-end; gap: clamp(14px, 2.2vw, 34px); }
-.made-views { flex: none; display: grid; gap: 3px; }
-.made-views button { min-height: 44px; min-width: 92px; padding: 0 12px; text-align: left; border-left: 4px solid rgb(246 236 216 / 0.25); white-space: nowrap; }
+/* The views are a row over the rules they belong to, so the board stays low and the drawing gets the height. */
+.made { flex: 2; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px clamp(14px, 2.2vw, 34px); }
+.made-views { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px; }
+.made-views button { min-height: 44px; min-width: 72px; padding: 0 12px; text-align: left; border-bottom: 4px solid rgb(246 236 216 / 0.25); white-space: nowrap; }
 .made-views button:hover { background: rgb(246 236 216 / 0.1); }
 .made-views [aria-pressed='true'] { border-color: var(--brass); background: rgb(246 236 216 / 0.14); }
 .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
@@ -185,6 +200,7 @@ a { color: inherit; }
 .lens .clear { fill: none; stroke: var(--blue); stroke-width: 3.2; }
 .lens .clash { fill: var(--red); stroke: var(--red); stroke-width: 1; }
 .lens .bare { fill: #d9b988; stroke: none; }
+.lens .metal { fill: var(--steel); stroke: var(--ink); stroke-width: 2.4; }
 .lens .plate { fill: #fffdf6; stroke: var(--ink); stroke-width: 2.4; }
 .lens .housing { fill: #e7be70; stroke: none; }
 .lens .housing-line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 7 4; }
@@ -233,10 +249,8 @@ a { color: inherit; }
 .tall .rail.bottom { gap: 22px; padding: 14px 20px; }
 .tall .rules { gap: 22px; }
 .tall .rail.bottom { align-items: flex-end; }
-.tall .made { flex-wrap: wrap; gap: 8px 22px; }
-.tall .made-views { display: flex; flex-basis: 100%; }
-.tall .made-views button, .phone .made-views button { border-left: 0; border-bottom: 4px solid rgb(246 236 216 / 0.25); }
-.tall .made-views [aria-pressed='true'], .phone .made-views [aria-pressed='true'] { border-color: var(--brass); }
+.tall .made { gap: 8px 22px; }
+.tall .made-views button { min-width: 0; padding: 0 9px; }
 .tall .send { width: 172px; }
 .tall .brass { font-size: 1.2rem; }
 .tall .rail.top { gap: 0 14px; padding: 4px 20px 9px; flex-wrap: wrap; }
@@ -244,6 +258,8 @@ a { color: inherit; }
 .tall .rail.top .brief { order: 3; flex-basis: 100%; }
 .tall .header-slip { top: 52px; }
 .tall .release { gap: 14px; }
+/* On a narrow bar a step's name may take two lines. */
+.tall .step, .phone .step { white-space: normal; line-height: 1.05; }
 .tall .step, .tall .step[aria-current] { font-size: 0.9rem; }
 .tall .freedom { width: 84px; }
 
@@ -272,7 +288,8 @@ a { color: inherit; }
 .phone .panel { margin: 0 -14px; padding: 12px 14px 16px; background: var(--paper); color: var(--ink); }
 .phone .rules { flex-direction: column; align-items: stretch; gap: 8px; }
 .phone .made { flex-direction: column; align-items: stretch; gap: 8px; }
-.phone .made-views { grid-template-columns: repeat(3, 1fr); margin-top: 6px; }
+/* Three in a row, so that none is cut off. */
+.phone .made-views { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; }
 .phone .made-views button { min-width: 0; text-align: center; }
 .phone .tool { padding: 0 9px 0 6px; }
 .phone .tools { gap: 6px; flex-wrap: nowrap; }
@@ -296,7 +313,7 @@ a { color: inherit; }
 .book-slip li button:hover { background: #ede2c9; }
 .book-slip li small { margin-left: auto; color: var(--blue); }
 .book-slip .plain { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; }
-.text-symbol { font-family: var(--drawn); min-width: 28px; text-align: center; line-height: 1; }
+.text-symbol { font-family: var(--drawn); min-width: 28px; flex: none; text-align: center; line-height: 1; }
 .inline-symbol { display: inline-block; vertical-align: -0.28em; line-height: 0; margin: 0 1px; }
 .count-label { min-height: 44px; text-decoration: underline dotted; text-underline-offset: 4px; }
 .frame-editor .about { position: relative; }

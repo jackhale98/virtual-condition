@@ -1,4 +1,4 @@
-import type { Characteristic, Control, Part, Segment, SizeLimits } from '../model/types'
+import type { Characteristic, Control, CylinderPattern, Part, Segment, SizeLimits } from '../model/types'
 
 /** Used only by rule examples. Each part is fully controlled apart from the one feature under test. */
 
@@ -65,6 +65,35 @@ export function curvedPlate(controls: Control[]): Part {
   }
 }
 
+/** A housing that sits against two stops, B and C, with one bore. */
+export function housing(controls: Control[], options: { size?: SizeLimits } = {}): Part {
+  const { size = { min: 22, max: 22.02 } } = options
+  const stopped = curvedPlate(controls)
+  return {
+    ...stopped,
+    id: 'housing',
+    features: [...stopped.features.filter((f) => f.id !== 'tested'), { kind: 'cylinders', id: 'tested', material: 'internal', centers: [[45, 35]], size, statedCount: 1, squareTo: 'face' }],
+  }
+}
+
+/** A boss with a bore through it. The boss is the datum, so the bore is measured from its axis. */
+export function spigot(controls: Control[], options: { size?: SizeLimits; boss?: SizeLimits } = {}): Part {
+  const { size = { min: 12, max: 12.2 }, boss = { min: 20, max: 20.2 } } = options
+  const round = (id: string, material: 'internal' | 'external', limits: SizeLimits, height?: SizeLimits): CylinderPattern =>
+    ({ kind: 'cylinders', id, material, centers: [[0, 0]], size: limits, statedCount: 1, squareTo: 'face', ...(height && { height }) })
+  return {
+    id: 'spigot',
+    features: [round('boss', 'external', boss, { min: 25.5, max: 26.5 }), { kind: 'plane', id: 'face', normal: 'z' }, round('tested', 'internal', size)],
+    datumFeatures: [
+      { letter: 'A', feature: 'boss', attach: 'size' },
+      { letter: 'B', feature: 'face', attach: 'surface' },
+    ],
+    seating: ['A', 'B'],
+    thickness: { min: 7.8, max: 8.2 },
+    controls: [square('face', 'A'), ...controls],
+  }
+}
+
 /** A shaft that turns in two bearings, with one surface between them. */
 export function shaft(controls: Control[]): Part {
   const turned = (id: string, min: number, max: number, length: number) =>
@@ -86,3 +115,4 @@ export function shaft(controls: Control[]): Part {
 }
 
 export const located = frame('position', { modifier: 'M' })
+export const locatedFrom = (...datums: string[]) => frame('position', { value: 0.1, datums: letters(...datums) })

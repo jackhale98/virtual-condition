@@ -1,0 +1,46 @@
+id: p09-bolted-plates
+title: Bolted plates
+standard: ASME-Y14.5-2018
+teaches: [position, floating-fastener, mmc, pattern-count]
+brief: Two of these plates go face to face, both made to your drawing. Four loose M8 bolts must pass through both, every time.
+
+parts:
+  plate:
+    use: plate-with-holes
+    layout: { rect: [80, 80], thickness: [9.8, 10.2] }
+    holes:
+      size: [8.5, 8.7]
+      # The count is left for the player to add.
+
+player:
+  part: plate
+  feature: holes
+  tools: [position, perpendicularity]
+
+must_hold:
+  # No M8 bolt is thicker than 8. The same plate twice means that both are made to its drawing.
+  - bolts_through: { parts: [plate, plate], bolt: 8 }
+
+# Simulated plates used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm, for each hole axis.
+batch: { kind: cylinders, seed: 9, size: [8.5, 8.7], location_spread: 0.17, tilt_spread: 0.02 }
+
+reference: { count: 4, position: { value: 0.5, modifier: M, datums: [A] } }
+
+# margin is on diameter: how much thicker every bolt could be. Negative means a bolt does not go through.
+expect:
+  - { answer: { count: 4, position: { value: 0.501, modifier: M, datums: [A] } }, outcome: jams, margin: -0.001 }
+  - { answer: { count: 4, position: { value: 1, modifier: M, datums: [A] } }, outcome: jams, margin: -0.5 }
+  - { answer: { count: 4, position: { value: 0.5, modifier: L, datums: [A] } }, outcome: jams, margin: -0.2 }
+  # Sharing the clearance between the two plates, as if the bolts were fixed in one of them.
+  - { answer: { count: 4, position: { value: 0.25, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.25 }
+  - { answer: { count: 4, position: { value: 0.5, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 4, position: { value: 0, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.5 }
+  - { answer: { position: { value: 0.5, modifier: M, datums: [A] } }, outcome: sent-back, rule: count-matches }
+  - { answer: { count: 4, position: { value: 0.5, modifier: M, datums: [] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { count: 4, perpendicularity: { value: 0.5, modifier: M, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Nothing holds the bolts. Each one can move over to wherever the two holes leave it room.
+  - Push a hole in one plate one way and its partner the other way. How wide is the opening left between them?
+  - Do the two plates have to share the clearance, or does each one get all of it?

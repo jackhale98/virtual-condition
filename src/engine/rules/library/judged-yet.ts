@@ -1,7 +1,12 @@
 import { controlsOn, findFeature, isRunout } from '../../model/lookup'
 import type { Control, Part } from '../../model/types'
-import { curvedPlate, frame, located, plate, shaft } from '../examples'
+import { curvedPlate, frame, housing, located, locatedFrom, plate, shaft, spigot } from '../examples'
 import { type Rule, unconfirmed } from '../types'
+
+const isFlat = (part: Part, letter: string | undefined) => {
+  const datum = part.datumFeatures.find((d) => d.letter === letter)
+  return datum !== undefined && findFeature(part, datum.feature)?.kind === 'plane'
+}
 
 function canJudge(part: Part, control: Control): boolean {
   const { characteristic, segments, composite, target } = control
@@ -18,8 +23,9 @@ function canJudge(part: Part, control: Control): boolean {
     case 'plane':
       return target.attach === 'surface' && (characteristic === 'flatness' || characteristic === 'perpendicularity')
     case 'cylinders':
-      return target.attach === 'size' && letters.join() === part.seating[0]
-        && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter))
+      // Datums that the part seats on later may be left out here. The audit has already asked for those that matter.
+      return target.attach === 'size' && plain && letters.length > 0 && letters.join() === part.seating.slice(0, letters.length).join()
+        && (characteristic === 'position' || (characteristic === 'perpendicularity' && segment.diameter && letters.length === 1 && isFlat(part, letters[0])))
     case 'edge':
       return target.attach === 'surface' && characteristic === 'profile-of-a-surface' && seated && plain
     case 'turned':
@@ -34,10 +40,12 @@ export const judgedYet: Rule = {
   clause: unconfirmed,
   find: (part) => part.controls.filter((c) => !canJudge(part, c)).map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, frame('perpendicularity', { value: 0.05 })])],
+    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), spigot([locatedFrom('A')])],
     invalid: [
       curvedPlate([frame('profile-of-a-surface', { datums: ['A', 'C', 'B'].map((letter) => ({ letter })) })]),
       shaft([frame('total-runout', { datums: [{ letter: 'A' }] })]),
+      housing([locatedFrom('A', 'C', 'B')]),
+      spigot([frame('position', { datums: [{ letter: 'A', boundary: 'L' }] })]),
       plate([located, frame('cylindricity', { attach: 'surface', diameter: false, datums: [] })]), plate([frame('position', { modifier: 'M', projected: 12 })]), plate([located, located])],
   },
 }

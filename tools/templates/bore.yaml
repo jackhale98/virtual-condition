@@ -1,0 +1,40 @@
+# A housing whose bore must be close enough to where it belongs. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  housing:
+    use: housing-with-bore
+    # Size across and up, then where the bore is from the two sides on the stops.
+    layout: { size: [100, 60], at: [60, 30] }
+    bore: { size: [18, 18.05] }
+
+# The feature the player controls, and the symbols they may use.
+player: { part: housing, feature: bore, tools: [position, perpendicularity] }
+
+must_hold:
+  # How far the axis may be from true position, whatever size the bore is.
+  - max_offset: { part: housing, feature: bore, limit: 0.1 }
+
+# Simulated parts for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 1, size: [18, 18.05], location_spread: 0.06, tilt_spread: 0.008 }
+
+# The loosest answer that always works.
+reference: { position: { value: 0.2, datums: [A, B, C] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is how much further off the axis could be. Negative means it is too far off.
+expect:
+  - { answer: { position: { value: 0.3, datums: [A, B, C] } }, outcome: jams, margin: -0.05 }
+  - { answer: { position: { value: 0.1, datums: [A, B, C] } }, outcome: wasteful, margin: 0.05 }
+  - { answer: { position: { value: 0.2, datums: [A, B] } }, outcome: sent-back, rule: uncontrolled }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

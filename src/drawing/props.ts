@@ -13,6 +13,8 @@ export type DrawingProps = {
   placing?: boolean
   /** The id of the control being edited. */
   selected?: string | undefined
+  /** Whether the player sets the size limits too, which are then blue. `selected` is `size` while they are edited. */
+  sizable?: boolean
   onAttach?: (to: AttachPoint) => void
   onSelect?: (control: string) => void
   /** Called when a locked frame is picked, to see on the part what it allows. */

@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { checkDrawing, createJudge, findLoose, rules, type Verdict } from '../src/engine'
-import { formatMm } from '../src/drawing/format'
+import { formatLimits, formatMm } from '../src/drawing/format'
 import { answerToPart, loadPuzzle, type Puzzle } from '../src/puzzle/load'
-import { type Answer, puzzleFile } from '../src/puzzle/schema'
+import { type Answer, framesOf, puzzleFile } from '../src/puzzle/schema'
 import { describeAnswer } from './describe'
 import { type Sweep, sweep } from './sweep'
 
@@ -70,10 +70,9 @@ const said = (v: Verdict) => (v.outcome === 'sent-back' ? `is sent back for ${v.
 
 /** The answer with one thing missing at a time: a frame, a datum reference or the count. */
 export function weakened(answer: Answer): Answer[] {
-  const { count, ...frames } = answer
-  const found: Answer[] = count === undefined ? [] : [{ ...frames }]
-  for (const [name, frame] of Object.entries(frames)) {
-    if (!frame) continue
+  const { count, ...rest } = answer
+  const found: Answer[] = count === undefined ? [] : [{ ...rest }]
+  for (const [name, frame] of framesOf(answer)) {
     found.push({ ...answer, [name]: undefined })
     frame.datums.forEach((_, i) => found.push({ ...answer, [name]: { ...frame, datums: frame.datums.filter((_d, j) => j !== i) } }))
   }
@@ -136,12 +135,15 @@ export function checkPuzzle({ folder, text, review, topics, needed = true }: Inp
     const verdict = judged(answer)
     if (verdict.outcome !== 'sent-back') problems.push(`${describeAnswer(answer)}: something is missing, yet it ${said(verdict)}.`)
   }
-  for (const [name, frame] of Object.entries(reference)) {
-    if (typeof frame !== 'object') continue
+  for (const [name, frame] of framesOf(reference)) {
     const value = Math.round((frame.value + 0.01) * 1000) / 1000
     if (works(judged({ ...reference, [name]: { ...frame, value } }))) {
       problems.push(`With ${formatMm(value)} in place of ${formatMm(frame.value)} the part still works, so the reference is tighter than it needs to be.`)
     }
+  }
+  const { size } = reference
+  for (const wider of size ? [{ ...size, min: size.min - 0.01 }, { ...size, max: size.max + 0.01 }] : []) {
+    if (works(judged({ ...reference, size: wider }))) problems.push(`With ⌀${formatLimits(wider)} the part still works, so the size in the reference is tighter than it needs to be.`)
   }
   const expected = puzzle.expect.map(({ answer, outcome, margin, rule }) => {
     const verdict = judged(answer)

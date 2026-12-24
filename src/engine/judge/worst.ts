@@ -25,12 +25,17 @@ export type WorstPair = {
   contacts: { index: number; direction: Vec2 }[]
 }
 
-function requirePattern({ pin, hole }: Pair): void {
-  if (pin.centers.length !== hole.centers.length) throw new Error('Pins and holes do not match')
-  pin.centers.forEach(([x, y], i) => {
-    const [hx, hy] = hole.centers[i] as Vec2
-    if (x !== hx || y !== hy) throw new Error('Pins and holes have different basic locations')
+/** Two patterns that meet must be drawn at the same places. */
+export function requireMatch(a: Pick<CylinderPattern, 'centers'>, b: Pick<CylinderPattern, 'centers'>): void {
+  if (a.centers.length !== b.centers.length) throw new Error('Pins and holes do not match')
+  a.centers.forEach(([x, y], i) => {
+    const [bx, by] = b.centers[i] as Vec2
+    if (x !== bx || y !== by) throw new Error('Pins and holes have different basic locations')
   })
+}
+
+function requirePattern({ pin, hole }: Pair): void {
+  requireMatch(pin, hole)
   if (pin.centers.length < 2) {
     throw new Error('A single pin and hole can slide into line, so tilt decides. That is not modelled yet.')
   }
@@ -55,37 +60,23 @@ export type SearchOptions = {
   seed?: number
 }
 
-/**
- * Looks for the legal pair that is hardest to assemble.
- *
- * Every axis is pushed to the edge of its zone and the search turns the direction of each push.
- * Axes are kept square: tilt adds places to touch without letting either end leave the zone, and the
- * closed form shows square axes already reach the limit.
- */
-export function searchWorstPair(pair: Pair, options: SearchOptions = {}): WorstPair {
-  requirePattern(pair)
+/** One choice of sizes: how far the two axes at each place can be pushed apart, and the play there. All on radius. */
+export type Combination = { push: number; clearance: number }
+
+/** Which way to push each axis, and with which sizes, so that even the best movement of one part fails by most. */
+export function searchPushes<C extends Combination>(centers: readonly Vec2[], choices: readonly C[], options: SearchOptions = {}): { value: number; angles: number[]; at: C } {
   const { starts = 'informed', count = 3, finestStep = 0.05, seed = 1 } = options
-  const { pin, pinFrame, hole, holeFrame } = pair
-  const centers = pin.centers
   const random = createRandom(seed)
+  const limit = ({ push, clearance }: Combination) => push - clearance
+  const combinations = [...choices].sort((a, b) => limit(b) - limit(a))
 
-  const combinations = [mmcSize(pin), lmcSize(pin)]
-    .flatMap((pinSize) => [mmcSize(hole), lmcSize(hole)].map((holeSize) => {
-      const pinPush = zoneDiameter(pin, pinFrame, pinSize) / 2
-      const holePush = zoneDiameter(hole, holeFrame, holeSize) / 2
-      const clearance = (holeSize - pinSize) / 2
-      return { pinSize, holeSize, pinPush, holePush, clearance, limit: pinPush + holePush - clearance }
-    }))
-    .sort((a, b) => b.limit - a.limit)
-
-  let worst: { value: number; angles: number[]; at: (typeof combinations)[number] } | undefined
+  let worst: { value: number; angles: number[]; at: C } | undefined
 
   for (const at of combinations) {
     // Without any movement the overlap is at most `limit`, so this combination cannot be worse.
-    if (worst && at.limit <= worst.value) break
-    const push = at.pinPush + at.holePush
+    if (worst && limit(at) <= worst.value) break
     const clearances = centers.map(() => at.clearance)
-    const overlap = (angles: number[]) => bestFit(centers, offsetsFor(angles, push), clearances).value
+    const overlap = (angles: number[]) => bestFit(centers, offsetsFor(angles, at.push), clearances).value
 
     const first = starts === 'informed' ? informedStarts(centers) : []
     const rest = Array.from({ length: count }, () => centers.map(() => random() * 2 * Math.PI))
@@ -109,11 +100,32 @@ export function searchWorstPair(pair: Pair, options: SearchOptions = {}): WorstP
         }
       }
       if (!worst || value > worst.value + 1e-9) worst = { value, angles, at }
-      if (starts === 'informed' && worst.value >= at.limit - 1e-9) break
+      if (starts === 'informed' && worst.value >= limit(at) - 1e-9) break
     }
   }
   if (!worst) throw new Error('The search had nowhere to start')
-  return describe(centers, worst.angles, worst.at)
+  return worst
+}
+
+/**
+ * Looks for the legal pair that is hardest to assemble.
+ *
+ * Every axis is pushed to the edge of its zone and the search turns the direction of each push.
+ * Axes are kept square: tilt adds places to touch without letting either end leave the zone, and the
+ * closed form shows square axes already reach the limit.
+ */
+export function searchWorstPair(pair: Pair, options: SearchOptions = {}): WorstPair {
+  requirePattern(pair)
+  const { pin, pinFrame, hole, holeFrame } = pair
+  const { centers } = pin
+  const { angles, at } = searchPushes(centers, [mmcSize(pin), lmcSize(pin)]
+    .flatMap((pinSize) => [mmcSize(hole), lmcSize(hole)].map((holeSize) => {
+      const pinPush = zoneDiameter(pin, pinFrame, pinSize) / 2
+      const holePush = zoneDiameter(hole, holeFrame, holeSize) / 2
+      return { pinSize, holeSize, pinPush, holePush, push: pinPush + holePush, clearance: (holeSize - pinSize) / 2 }
+    })), options)
+  const { value, movement, contacts } = settle(centers, angles, at)
+  return { margin: -2 * value, pins: pushed(angles, at.pinSize, at.pinPush), holes: pushed(angles, at.holeSize, -at.holePush), movement, contacts }
 }
 
 /** Hole offset minus pin offset, for pins pushed along each angle and holes pushed against it. */
@@ -139,18 +151,16 @@ function informedStarts(centers: readonly Vec2[]): number[][] {
   return [outward, apart]
 }
 
-function describe(
-  centers: readonly Vec2[],
-  angles: number[],
-  at: { pinSize: number; holeSize: number; pinPush: number; holePush: number; clearance: number },
-): WorstPair {
-  const state = (size: number, push: number) => (angle: number): CylinderState => {
-    const end: Vec2 = [push * Math.cos(angle), push * Math.sin(angle)]
-    return { size, ends: [end, end] }
-  }
-  const offsets = offsetsFor(angles, at.pinPush + at.holePush)
-  const { value, x, y, rotation } = bestFit(centers, offsets, centers.map(() => at.clearance))
+/** Square axes, each this far from true position along its angle. */
+export const pushed = (angles: readonly number[], size: number, push: number): CylinderState[] => angles.map((angle) => {
+  const end: Vec2 = [push * Math.cos(angle), push * Math.sin(angle)]
+  return { size, ends: [end, end] }
+})
 
+/** The best movement against these pushes, and where it still touches. */
+export function settle(centers: readonly Vec2[], angles: number[], at: Combination): Pick<WorstPair, 'movement' | 'contacts'> & { value: number } {
+  const offsets = offsetsFor(angles, at.push)
+  const { value, x, y, rotation } = bestFit(centers, offsets, centers.map(() => at.clearance))
   const contacts: WorstPair['contacts'] = []
   centers.forEach(([cx, cy], index) => {
     const [ox, oy] = offsets[index] as Vec2
@@ -158,11 +168,5 @@ function describe(
     const apart = Math.hypot(dx, dy)
     if (apart > 0 && apart - at.clearance > value - 1e-4) contacts.push({ index, direction: [-dx / apart, -dy / apart] })
   })
-  return {
-    margin: -2 * value,
-    pins: angles.map(state(at.pinSize, at.pinPush)),
-    holes: angles.map(state(at.holeSize, -at.holePush)),
-    movement: { x, y, rotation },
-    contacts,
-  }
+  return { value, movement: { x, y, rotation }, contacts }
 }

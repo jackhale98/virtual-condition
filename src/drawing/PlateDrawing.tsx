@@ -3,12 +3,12 @@ import type { Vec2 } from '../engine'
 import { type Box, layoutPlate, type PlacedFrame } from './layout'
 import type { DrawingProps } from './props'
 import { formatMm } from './format'
-import { BasicDimension, DatumSymbol, FramePick, Leader, Pick, reach, SizeAcross } from './shapes'
+import { BasicDimension, DatumSymbol, FramePick, grow, Leader, Pick, reach, SizeAcross } from './shapes'
 import { RedRing } from './symbols'
 
 /** The two views of a plate with holes or pins, with every callout. */
 export function PlateDrawing(props: DrawingProps) {
-  const { part, width, height, own, placing = false, selected, onAttach, onSelect, onLook, rings = [] } = props
+  const { part, width, height, own, placing = false, selected, sizable = false, onAttach, onSelect, onLook, rings = [] } = props
   const at = useMemo(() => layoutPlate(part, width, height), [part, width, height])
   const { front, side, holes, radius, callout, text, pattern, boxes } = at
   const title = useId()
@@ -35,7 +35,7 @@ export function PlateDrawing(props: DrawingProps) {
 
   const sizeText = (
     <text x={callout.x} y={callout.y} fontSize={text + 1}>
-      {callout.count && <tspan className={yours ? 'blue' : ''}>{callout.count} </tspan>}{callout.limits}
+      {callout.count && <tspan className={yours ? 'blue' : ''}>{callout.count} </tspan>}<tspan className={yours && sizable ? 'blue' : ''}>{callout.limits}</tspan>
     </text>
   )
   const target = yours && onAttach
@@ -81,6 +81,7 @@ export function PlateDrawing(props: DrawingProps) {
         {target ? (
           <Pick label={`Size dimension, ${callout.count} ${callout.limits}`} on={() => { onAttach('size') }}>
             <rect {...reach(boxes.callout as Box)} className="reach target" />
+            {selected === 'size' && <rect {...grow(boxes.callout as Box, 5)} className="chosen" />}
             <g className="ink">{sizeText}</g>
           </Pick>
         ) : <g className="ink">{sizeText}</g>}

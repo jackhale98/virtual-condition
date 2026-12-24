@@ -134,6 +134,16 @@ class Mesher {
     }
   }
 
+  /** Both faces of a plate, with the walls of the holes between them. */
+  bored(over: readonly Vec2[], under: readonly Vec2[], holes: readonly ShownCylinder[], z0: number, z1: number) {
+    const rings = holes.map((h) => ({ top: roundSides(h.top, h.radius), bottom: roundSides(h.bottom, h.radius) }))
+    for (const { top, bottom } of rings) top.forEach((s, i) => { this.wall(s, bottom[i] as Side, z0, z1, true) })
+    const start = (list: readonly Side[]) => list.map((s) => s.a)
+    if (over.length < 3) return
+    this.cap(over, rings.map((r) => start(r.top)), z1, 1)
+    this.cap(under, rings.map((r) => start(r.bottom)), z0, -1)
+  }
+
   get empty() { return this.positions.length === 0 }
 
   geometry(): THREE.BufferGeometry {
@@ -151,13 +161,8 @@ function extrude(sides: Side[], holes: readonly ShownCylinder[], z0: number, z1:
   const inside = cut ? holes.filter((h) => dot(minus(h.top, cut.through), cut.toward) <= -h.radius) : holes
   const [body, section] = [new Mesher(), new Mesher()]
   for (const side of outline) (side.cut ? section : body).wall(side, side, z0, z1)
-  const rings = inside.map((h) => ({ top: roundSides(h.top, h.radius), bottom: roundSides(h.bottom, h.radius) }))
-  for (const { top, bottom } of rings) top.forEach((s, i) => { body.wall(s, bottom[i] as Side, z0, z1, true) })
-  const start = (list: readonly Side[]) => list.map((s) => s.a)
-  if (outline.length > 2) {
-    body.cap(start(outline), rings.map((r) => start(r.top)), z1, 1)
-    body.cap(start(outline), rings.map((r) => start(r.bottom)), z0, -1)
-  }
+  const edge = outline.map((s) => s.a)
+  body.bored(edge, edge, inside, z0, z1)
   return { body: body.geometry(), ...(!section.empty && { section: section.geometry() }) }
 }
 
@@ -167,16 +172,15 @@ export function plate(outline: readonly Vec2[], holes: readonly ShownCylinder[],
 }
 
 /** A plate whose curved sides stay smooth. `under` is its outline at the bottom, where that differs because a wall leans. */
-export function curvedPlate(outline: readonly Vec2[], z0: number, height: number, options: { under?: readonly Vec2[] | undefined; cut?: Cut | undefined } = {}): Solid {
-  const { under, cut } = options
+export function curvedPlate(outline: readonly Vec2[], z0: number, height: number, options: { under?: readonly Vec2[] | undefined; holes?: readonly ShownCylinder[]; cut?: Cut | undefined } = {}): Solid {
+  const { under, holes = [], cut } = options
   const top = flatSides(outline, true)
-  if (!under) return extrude(top, [], z0, z0 + height, cut)
+  if (!under) return extrude(top, holes, z0, z0 + height, cut)
   if (under.length !== outline.length) throw new Error('Both ends of a wall need the same number of points')
   const body = new Mesher()
   const bottom = flatSides(under, true)
   top.forEach((side, i) => { body.wall(side, bottom[i] as Side, z0, z0 + height) })
-  body.cap(outline, [], z0 + height, 1)
-  body.cap(under, [], z0, -1)
+  body.bored(outline, under, holes, z0, z0 + height)
   return { body: body.geometry() }
 }
 

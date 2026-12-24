@@ -1,0 +1,103 @@
+import { expect, type Page } from '@playwright/test'
+import { drawPosition as draw, note, type PositionFrame, send, test, toBench, toDrawing } from './bench'
+
+const open = async (page: Page, puzzle: string, title: string) => {
+  await page.goto(`./#/${puzzle}`)
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+}
+
+type Try = [name: string, frame: PositionFrame, title: string, words: RegExp]
+
+/** Draws each answer, sends it, and reads what the shop wrote back. */
+function tries(puzzle: string, title: string, list: Try[]) {
+  for (const [name, frame, head, words] of list) {
+    test(name, async ({ page }) => {
+      await open(page, puzzle, title)
+      await draw(page, frame)
+      await send(page)
+      await expect(note(page)).toContainText(head)
+      await expect(note(page)).toContainText(words)
+    })
+  }
+}
+
+test.describe('puzzle 7, a bore placed from three sides', () => {
+  const all = ['A', 'B', 'C']
+  tries('p07-gear-center', 'Gear center', [
+    ['a fixed zone on all three datums is the answer', { value: '0.1', datums: all }, 'They all work', /0\.05 off/],
+    ['MMC lets a large bore go too far', { value: '0.1', datums: all, modifier: 'M' }, 'Fails by 0.01', /Only 0\.05 is allowed/],
+    ['one datum short is sent back', { value: '0.1', datums: ['A', 'B'] }, 'Sent back', /not fully controlled/],
+    ['no diameter symbol is sent back', { value: '0.1', datums: all, diameter: false }, 'Sent back', /diameter/i],
+  ])
+
+  test('the bench says which way the bore can still go', async ({ page }) => {
+    await open(page, 'p07-gear-center', 'Gear center')
+    await draw(page, { value: '0.1', datums: ['A', 'B'] })
+    await toBench(page)
+    await expect(page.getByText('Can slide along B')).toBeVisible()
+    await toDrawing(page)
+    await page.getByRole('button', { name: 'Add a datum' }).click()
+    await page.getByRole('menuitem', { name: 'C', exact: true }).click()
+    await toBench(page)
+    await expect(page.getByText('Held in place')).toBeVisible()
+  })
+})
+
+test.describe('puzzle 9, bolts through two plates', () => {
+  tries('p09-bolted-plates', 'Bolted plates', [
+    ['each plate can have all of the clearance', { count: '4', value: '0.5', modifier: 'M' }, 'They all', /./],
+    ['sharing the clearance between the plates is wasteful', { count: '4', value: '0.25', modifier: 'M' }, 'wasteful', /of (every )?100/],
+    ['a miss of 0.001 still fails', { count: '4', value: '0.501', modifier: 'M' }, 'Fails by 0.001', /./],
+    ['no count is sent back', { value: '0.5', modifier: 'M' }, 'Sent back', /covers 1 of 4/],
+  ])
+})
+
+test.describe('puzzle 11, size and position together', () => {
+  tries('p11-room-to-drill', 'Room to drill', [
+    ['zero at MMC with the size opened up is the answer', { count: '4', size: ['10.1', '10.5'], value: '0', modifier: 'M' }, 'They all', /./],
+    ['a fixed split between size and position is wasteful', { count: '4', size: ['10.2', '10.5'], value: '0.1', modifier: 'M' }, 'wasteful', /of (every )?100/],
+    ['holes that are too large let the cover move too far', { count: '4', size: ['10.1', '10.6'], value: '0', modifier: 'M' }, 'by 0.1', /./],
+    ['zero without a modifier is sent back', { count: '4', size: ['10.1', '10.5'], value: '0' }, 'Sent back', /zero/i],
+  ])
+})
+
+test.describe('puzzle 12, a wall that must stay thick enough', () => {
+  tries('p12-thin-wall', 'Thin wall', [
+    ['LMC protects the wall and wastes nothing', { value: '0.6', modifier: 'L' }, 'They all work', /exactly what is needed/],
+    ['MMC gives the bonus where the wall is thinnest', { value: '0.6', modifier: 'M' }, 'Fails by 0.1', /That leaves a wall of 3\.5/],
+    ['a fixed zone works, but scraps good nozzles', { value: '0.6' }, 'Good, but wasteful', /of every 100/],
+    ['the shoulder alone does not place it', { value: '0.6', modifier: 'L', datums: ['B'] }, 'Sent back', /not fully controlled/],
+  ])
+})
+
+test.describe('with the 3D bench', () => {
+  test.use({ solid: true })
+
+  test('a bore can be looked at from every side, released and fixed', async ({ page }) => {
+    await open(page, 'p12-thin-wall', 'Thin wall')
+    await toBench(page)
+    await expect(page.getByText('Loose bore')).toBeVisible()
+    await draw(page, { value: '0.6', modifier: 'L' })
+    await toBench(page)
+    await page.getByRole('slider', { name: 'Bore size' }).press('End')
+    await expect(page.getByText('Never past ⌀14.8')).toBeVisible()
+    for (const [view, slider] of [['Lean', 'Bore lean'], ['Boss', 'Boss size'], ['Flange', 'Flange size']] as const) {
+      await page.getByRole('button', { name: view, exact: true }).click()
+      await expect(page.getByRole('slider', { name: slider })).toBeVisible()
+    }
+    await send(page)
+    await expect(note(page)).toContainText('They all work')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })
+
+  test('the player can set the hole size, and see the play it leaves', async ({ page }) => {
+    await open(page, 'p11-room-to-drill', 'Room to drill')
+    await draw(page, { count: '4', size: ['10.1', '10.6'], value: '0', modifier: 'M' })
+    await toBench(page)
+    await page.getByRole('slider', { name: 'Hole size' }).press('End')
+    await expect(page.getByRole('slider', { name: 'Hole size' })).toHaveAttribute('aria-valuetext', /10\.6/)
+    await send(page)
+    await expect(note(page)).toContainText('by 0.1')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })
+})

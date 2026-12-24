@@ -1,6 +1,7 @@
 import { controlsOn, findFeature, firstSegment, onlySegment } from '../model/lookup'
+import { placedBy } from '../rules/audit'
 import type { FeatureState, Part } from '../model/types'
-import { conforms } from './conform'
+import { type CheckedControl, conforms } from './conform'
 import { inspectEdge } from './edge'
 import { inspectTurned, type RunoutFrame, runoutMiss } from './turned'
 
@@ -11,6 +12,16 @@ export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
       throw new Error(`${characteristic} is not judged on a turned surface yet`)
     }
     return { kind: characteristic === 'circular-runout' ? 'circular' : 'total', value: firstSegment(control).value }
+  })
+}
+
+/** The frames on a hole or a pattern, ready to inspect against. */
+export function axisControls(part: Part, featureId: string): CheckedControl[] {
+  return controlsOn(part, featureId).map((control) => {
+    const { characteristic } = control
+    if (characteristic !== 'position' && characteristic !== 'perpendicularity') throw new Error(`${characteristic} is not judged on a pattern yet`)
+    const segment = firstSegment(control)
+    return { characteristic, segment, fixed: characteristic === 'position' && placedBy(part, featureId, segment) }
   })
 }
 
@@ -31,14 +42,7 @@ export function clearestReject(part: Part, featureId: string, states: readonly F
 export function inspect(part: Part, featureId: string, state: FeatureState): boolean {
   const feature = findFeature(part, featureId)
   if (feature?.kind === 'cylinders' && state.kind === 'cylinders') {
-    const controls = controlsOn(part, featureId).map((control) => {
-      const { characteristic } = control
-      if (characteristic !== 'position' && characteristic !== 'perpendicularity') {
-        throw new Error(`${characteristic} is not judged on a pattern yet`)
-      }
-      return { characteristic, segment: firstSegment(control) }
-    })
-    return conforms(feature, controls, state.cylinders)
+    return conforms(feature, axisControls(part, featureId), state.cylinders)
   }
   if (feature?.kind === 'edge' && state.kind === 'edge') {
     return inspectEdge(onlySegment(part, featureId, 'profile-of-a-surface'), state.offsets)

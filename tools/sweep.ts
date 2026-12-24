@@ -1,11 +1,9 @@
 import { createJudge, requireFeature, type Verdict } from '../src/engine'
 import { answerToPart, type Puzzle, usualForm } from '../src/puzzle/load'
-import type { Answer } from '../src/puzzle/schema'
+import { type Answer, type FrameName as Name, framesOf, type FrameSpec as Frame } from '../src/puzzle/schema'
 import { describeAnswer } from './describe'
 
-type Frames = Omit<Answer, 'count'>
-type Name = keyof Frames
-type Frame = NonNullable<Frames[Name]>
+type Frames = Partial<Record<Name, Frame>>
 type Range = { min: number; max: number }
 
 /** One way of writing the callout, tried with many values. */
@@ -48,8 +46,9 @@ export function sweep(puzzle: Puzzle): Sweep {
   const judge = createJudge(puzzle.problem)
   const part = answerToPart(puzzle, {})
   const feature = part.features.find((f) => f.id === player.feature)
-  const { count, ...own } = reference
-  const main = Math.max(...Object.values(own).flatMap((f) => (f ? [f.value] : [])))
+  const { count, size } = reference
+  // A reference of zero says nothing about which values to try, so those are taken from the bonus it can earn.
+  const main = Math.max(...framesOf(reference).map(([, f]) => f.value)) || (size ? round((size.max - size.min) / 2) : 0.2)
 
   const letters = [...new Set([...part.datumFeatures.map((d) => d.letter), ...part.seating])]
   const plain = datumLists(letters).map((list): Frame['datums'] => list.map((letter) => ({ letter })))
@@ -117,8 +116,16 @@ export function sweep(puzzle: Puzzle): Sweep {
   }
 
   const { tools } = puzzle.player
-  const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...frames })
+  const withCount = (n: number | undefined, frames: Frames): Answer => ({ ...(n !== undefined && { count: n }), ...(size && { size }), ...frames })
   attempt({})
+  // Other size limits, each with the usual frame of every tool: as the drawing starts, and with either limit moved.
+  if (size) {
+    const step = round((size.max - size.min) / 4)
+    const others = [undefined, { ...size, min: round(size.min - step) }, { ...size, min: round(size.min + step) }, { ...size, max: round(size.max - step) }, { ...size, max: round(size.max + step) }]
+    for (const other of others) for (const name of tools) for (const datums of plain) for (const modifier of MODIFIERS) {
+      follow((value) => ({ ...(count !== undefined && { count }), ...(other && { size: other }), [name]: { value, datums, ...(modifier && { modifier }) } }), true)
+    }
+  }
   for (const name of tools) {
     const usual = usualForm(name)
     for (const n of counts) for (const datums of lists) for (const modifier of MODIFIERS) {

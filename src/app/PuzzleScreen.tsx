@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { controlsOn, type Part, type Verdict } from '../engine'
+import { controlsOn, type Part, requireFeature, type Verdict } from '../engine'
 import { frameWords } from '../drawing/cells'
-import { formatMm } from '../drawing/format'
+import { formatLimits, formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PartDrawing'
 import { SymbolIcon } from '../drawing/symbols'
 import { answerToPart, topicsOf } from '../puzzle/load'
@@ -20,6 +20,7 @@ import { Rule } from './Rule'
 import { drawingMax } from './rule-scale'
 import { loadProgress, loadRead, storeProgress, type Try } from './save'
 import { Sheet, type SheetName } from './Sheet'
+import { SizeEditor, SizeRules, sizesInOrder } from './Size'
 import { openShop } from './shop'
 import type { ShopNote } from './words'
 
@@ -48,7 +49,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const [tries, setTries] = useState<readonly Try[]>(saved.tries)
   const [solved, setSolved] = useState(saved.solved)
   const [shop, setShop] = useState<Shop>(DESK)
-  const [picked, setPicked] = useState<FrameName>()
+  const [picked, setPicked] = useState<FrameName | 'size'>()
   const [placing, setPlacing] = useState<{ frame?: FrameName; attach?: AttachPoint }>({})
   const [sheet, setSheet] = useState<SheetName>('own')
   /** The locked frame last picked on the drawing, while the rules show what it allows. */
@@ -98,8 +99,13 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     return control ? act.viewOf(control.characteristic, true) : home
   }
   const tools = player.tools as readonly FrameName[]
+  /** The size limits, where the player may set them, and where they started. */
+  const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, 'cylinders').size
+  const size = player.sets_size ? sizeOf(own) : undefined
   const placed = tools.filter((t) => answer[t])
-  const current = picked && answer[picked] ? picked : placed[0]
+  /** Whether the size limits are being changed, where the player may set them. */
+  const sizing = picked === 'size' && size !== undefined
+  const current = sizing ? undefined : picked && picked !== 'size' && answer[picked] ? picked : placed[0]
   const frame = current && answer[current]
   const toleranceName = current && `${current.startsWith('profile') ? 'Profile' : nameOf(current)} tolerance`
 
@@ -119,7 +125,10 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   }
   const attach = (to: AttachPoint) => {
     if (placing.frame) place(placing.frame, to)
-    else setPlacing(placing.attach === to ? {} : { attach: to })
+    else if (to === 'size' && player.sets_size) {
+      setPicked('size')
+      setPlacing({})
+    } else setPlacing(placing.attach === to ? {} : { attach: to })
   }
 
   /** On a phone the two views take turns, and the one that matters scrolls into sight. */
@@ -138,7 +147,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const paperSize = useSize(paper)
   const covered = arrangement === 'wide' ? paperSize.width + 24 : 0
   const small = arrangement !== 'wide' || (covered > 0 && covered < 500)
-  const desk = useMemo(() => act.desk(own, view, chosen, small), [act, own, view, chosen, small])
+  const desk = useMemo(() => act.desk(sizesInOrder(own), view, chosen, small), [act, own, view, chosen, small])
 
   // ---- the shop ----
   const worker = useRef<ReturnType<typeof openShop>>(undefined)
@@ -208,6 +217,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   // ---- parts of the page ----
   const advice = placing.frame ? act.whereTo
     : placing.attach ? `Now pick a control for the ${act.placeName(placing.attach)}.`
+    : sizing ? 'Type the size limits, or slide them. The drawing changes as you go.'
     : !placed.length ? 'Pick a control below, then where it goes.'
     : 'Change any box in the frame, then send it.'
 
@@ -222,6 +232,11 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
     <div className="panel">
       {arrangement !== 'wide' && help}
       <div className="tools" role="group" aria-label="Controls">
+        {size && (
+          <button type="button" className="tool" aria-pressed={sizing && !placing.frame && !placing.attach} onClick={() => { setPlacing({}); setSheet('own'); setPicked('size') }}>
+            <span className="size-sign" aria-hidden="true">⌀</span>Size
+          </button>
+        )}
         {tools.map((name) => (
           <button key={name} type="button" className="tool" aria-pressed={placing.frame === name || (!placing.frame && !placing.attach && current === name)} data-placed={Boolean(answer[name])} onClick={() => { pickTool(name) }}>
             <SymbolIcon of={name} />{nameOf(name)}
@@ -234,7 +249,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           <button type="button" className="count-label" aria-label="What is a count?" onClick={() => { readPage('pattern-count') }}>Count</button>
           <CountEntry className="count" label="How many holes this callout covers, such as 4X" value={answer.count} onChange={(value) => { send({ type: 'count', value }) }} />
         </>}
-        {current && frame
+        {sizing && size
+          ? <SizeEditor size={size} send={send} />
+          : current && frame
           ? <FrameEditor name={current} frame={frame} letters={letters} send={send} onRead={readPage} />
           : <span className="frame-empty">No frame yet</span>}
       </div>
@@ -243,18 +260,19 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
 
   const [heldMax, setHeldMax] = useState<number>()
   const max = heldMax ?? drawingMax(frame?.value ?? 0)
+  const settle = (on: boolean) => { if (on) dispatch({ type: 'settle' }) }
   const rules = (
     <div className="rules">
-      <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
+      {sizing && size ? <SizeRules size={size} start={sizeOf(problem.parts.find((p) => p.id === problem.player.part))} small={small} send={send} /> : <Rule kind="drawing" label={toleranceName ?? 'Tolerance'} value={frame?.value ?? 0} min={0} max={max} step={Number((max / 60).toPrecision(2))}
         disabled={!frame} spoken={`${formatMm(frame?.value ?? 0)} millimetres`}
         readout={frame && current ? <MmEntry className="readout" label={`${toleranceName ?? ''}, typed`} value={frame.value} onChange={(value) => { send({ type: 'edit', frame: current, set: { value }, gesture: 'type' }) }} /> : <span className="reading">–</span>}
         onChange={(value) => { if (current) send({ type: 'edit', frame: current, set: { value }, gesture: `slide-${heldMax === undefined ? 'key' : 'hold'}` }) }}
-        onHold={(on) => { setHeldMax(on ? max : undefined); if (on) dispatch({ type: 'settle' }) }} />
+        onHold={(on) => { setHeldMax(on ? max : undefined); settle(on) }} />}
       {current && frame?.unequal !== undefined && (
         <Rule kind="drawing" label={small ? 'Outside' : 'Share outside, after U'} value={Math.min(frame.unequal, frame.value)} min={0} max={Math.max(frame.value, 0.001)} step={Number((Math.max(frame.value, 0.001) / 60).toPrecision(2))}
           spoken={`${formatMm(frame.unequal)} millimetres outside the true profile`} readout={<span className="reading" aria-hidden="true">{formatMm(frame.unequal)}</span>}
           onChange={(unequal) => { send({ type: 'edit', frame: current, set: { unequal }, gesture: 'slide-unequal' }) }}
-          onHold={(on) => { if (on) dispatch({ type: 'settle' }) }} />
+          onHold={settle} />
       )}
       <div className="made" role="group" aria-label={`The example ${names.part}, as made`}>
         <div className="made-views">
@@ -330,7 +348,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
       <main className={`table${film ? ' playing' : ''}`}>
         <div className="bench-side">{benchView}</div>
         <div className="paper" ref={paper}>
-          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={ownView ? current && `${current}-${feature}` : looked} rings={rings} onAttach={attach}
+          <Sheet own={own} mate={mate} feature={feature} sheet={sheet} onSheet={setSheet} placing={Boolean(placing.frame)} selected={ownView ? sizing ? 'size' : current && `${current}-${feature}` : looked} sizable={Boolean(size)} rings={rings} onAttach={attach}
             help={arrangement === 'wide' && help}
             onLook={(id) => { setView(looked === id && !ownView ? home : lockedView(id)); setLooked(id); if (!film) setShop(DESK); if (arrangement === 'phone') turnTo('bench') }}
             onSelect={(id) => { const name = tools.find((t) => id === `${t}-${feature}`); setPicked(name); setView(name ? act.viewOf(name, false) : home); setPlacing({}) }}>
@@ -362,7 +380,7 @@ const RESULT: Record<Try['outcome'], (t: Try) => string> = {
 function TryLine({ item, puzzle, feature, counted, onRestore }: { item: Try; puzzle: Entry; feature: string; counted: boolean; onRestore: () => void }) {
   const describe = (answer: Answer) => {
     const frames = controlsOn(answerToPart(puzzle.puzzle, answer), feature).map(frameWords)
-    const words = [...(answer.count ? [`${answer.count}X`] : counted ? ['no count'] : []), ...(frames.length ? frames : ['no frame'])].join(', ')
+    const words = [...(answer.count ? [`${answer.count}X`] : counted ? ['no count'] : []), ...(answer.size ? [`⌀${formatLimits(answer.size)}`] : []), ...(frames.length ? frames : ['no frame'])].join(', ')
     return words.charAt(0).toUpperCase() + words.slice(1)
   }
   return (

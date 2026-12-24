@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { Vec2 } from '../engine'
 import type { Shot } from '../stage/stage'
 import type { Director } from './acts/director'
+import { boreDirector } from './acts/bore-bench'
 import { edgeDirector } from './acts/edge-bench'
 import { holesDirector } from './acts/holes-bench'
 import { shaftDirector } from './acts/shaft-bench'
@@ -28,6 +29,7 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
   switch (scene.kind) {
     case 'holes': return <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
     case 'edge': return <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
+    case 'bore': return <BenchView key="bore" scene={scene} director={boreDirector} {...rest} />
     case 'shaft': return <BenchView key="shaft" scene={scene} director={shaftDirector} {...rest} />
   }
 }

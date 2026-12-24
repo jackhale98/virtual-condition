@@ -30,6 +30,23 @@ export function patternHold(part: Part, featureId: string): PatternHold {
   return { covered: Math.max(0, Math.min(statedCount, centers.length)), located, square }
 }
 
+/** What the drawing does for one hole measured from other features, for the live view to act out. */
+export type BoreHold = {
+  /** Whether a position frame gives the axis a zone to stay in. 'one-way' is a zone of two planes. */
+  zone: 'round' | 'one-way' | 'no'
+  /** The ways the hole can still slide, because no datum in the frame stops it. */
+  free: Freedom[]
+  /** Whether a frame holds the axis square to the face, or along the axis it is measured from. */
+  square: boolean
+}
+
+export function boreHold(part: Part, featureId: string): BoreHold {
+  const { located, square } = patternHold(part, featureId)
+  const positions = controlsOn(part, featureId).filter((c) => c.target.attach === 'size' && c.characteristic === 'position').flatMap((c) => c.segments)
+  const stopped = stoppedBy(part, positions.flatMap(datumLetters))
+  return { zone: located, free: (['x', 'y'] as const).filter((f) => !stopped.has(f)), square: square !== 'no' }
+}
+
 /** What the drawing does for an edge, for the live view to act out. */
 export type EdgeHold = {
   /** Whether a profile frame gives the edge a band to stay in. */

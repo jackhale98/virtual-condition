@@ -1,0 +1,41 @@
+# Two plates made to the same drawing, with loose bolts through both. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  plate:
+    use: plate-with-holes
+    # Distance between hole centers, across and up.
+    layout: { rect: [70, 50] }
+    # The count is left for the player to add.
+    holes: { size: [6.6, 6.8] }
+
+# The feature the player controls, and the symbols they may use.
+player: { part: plate, feature: holes, tools: [position, perpendicularity] }
+
+must_hold:
+  # The thickest bolt there can be. The same plate twice means that both are made to its drawing.
+  - bolts_through: { parts: [plate, plate], bolt: 6 }
+
+# Simulated parts for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 1, size: [6.6, 6.8], location_spread: 0.2, tilt_spread: 0.02 }
+
+# The loosest answer that always works.
+reference: { count: 4, position: { value: 0.6, modifier: M, datums: [A] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is on diameter: how much thicker every bolt could be. Negative means a bolt does not go through.
+expect:
+  - { answer: { count: 4, position: { value: 0.8, modifier: M, datums: [A] } }, outcome: jams, margin: -0.2 }
+  - { answer: { count: 4, position: { value: 0.3, modifier: M, datums: [A] } }, outcome: wasteful, margin: 0.3 }
+  - { answer: { position: { value: 0.6, modifier: M, datums: [A] } }, outcome: sent-back, rule: count-matches }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

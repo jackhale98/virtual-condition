@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 has started: puzzles 13 and 14 can be played and wait for the owner's review. Puzzles 13 to 16 and all nine handbook pages are drafts.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 7, 9, 11, 12 and 13 to 16 can be played as drafts, with 19 draft handbook pages, and wait for the owner's review. Puzzles 1 to 6 and 10 are still to be drafted.
 
 ## 1. Decisions already made
 
@@ -198,7 +198,7 @@ Each puzzle names one or more functional requirements. Each requirement type is 
 
 | Built | Still to build for package 1 |
 |---|---|
-| `assembles`, `max_step`, `max_fim` | `max_clearance`, `max_offset`, `max_tilt`, `max_gap`, `min_wall` |
+| `assembles`, `bolts_through`, `max_clearance`, `max_offset`, `min_wall`, `max_step`, `max_fim` | `max_tilt`, `max_gap` |
 
 Every requirement is checked two ways:
 
@@ -247,6 +247,9 @@ These are safe for the current puzzles, but the reviewer should know them:
 - Datum faces are treated as flat and square when judging. Their own controls are shown but not scored.
 - The worst part for a pattern keeps its axes square. A test confirms tilted legal parts are never worse.
 - A single pin and hole is refused for now, because tilt decides and is not modelled.
+- A single bore is judged when the datums hold it, as in puzzles 7 and 12. It is then measured from them, not from wherever it fits best.
+- Loose bolts stand square, each in the best place for both plates. A bolt that leans could pass a little more, so the game is on the safe side.
+- The wall around a bore is measured from a boss that is round and straight at its smallest size, which is the thinnest case that Rule #1 allows.
 
 ## 7. Compliance with the standard
 
@@ -311,6 +314,7 @@ This is shortened. The complete files are in `puzzles/`.
 |---|---|
 | The same kind of part and function, with other sizes, spacing, words or tolerances | One `puzzle.yaml`, no code. Checked on 23 December 2026 with a 136 × 84 plate on ⌀6 studs, played through the real interface |
 | A new shape | A builder in `src/parts/`, plus its drawing layout (`src/drawing/PartDrawing.tsx` picks one) and its solid |
+| A new use of holes in a plate, such as bolts through two of them | One requirement, its release step and a few words. Puzzles 9 and 11 use the act of puzzle 8 |
 | A new kind of function, such as least wall thickness | One case in `judge/requirements.ts` with a formula and a search that must agree, plus its release step |
 | A new kind of feature | All of the above, what holds it in `rules/audit.ts`, and an act |
 
@@ -324,7 +328,7 @@ This is shortened. The complete files are in `puzzles/`.
 | `src/app/acts/edge-bench.ts` | Where the lens looks and what the strings point at |
 | `src/stage/edge-scenery.ts` | The solids and zones, built from the pose it is given |
 
-Holes and turned surfaces (`shaft`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids and the dial indicator's scene.
+Holes, turned surfaces (`shaft`) and located bores (`bore`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness and the dial indicator's scene.
 
 **Not covered yet:** an act controls one surface on a part. The shaft's act expects one surface between two journals. A part where the player controls several kinds of feature needs acts that can be combined. Do that when a puzzle needs it, not before.
 
@@ -342,6 +346,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | One cover that must fit two other parts | Works, one pair at a time | Not yet |
 | A curved edge between two points | Works | Works since puzzles 13 and 14 |
 | Shafts in two bearings | Works, with one surface between two journals | Works since puzzles 15 and 16 |
+| One bore, held by datums | Works | Works since puzzles 7 and 12, in a rectangular housing or through a boss |
 | A single pin and hole | Refused: tilt decides and is not modelled | M4, puzzle 5 |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
 | Slots, tabs and thicknesses (width features) | A plate's thickness has limits, but no frame can be attached to it | M4 needs that for puzzles 3 and 6. **Slots and tabs are in no package yet** |
@@ -353,7 +358,7 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 
 | Command | Does |
 |---|---|
-| `npm run puzzle:new -- p17-loose-bracket "Loose bracket" plates` | Creates a working puzzle from a template: `plates`, `edge` or `shaft` |
+| `npm run puzzle:new -- p17-loose-bracket "Loose bracket" plates` | Creates a working puzzle from a template: `plates`, `bolts`, `bore`, `wall`, `edge` or `shaft` |
 | `npm run puzzle:check` | Checks every puzzle and handbook page. Add `-- p08` for one |
 | `npm run puzzle:sweep -- p08` | Tries thousands of answers and lists every one that works |
 | `npm run puzzle:review -- p08` | Builds the review packet in `review/` |
@@ -402,11 +407,11 @@ Each page fits one screen on a desktop: the symbol, what it says, a live plate w
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts: position, pattern-count, mmc, bonus, perpendicularity, profile-of-a-surface, datum-reference-frame, unequally-disposed, envelope-rule (Rule #1, which the owner asked for), circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
+Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control and concentricity. An example can be a plate with holes, two plates with bolts, a part with a bore, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
 ### Package 1: first 16 puzzles
 
-Puzzles 8 and 13 to 16 are drafted and run in the engine. `spike/package1-arithmetic.mjs` checks the limits for the others, except 4. All still need the owner's review. Where a puzzle has a pattern, the reference answer includes its count.
+Puzzles 7 to 9 and 11 to 16 can be played. Puzzle 8 is approved, and the others are drafts that need the owner's review. `spike/package1-arithmetic.mjs` checks the limits for the rest, except 4. Where a puzzle has a pattern, the reference answer includes its count.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -420,8 +425,8 @@ Puzzles 8 and 13 to 16 are drafted and run in the engine. `spike/package1-arithm
 | 8 | A cover drops over four Ø9.8–10.0 dowels | 4X, position ⌀0.2 at MMC to A | RFS works but scraps good covers; no 4X covers one hole |
 | 9 | M8 bolts pass through Ø8.5 minimum holes in two plates | Position ⌀0.5 at MMC on each plate | Splitting the tolerance as if the bolts were fixed |
 | 10 | M8 screws in tapped holes pass a 12 mm cover with Ø8.6 minimum holes held to ⌀0.3 | Position ⌀0.3 with a 12 mm projected zone | Without projection, it misses by 0.45 |
-| 11 | Same dowels as 8, but the player also sets hole size, up to Ø10.5 | Size 10.1–10.5, position ⌀0 at MMC | Believing zero tolerance is impossible |
-| 12 | A Ø12.0–12.2 bore in a Ø20.0–20.2 boss leaves a wall of at least 3.6 | Position ⌀0.6 at LMC to A, B | MMC thins the wall by 0.1 too much |
+| 11 | Same dowels as 8, but the player also sets hole size, and no dowel may have more than 0.7 of play | Size 10.1–10.5, position ⌀0 at MMC | Believing zero tolerance is impossible |
+| 12 | A Ø14.0–14.2 bore in a Ø22.0–22.2 boss leaves a wall of at least 3.6 | Position ⌀0.6 at LMC to A | MMC thins the wall by 0.1 too much |
 | 13 | A cover's curved edge matches the housing within 0.3, in or out | Profile of a surface 0.4 to A, B, C | Reading the value as plus-or-minus; leaving out datums |
 | 14 | A cover edge stands proud by at most 0.1, but may sit back 0.5 | Profile 0.4 U 0 to A, B, C | An equal zone stands proud by 0.3 |
 | 15 | A blade wipes a whole Ø29.9–30.0 roller, which may move 0.05 | Total runout 0.05 to A-B | Circular runout lets taper reach 0.10 |
@@ -429,7 +434,9 @@ Puzzles 8 and 13 to 16 are drafted and run in the engine. `spike/package1-arithm
 
 Notes for the reviewer:
 - **Puzzle 10** assumes 16 mm thread engagement and uses the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`.
-- **Puzzle 12** keeps its datum references locked. If the player could put LMB on datum B, that would accept more good parts than the reference.
+- **Puzzle 12** has the boss as datum A by itself. The first plan had the flange face as A and the boss as B, but then a boss that is not square to the face takes a little from the wall. LMB on the boss would keep the wall and accept more good parts than the reference. The engine cannot judge that yet, and the game says so.
+- **Puzzle 11** limits play to 0.7 on diameter, so that the largest hole has a reason. Its simulated shop drills close to ⌀10.2, which is why opening the size up saves parts.
+- **Puzzle 9** makes both plates to the player's one drawing, so one value is given to each.
 - **Puzzle 7** assumes the bearing centers itself in the bore at any size.
 - **Puzzle 8** makes the hole pattern datum B and locates the plate outline from it with a locked profile frame. Without that, the pattern would not be tied to the rest of the part. The owner finds edges as datums B and C more common, which they are. The pattern stays for now, because the dowels locate this cover and its edges touch nothing. It does mean that a pattern as a datum is seen here before package 3 explains it.
 - **Puzzles 13 and 14** assume both parts touch the same stops with no gap, and give the housing edge a profile of 0.2.
@@ -574,7 +581,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, then `src/app/acts/shaft.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of puzzles 13 to 16: ___. Fix that first, then go on with M4: the remaining 11 puzzles, in groups.
+> Read PLAN.md, then `src/app/acts/bore.ts` and `src/app/PuzzleScreen.tsx`. Here is my review of the draft puzzles: ___. Fix that first, then go on with M4: puzzles 1 to 6 and 10, in groups.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

@@ -1,5 +1,5 @@
 import { controlsOn, datumLetters, findFeature } from '../model/lookup'
-import type { Characteristic, Control, Feature, Part } from '../model/types'
+import type { Characteristic, Control, Feature, Part, Segment } from '../model/types'
 
 /** The six ways a part can move: slides along x, y, z and turns u, v, w about them. */
 export type Freedom = 'x' | 'y' | 'z' | 'u' | 'v' | 'w'
@@ -28,11 +28,31 @@ export function stoppedBy(part: Part, letters: readonly string[]): Set<Freedom> 
 const LOCATES = new Set<Characteristic>(['position', 'profile-of-a-surface', 'circular-runout', 'total-runout'])
 const ORIENTS = new Set<Characteristic>(['perpendicularity', 'parallelism', 'angularity'])
 
+/** Whether a frame measures one hole from a cylinder on the same axis. Turning about that axis then changes nothing. */
+function onAxis(part: Part, featureId: string, segment: Segment): boolean {
+  const alone = (id: string | undefined) => {
+    const feature = id === undefined ? undefined : findFeature(part, id)
+    return feature?.kind === 'cylinders' && feature.centers.length === 1 ? feature.centers[0] : undefined
+  }
+  const own = alone(featureId)
+  return own !== undefined && datumLetters(segment).some((letter) => {
+    const datum = alone(part.datumFeatures.find((d) => d.letter === letter)?.feature)
+    return datum?.[0] === own[0] && datum[1] === own[1]
+  })
+}
+
+/** Whether the datums in a position frame hold its zones in place, so that the axes are measured from them. */
+export function placedBy(part: Part, featureId: string, segment: Segment): boolean {
+  const stopped = stoppedBy(part, datumLetters(segment))
+  return stopped.has('x') && stopped.has('y') && (stopped.has('w') || onAxis(part, featureId, segment))
+}
+
 /** The movements of a feature's tolerance zones that the drawing stops. */
 function heldBy(part: Part, controls: readonly Control[]): Set<Freedom> {
   const held = new Set<Freedom>()
   for (const control of controls) {
     for (const segment of control.segments) {
+      if (LOCATES.has(control.characteristic) && onAxis(part, control.target.feature, segment)) held.add('w')
       for (const freedom of stoppedBy(part, datumLetters(segment))) {
         if (LOCATES.has(control.characteristic) || (ORIENTS.has(control.characteristic) && TURNS.includes(freedom))) held.add(freedom)
       }
@@ -95,7 +115,10 @@ export function findLoose(part: Part): Loose[] {
       if (!controls.some((c) => c.characteristic === 'flatness')) return loose('Nothing controls its flatness.')
       return part.thickness ? [] : loose('Nothing says how thick the part is.')
     }
-    if (controls.length === 0) return loose('Nothing on the drawing controls where it is.')
+    // A round primary datum is held in shape by its own size limits, and everything else is measured from it.
+    const isPrimaryAxis = feature.kind === 'cylinders' && feature.centers.length === 1
+      && part.datumFeatures.some((d) => d.feature === feature.id && d.attach === 'size' && d.letter === part.seating[0])
+    if (controls.length === 0 && !isPrimaryAxis) return loose('Nothing on the drawing controls where it is.')
 
     const held = heldBy(part, controls)
     const free = mustHold(part, feature).filter((f) => !held.has(f))
@@ -107,6 +130,7 @@ export function findLoose(part: Part): Loose[] {
     }
     if (feature.kind === 'cylinders' && feature.material === 'external' && !feature.height) return loose('Nothing says how far it stands out.')
     if (feature.kind === 'turned' && !feature.length) return loose('Nothing says how long it is.')
+    if (feature.kind === 'plane' && feature.normal === 'z' && !part.thickness) return loose('Nothing says how thick the part is.')
     return []
   })
 }

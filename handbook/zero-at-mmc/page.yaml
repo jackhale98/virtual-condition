@@ -1,0 +1,24 @@
+id: zero-at-mmc
+title: Zero at MMC
+order: 7
+symbol: { text: ⌀0 }
+short: Letting size and position share one allowance
+says: >-
+  A tolerance of zero with Ⓜ does not ask for a perfect part. Only a hole at its smallest has to be perfectly in place,
+  and every bit larger is earned as bonus. The smallest hole is then exactly the clear space
+  the pin needs, so any hole that works is accepted.
+example:
+  plate: [124, 84]
+  holes: { at: [[-32, 0], [32, 0]], size: [8.2, 8.6] }
+  callout: { count: 2, position: { value: 0, modifier: M, datums: [A] } }
+  slide: size
+  try: Start with the smallest hole, where the zone is a single line. Slide the size up. All of the zone is bonus, and the clear ring never moves.
+use:
+  - Set the smallest hole to the virtual condition of the pin, and the largest to whatever the job allows.
+  - Use it when parts only have to go together, and let the shop choose between a small, accurate hole and a larger, looser one.
+mixed_up:
+  - with: Zero without a modifier
+    but: Then there is no bonus, and no real part could pass. Zero only works with Ⓜ or Ⓛ.
+  - with: A tight drawing
+    but: It accepts every part that a stated tolerance would, and more. Only the smallest holes have to be placed so well.
+see: [bonus, mmc]

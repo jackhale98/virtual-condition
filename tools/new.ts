@@ -1,8 +1,11 @@
+import bolts from './templates/bolts.yaml?raw'
+import bore from './templates/bore.yaml?raw'
 import edge from './templates/edge.yaml?raw'
 import plates from './templates/plates.yaml?raw'
 import shaft from './templates/shaft.yaml?raw'
+import wall from './templates/wall.yaml?raw'
 
-const templates = { plates, edge, shaft }
+const templates = { plates, bolts, bore, wall, edge, shaft }
 export type Kind = keyof typeof templates
 export const TEMPLATES = Object.keys(templates) as Kind[]
 

@@ -36,12 +36,18 @@ export type ReleaseStep =
   | { kind: 'seat'; datum: string; left: number }
   /** Fixed pins at the player's own virtual condition pass through. */
   | { kind: 'gauge'; diameter: number; left: number }
-  /** The worst legal parts go together. */
-  | { kind: 'assemble' }
+  /** The worst legal parts go together. `loose` when they are the loosest pair, not the tightest. */
+  | { kind: 'assemble'; loose?: boolean }
   /** The worst legal parts meet. `overlap` is on diameter. */
   | { kind: 'clash'; overlap: number }
   /** A cut through the place that decides the margin. */
   | { kind: 'section'; margin: number; contacts: Contact[] }
+  /** The loosest legal pair, slid from side to side. */
+  | ({ kind: 'play' | 'play-section' } & PlayResult)
+  /** The worst legal hole, against the ring that its axis has to stay in. */
+  | ({ kind: 'offset' | 'offset-section' } & OffsetResult)
+  /** The worst legal hole, against the thinnest wall allowed around it. */
+  | ({ kind: 'wall' | 'wall-section' } & WallResult)
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
   | ({ kind: 'step' | 'step-section' } & StepResult)
   /** An indicator checks the surface against one frame on the player's drawing. */
@@ -52,6 +58,11 @@ export type ReleaseStep =
   | { kind: 'scrap'; state: FeatureState }
 
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
+/** Play is on diameter. */
+export type PlayResult = { clearance: number; limit: number; margin: number }
+/** `offset` is how far the axis is from true position. */
+export type OffsetResult = { offset: number; limit: number; margin: number }
+export type WallResult = { wall: number; limit: number; margin: number }
 /** How far the indicator moved, against the value in the frame. */
 export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
 /** `movement` is how far the surface moves in and out in one turn. */
@@ -63,10 +74,21 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
   if (outcome === 'sent-back' || margin === undefined || !worst) return []
   const scrap: ReleaseStep[] = rejected ? [{ kind: 'scrap', state: rejected }] : []
   switch (worst.type) {
+    case 'bolts-through':
     case 'assembles': return [...fitSteps(drawing, featureId, outcome === 'jams', margin, worst), ...scrap]
-    case 'max-step': return [...seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left })), ...edgeSteps(worst, margin), ...scrap]
-    case 'max-fim': return [...seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left })), ...turnSteps(drawing, featureId, worst, margin), ...scrap]
+    case 'max-clearance': return [...seats(drawing).slice(0, 1), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
+    case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
+    case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
+    case 'max-step': return [...seats(drawing), ...edgeSteps(worst, margin), ...scrap]
+    case 'max-fim': return [...seats(drawing), ...turnSteps(drawing, featureId, worst, margin), ...scrap]
   }
+}
+
+const seats = (drawing: Part) => seatingSteps(drawing).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
+
+/** Seen whole, then cut open. */
+function twice<K extends 'play' | 'offset' | 'wall', R extends object>(kind: K, result: R) {
+  return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 
 function turnSteps(drawing: Part, featureId: string, { sections, over, limit }: WorstFim, margin: number): ReleaseStep[] {

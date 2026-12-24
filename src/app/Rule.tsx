@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from 'react'
+import { textWidth } from '../drawing/glyphs'
 import { useSize } from './hooks'
 import { ticks } from './rule-scale'
 
@@ -23,6 +24,8 @@ type Props = {
 
 /** Half the width of the slider's invisible thumb, so the drawn pointer sits exactly under the finger. */
 const INSET = 24
+/** The size of the numbers on a rule, as in app.css. */
+const TEXT = 15.5
 
 export function Rule({ kind, label, value, min, max, step, readout, ends, spoken, disabled = false, onChange, onHold }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -34,7 +37,13 @@ export function Rule({ kind, label, value, min, max, step, readout, ends, spoken
   const x = at(value)
   // A narrow rule leaves numbers out, evenly.
   const numbered = marks.filter((t) => t.label)
-  const every = Math.max(1, Math.ceil((50 * (numbered.length - 1)) / Math.max(1, width - 2 * INSET)))
+  const wide = (words: string) => textWidth(words, TEXT)
+  const room = Math.max(50, ...numbered.map((t) => wide(t.label ?? '') + 9))
+  const every = Math.max(1, Math.ceil((room * (numbered.length - 1)) / Math.max(1, width - 2 * INSET)))
+  /** Keeps a long number on the rule. */
+  const on = (t: { value: number; label?: string | undefined }) => { const half = wide(t.label ?? '') / 2 + 5; return Math.max(half, Math.min(width - half, at(t.value))) }
+  // Words that would run into each other keep only the first one.
+  const words = ends && wide(ends[0]) + wide(ends[1]) > width - 34 ? ends.map((e) => e.split(' ')[0] ?? e) : ends
   return (
     <div className={`rule by-${kind}${disabled ? ' idle' : ''}`}>
       <div className="rule-head"><span className="rule-name">{label}</span>{readout}</div>
@@ -46,8 +55,8 @@ export function Rule({ kind, label, value, min, max, step, readout, ends, spoken
           <svg width={width} height={68} aria-hidden="true">
             <rect className="wood" x={1} y={27} width={width - 2} height={39} rx={4} />
             {marks.map((t) => <path key={t.value} className="tick" d={`M${at(t.value).toFixed(1)},28v${t.label ? 13 : 8}`} strokeWidth={t.label ? 1.6 : 1.1} />)}
-            {!ends && numbered.map((t, i) => i % every === 0 && <text key={t.value} className="tick-text" x={at(t.value)} y={58} textAnchor="middle">{t.label}</text>)}
-            {ends && <><text className="tick-text" x={10} y={58}>{ends[0]}</text><text className="tick-text" x={width - 10} y={58} textAnchor="end">{ends[1]}</text></>}
+            {!ends && numbered.map((t, i) => i % every === 0 && <text key={t.value} className="tick-text" x={on(t)} y={58} textAnchor="middle">{t.label}</text>)}
+            {words && <><text className="tick-text" x={10} y={58}>{words[0]}</text><text className="tick-text" x={width - 10} y={58} textAnchor="end">{words[1]}</text></>}
             <path className="pointer" d={kind === 'drawing' ? `M${x - 11},4h22v17l-11,17l-11,-17Z` : `M${x - 5},4h10v34h-10Z`} />
           </svg>
         )}

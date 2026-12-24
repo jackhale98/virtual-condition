@@ -20,9 +20,14 @@ function axisEnds(centers: readonly Vec2[], states: readonly CylinderState[]) {
 const perEnd = (states: readonly CylinderState[], f: (s: CylinderState) => number) =>
   states.flatMap((s) => [f(s), f(s)])
 
-export type CheckedControl = { characteristic: 'position' | 'perpendicularity'; segment: Segment }
+export type CheckedControl = {
+  characteristic: 'position' | 'perpendicularity'
+  segment: Segment
+  /** Position only: whether the datums hold the zones in place. If not, the zones settle on the pattern as well as they can. */
+  fixed?: boolean
+}
 
-/** Would inspection accept this manufactured pattern? Datum references are to the flat seating face. */
+/** Would inspection accept this manufactured pattern? */
 export function conforms(
   feature: CylinderPattern,
   controls: readonly CheckedControl[],
@@ -31,12 +36,13 @@ export function conforms(
   const { min, max } = feature.size
   if (states.some((s) => s.size < min - EPSILON || s.size > max + EPSILON)) return false
 
-  return controls.every(({ characteristic, segment }) => {
+  return controls.every(({ characteristic, segment, fixed }) => {
     if (characteristic === 'perpendicularity') {
       // The axis lies in a cylinder square to the face, free to sit anywhere.
       return states.every(({ size, ends: [a, b] }) =>
         Math.hypot(a[0] - b[0], a[1] - b[1]) <= zoneDiameter(feature, segment, size) + EPSILON)
     }
+    if (fixed) return states.every(({ size, ends }) => ends.every(([x, y]) => Math.hypot(x, y) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
     const { points, offsets } = axisEnds(feature.centers, states)
     return fits(points, offsets, perEnd(states, (s) => zoneDiameter(feature, segment, s.size) / 2))

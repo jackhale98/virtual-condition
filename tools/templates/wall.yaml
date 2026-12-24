@@ -1,0 +1,39 @@
+# A bore through a boss, with a wall between them that must stay thick enough. Change the numbers, then run:
+#   npm run puzzle:check -- NUMBER
+id: NEW_ID
+title: NEW_TITLE
+standard: ASME-Y14.5-2018
+# Handbook pages the player can open. Each needs a folder in handbook/.
+teaches: [TODO]
+# One or two sentences saying what the part must do, never how to tolerance it.
+brief: TODO
+
+parts:
+  nozzle:
+    use: boss-with-bore
+    boss: { size: [30, 30.4] }
+    bore: { size: [20, 20.4] }
+
+# The feature the player controls, and the symbols they may use.
+player: { part: nozzle, feature: bore, tools: [position, concentricity] }
+
+must_hold:
+  # The thinnest wall that will do, between the bore and the outside of the boss.
+  - min_wall: { part: nozzle, outer: boss, feature: bore, limit: 4.4 }
+
+# Simulated parts for the score. An assumption for the game. Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 1, size: [20, 20.4], location_spread: 0.25, tilt_spread: 0.02 }
+
+# The loosest answer that always works.
+reference: { position: { value: 0.8, modifier: L, datums: [A] } }
+
+# Answers a player might give, and what must happen. Work the margins out by hand first.
+# margin is how much thinner the wall could be. Negative means it is too thin.
+expect:
+  - { answer: { position: { value: 1, modifier: L, datums: [A] } }, outcome: jams, margin: -0.1 }
+  - { answer: { position: { value: 0.8, datums: [A] } }, outcome: wasteful, margin: 0 }
+  - { answer: { position: { value: 0.8, modifier: L, datums: [B] } }, outcome: sent-back, rule: uncontrolled }
+
+# From a gentle nudge to nearly the answer.
+hints:
+  - TODO

@@ -1,9 +1,12 @@
-import { featureBounds, type Part, patternHold, requireFeature, type Vec2, zoneDiameter } from '../../engine'
+import { type CylinderState, featureBounds, type Part, patternHold, requireFeature, standBolts, type Vec2, zoneDiameter } from '../../engine'
 import { axisFrames, bodyLimits, exampleState } from '../../stage/example'
 import { exampleThickness } from '../../stage/thickness'
 import type { Exaggeration } from '../../stage/exaggerate'
 import type { Body, Bounds } from '../../stage/plate-scenery'
 import { HEIGHTS, type Pose } from '../../stage/timeline'
+
+/** With bolts, the part goes over a second one like itself, and the bolts stand in that. */
+type Setting = { alone?: boolean | undefined; bolted?: boolean | undefined }
 
 /** What the as-made rules are varying: size and place, size and lean, the seating face with the thickness, or the outline. */
 export type View = 'place' | 'lean' | 'face' | 'outline'
@@ -52,13 +55,19 @@ export function readLive(part: Part, feature: string, size: number, view: View, 
 }
 
 /** The example part where the stage should draw it, with the base below unless `alone`. */
-export function livePose(live: Live, made: Made, show: Exaggeration, phase: number, alone = false): { pose: Pose; body: Body } {
+export function livePose(live: Live, made: Made, show: Exaggeration, phase: number, { alone = false, bolted = false }: Setting = {}): { pose: Pose; body: Body } {
   const { pattern, hold, frames, limits, k, view } = live
   const states = exampleState(pattern, frames, hold, { size: made.size, reach: made.reach, lean: made.lean, phase, loose: LOOSE })
+  const draw = (list: readonly CylinderState[]) => list.map((state, i) => show.cylinder(pattern.centers[i] as Vec2, state))
+  // The other plate is made to the same drawing. It is shown off the other way, which leaves the bolts the least room.
+  const under = states.map(({ size, ends }): CylinderState => ({ size, ends: [[-ends[1][0], -ends[1][1]], [-ends[0][0], -ends[0][1]]] }))
+  const bolts = standBolts(pattern.centers, states, under, show.reference, { x: 0, y: 0, rotation: 0 })
   return {
     pose: {
-      cover: { holes: states.map((s, i) => show.cylinder(pattern.centers[i] as Vec2, s)), lift: alone ? 22 : HEIGHTS.float, aside: 0, shift: [0, 0], turn: 0, tip: 0 },
-      base: { pins: pattern.centers.map((c) => ({ top: c, bottom: c, radius: show.radius(show.reference) })), aside: alone ? 1 : 0 },
+      cover: { holes: draw(states), lift: alone ? 22 : HEIGHTS.float, aside: 0, shift: [0, 0], turn: 0, tip: 0 },
+      base: bolted
+        ? { pins: draw(bolts), holes: draw(under), aside: 0 }
+        : { pins: pattern.centers.map((c) => ({ top: c, bottom: c, radius: show.radius(show.reference) })), aside: alone ? 1 : 0 },
       gauge: { radius: 0, rise: 0, aside: -1 }, crate: { aside: -1 }, mark: 0, cut: false, view: 0, clash: 0, left: 6,
     },
     // These errors have factors of their own, so each is only drawn in the view that says what it is.

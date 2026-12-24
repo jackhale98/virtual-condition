@@ -8,7 +8,8 @@ import { capital, mm, type Note, scrapShare, seatWords, sentBack, type ShopNote 
 import type { View } from './holes-live'
 import { thicknessWords } from './thickness'
 
-function bodyNotes(part: Part, view: 'face' | 'outline'): Note[] {
+/** What holds the seating face and the outline of a flat part. */
+export function bodyNotes(part: Part, view: 'face' | 'outline'): Note[] {
   const { face, outside, inside } = bodyLimits(part)
   const notes: Note[] = []
   if (view === 'outline' && outside + inside > 0) {
@@ -23,7 +24,7 @@ function bodyNotes(part: Part, view: 'face' | 'outline'): Note[] {
 }
 
 /** What to write on the paper tags beside the part while the player edits. */
-export function boundsNotes(part: Part, featureId: string, size: number, view: View = 'place'): Note[] {
+export function boundsNotes(part: Part, featureId: string, size: number, view: View = 'place', play?: { size: number; limit: number; mate: string }, bolt?: number): Note[] {
   if (view === 'face' || view === 'outline') return bodyNotes(part, view)
   const pattern = requireFeature(part, featureId, 'cylinders')
   const hold = patternHold(part, featureId)
@@ -52,7 +53,7 @@ export function boundsNotes(part: Part, featureId: string, size: number, view: V
       if (inner.diameter > 0) {
         notes.push({
           head: `⌀${formatMm(inner.diameter)} always clear`,
-          body: `${capital(inner.name)}: ⌀${formatMm(from)} less ${formatMm(zoneDiameter(pattern, segment, from))}.`,
+          body: `${capital(inner.name)}: ⌀${formatMm(from)} less ${formatMm(zoneDiameter(pattern, segment, from))}.${play ? ` The largest hole leaves a ${play.mate} ${formatMm(pattern.size.max - play.size)} of play.` : ''}${bolt === undefined ? '' : ` Two of these plates leave ⌀${formatMm(inner.diameter)} between them.`}`,
           about: 'boundary',
         })
       }
@@ -83,11 +84,25 @@ export function boundsNotes(part: Part, featureId: string, size: number, view: V
 export function verdictNote(verdict: Verdict, drawing: Part, featureId: string, { part, mate }: Names): ShopNote {
   const { outcome, margin = 0, worst, score = 0, rejected } = verdict
   if (outcome === 'sent-back') return sentBack(verdict)
-  if (worst?.type !== 'assembles') throw new Error(`There are no words for "${worst?.type ?? 'nothing'}" yet`)
+  if (worst?.type !== 'assembles' && worst?.type !== 'bolts-through' && worst?.type !== 'max-clearance') throw new Error(`There are no words for "${worst?.type ?? 'nothing'}" yet`)
+  const bolted = worst.type === 'bolts-through'
   const [hole, pin] = [worst.holes[0], worst.pins[0]]
   const off = (state = hole) => mm(Math.hypot(...(state?.ends[0] ?? [0, 0])))
   const made = `Its holes are ⌀${mm(hole?.size ?? 0)}, each ${off()} off true position.`
 
+  if (outcome === 'jams' && worst.type === 'max-clearance') {
+    return {
+      title: `Too loose by ${mm(-margin)}`, tone: 'bad',
+      lines: [`The largest hole your drawing allows is ⌀${mm(hole?.size ?? 0)}.`, `The smallest ${mate} is ⌀${mm(pin?.size ?? 0)}, so it has ${mm(worst.clearance)} of play. Only ${mm(worst.limit)} is allowed.`],
+    }
+  }
+  if (outcome === 'jams' && bolted) {
+    return {
+      title: `Fails by ${mm(-margin)}`, tone: 'bad',
+      lines: [`We made two ${part}s to your drawing. Their holes are ⌀${mm(hole?.size ?? 0)}, each ${off()} off true position, one ${part} one way and the other the other way.`,
+        `Together they leave an opening of ⌀${mm((pin?.size ?? 0) + margin)} for a ⌀${mm(pin?.size ?? 0)} ${mate}.`],
+    }
+  }
   if (outcome === 'jams') {
     return {
       title: `Fails by ${mm(-margin)}`, tone: 'bad',
@@ -101,11 +116,21 @@ export function verdictNote(verdict: Verdict, drawing: Part, featureId: string, 
     return {
       title: 'Fits, but wasteful', tone: 'fair',
       lines: [
-        `Every ${part} you accept drops on.`,
+        bolted ? `The ${mate}s go through any two ${part}s you accept.` : `Every ${part} you accept drops on.`,
         `But inspection scrapped ${scrapShare(score)} of every 100 good ones.${outside > 5e-4 ? ` This one fits, yet a hole is ${mm(outside)} outside your zone.` : ''}`,
       ],
     }
   }
+  if (bolted) {
+    return {
+      title: 'They all fit', tone: 'good',
+      lines: [
+        `We made the worst two ${part}s you allow. Their holes are ⌀${mm(hole?.size ?? 0)} and ${off()} off, opposite ways.`,
+        margin < 5e-4 ? `The ${mate}s just touch both holes and still go through. No good ${part} is wasted.` : `The ${mate}s go through with ${mm(margin)} to spare.`,
+      ],
+    }
+  }
+  if (worst.type === 'max-clearance') return { title: 'They all fit', tone: 'good', lines: [`Every ${part} you allow drops on.`, `No ${mate} has more than ${mm(worst.clearance)} of play, and ${mm(worst.limit)} is allowed.`] }
   return {
     title: 'They all fit', tone: 'good',
     lines: [
@@ -116,14 +141,17 @@ export function verdictNote(verdict: Verdict, drawing: Part, featureId: string, 
 }
 
 /** One line under the picture for each step of the release. */
-export function stepWords(step: ReleaseStep, { part, mate }: Names): string {
+export function stepWords(step: ReleaseStep, { part, mate }: Names, bolted = false): string {
+  const scene = bolted ? `The ${mate}s stand in the worst second ${part} you allow.` : `The worst ${mate}s their drawing allows.`
   switch (step.kind) {
     case 'seat': return seatWords(step, { part, mate })
     case 'gauge': return `Fixed pins at your virtual condition, ⌀${mm(step.diameter)}, still enter every hole.`
-    case 'assemble': return `The worst ${mate}s their drawing allows. The ${part} goes all the way down.`
-    case 'clash': return `The worst ${mate}s their drawing allows. The ${part} stops on top of them.`
+    case 'assemble': return step.loose ? `The smallest ${mate}s, and the largest holes you allow. The ${part} goes on easily.` : `${scene} The ${part} goes all the way down.`
+    case 'clash': return `${scene} The ${part} stops on top of them.`
+    case 'play': return `The ${part} slides ${mm(step.clearance)} from side to side. ${step.margin < -5e-4 ? `Only ${mm(step.limit)} is allowed.` : `Up to ${mm(step.limit)} is allowed.`}`
+    case 'play-section': return `Cut open with the ${part} pushed to one side. The whole gap is ${mm(step.clearance)}.`
     case 'section': return step.margin < -5e-4 ? `Cut open where it is tightest. The overlap is ${mm(-step.margin)} on diameter.`
-      : step.margin < 5e-4 ? `Cut open where it is tightest. Hole and ${mate} just touch.`
+      : step.margin < 5e-4 ? `Cut open where it is tightest. ${bolted ? `The ${mate} just touches both holes` : `Hole and ${mate} just touch`}.`
       : `Cut open where it is tightest. There is ${mm(step.margin)} to spare on diameter.`
     case 'scrap': return 'This one fits too, but it does not meet your drawing, so it is scrapped.'
     default: throw new Error(`There are no words for "${step.kind}" on a plate with holes`)
@@ -142,4 +170,14 @@ export function exampleWords(slide: 'place' | 'lean' | 'size' | 'count', part: P
   const { inner } = featureBounds(pattern, position)
   const sum = position.modifier ? `${formatMm(position.value)} stated + ${formatMm(bonus(pattern, position, size))} bonus = ⌀${formatMm(zone)} zone.` : `⌀${formatMm(zone)} zone at every size.`
   return `${sum} Always clear: ⌀${formatMm(inner.diameter)}.`
+}
+
+/** The opening that two plates made to one drawing leave between them, against the bolt that goes through both. */
+export function boltedWords(part: Part, featureId: string, bolt: number): string {
+  const pattern = requireFeature(part, featureId, 'cylinders')
+  const { position } = axisFrames(part, featureId)
+  if (!position) throw new Error('This example needs a position frame')
+  const { inner } = featureBounds(pattern, position)
+  const over = inner.diameter - bolt
+  return `Off opposite ways, the two plates leave an opening of ⌀${formatMm(inner.diameter)}. The ⌀${formatMm(bolt)} bolt ${over < -5e-4 ? 'no longer goes through' : over < 5e-4 ? 'just goes through' : `has ${formatMm(over)} to spare`}.`
 }

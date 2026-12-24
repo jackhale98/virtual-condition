@@ -63,6 +63,75 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'on diameter: how much smaller every hole could be and still go on',
         }
       }
+      case 'bolts-through': {
+        const [one, two] = need.parts.map((id) => extreme(part(id), -1)) as [ReturnType<typeof extreme>, ReturnType<typeof extreme>]
+        const same = need.parts[0] === need.parts[1]
+        const [a, b] = [one.size - one.zone, two.size - two.zone]
+        const opening = (a + b) / 2
+        return {
+          asks: same ? `Two of these plates go face to face. ⌀${mm(need.bolt)} bolts must pass through both every time.` : `⌀${mm(need.bolt)} bolts must pass through the ${need.parts.join(' and the ')} every time.`,
+          steps: [
+            { says: `The least room a hole can leave: a ⌀${mm(one.size)} hole, less ${zoneWords(one.frame, one.zone)}. This is its ${one.bounds.inner.name}.`, sum: sum(one.size, '−', one.zone) },
+            ...(same ? [] : [{ says: `The same for the ${need.parts[1]}: a ⌀${mm(two.size)} hole, less ${zoneWords(two.frame, two.zone)}.`, sum: sum(two.size, '−', two.zone) }]),
+            { says: `Two such holes pushed opposite ways leave an opening midway between their boundaries.`, sum: `(${mm(a)} + ${mm(b)}) ÷ 2 = ${mm(opening)}` },
+            { says: 'What is left around the thickest bolt.', sum: sum(opening, '−', need.bolt) },
+          ],
+          margin: Math.min(opening, one.pattern.size.min, two.pattern.size.min) - need.bolt,
+          means: 'on diameter: how much thicker every bolt could be and still go through',
+        }
+      }
+      case 'max-clearance': {
+        const patterns = need.parts.map((id) => part(id).features.find((f): f is CylinderPattern => f.kind === 'cylinders'))
+        const [pin, hole] = [patterns.find((p) => p?.material === 'external'), patterns.find((p) => p?.material === 'internal')]
+        if (!pin || !hole) throw new Error('Play needs a pin and a hole')
+        const play = hole.size.max - pin.size.min
+        return {
+          asks: `No pin may have more than ${mm(need.limit)} of play in its hole.`,
+          steps: [
+            { says: 'The most play: the largest hole over the smallest pin. Position does not matter here.', sum: sum(hole.size.max, '−', pin.size.min) },
+            { says: 'Left of what is allowed.', sum: sum(need.limit, '−', play) },
+          ],
+          margin: need.limit - play,
+          means: 'on diameter: how much larger every hole could be',
+        }
+      }
+      case 'max-offset': {
+        const { size } = requireFeature(part(need.part), need.feature, 'cylinders')
+        const pattern = requireFeature(part(need.part), need.feature, 'cylinders')
+        const frame = frameOn(part(need.part), need.feature, 'position')
+        const extra = frame.modifier ? size.max - size.min : 0
+        const zone = frame.value + extra
+        return {
+          asks: `The axis of the ${pattern.id} may be ${mm(need.limit)} at most from where it belongs, at any ${pattern.id} size.`,
+          steps: [
+            extra ? { says: `The widest the zone can get, with the whole bonus from the ${frame.modifier === 'M' ? 'largest' : 'smallest'} ${pattern.id}.`, sum: sum(frame.value, '+', extra) }
+              : { says: `The zone is ⌀${mm(zone)} at every ${pattern.id} size.`, sum: mm(zone) },
+            { says: 'The axis can be off by half of that, any way.', sum: `${mm(zone)} ÷ 2 = ${mm(zone / 2)}` },
+            { says: 'Left of what is allowed.', sum: sum(need.limit, '−', zone / 2) },
+          ],
+          margin: need.limit - zone / 2,
+          means: 'how much further off the axis could be',
+        }
+      }
+      case 'min-wall': {
+        const body = part(need.part)
+        const [outer, inner] = [requireFeature(body, need.outer, 'cylinders'), requireFeature(body, need.feature, 'cylinders')]
+        const frame = frameOn(body, need.feature, 'position')
+        const at = [inner.size.min, inner.size.max].map((size) => ({ size, zone: zoneDiameter(inner, frame, size) }))
+        const worst = at.reduce((a, b) => (b.size + b.zone > a.size + a.zone + 1e-9 ? b : a.zone <= b.zone || a.size + a.zone > b.size + b.zone + 1e-9 ? a : b))
+        const reach = worst.size + worst.zone
+        const wall = (outer.size.min - reach) / 2
+        return {
+          asks: `The wall between the ${need.feature} and the outside of the ${need.outer} must be at least ${mm(need.limit)}.`,
+          steps: [
+            { says: `The furthest the ${need.feature} can reach: a ⌀${mm(worst.size)} ${need.feature}, plus ${zoneWords(frame, worst.zone)}. This is its ${featureBounds(inner, frame).outer.name}.`, sum: sum(worst.size, '+', worst.zone) },
+            { says: `What the smallest ${need.outer} leaves on one side.`, sum: `(${mm(outer.size.min)} − ${mm(reach)}) ÷ 2 = ${mm(wall)}` },
+            { says: 'More than is needed.', sum: sum(wall, '−', need.limit) },
+          ],
+          margin: wall - need.limit,
+          means: 'how much thinner the wall could be',
+        }
+      }
       case 'max-step': {
         const [own, other] = [need.part, need.against].map((id) => profileZone(frameOn(part(id), need.feature, 'profile-of-a-surface')))
         if (!own || !other) throw new Error('A step needs two edges')

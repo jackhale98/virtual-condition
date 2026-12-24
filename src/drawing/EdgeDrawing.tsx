@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react'
 import type { Vec2 } from '../engine'
+import { Between } from './Between'
 import { layoutEdge } from './edge-layout'
 import { formatMm } from './format'
 import type { DrawingProps } from './props'
@@ -66,15 +67,7 @@ export function EdgeDrawing(props: DrawingProps) {
         {frames.length > 0 && (
           <>
             {frames.map((placed) => <FramePick key={placed.control.id} placed={placed} to="edit" onPick={yours ? onSelect : undefined} selected={selected} stacked={frames.length > 1} />)}
-            {from && to && (
-              <g transform={`translate(${note[0]},${note[1]})`} fontSize={text}>
-                <text>{from}</text>
-                <path d={`M17,${-text * 0.35}h18`} className="thin" />
-                <Arrow from={[30, -text * 0.35]} to={[16, -text * 0.35]} />
-                <Arrow from={[20, -text * 0.35]} to={[36, -text * 0.35]} />
-                <text x={41}>{to}</text>
-              </g>
-            )}
+            {from && to && <Between from={from} to={to} at={note} size={text} />}
             <Leader points={[lead.from, lead.to]} />
           </>
         )}

@@ -1,26 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import { note, send, test, toBench, toDrawing } from './bench'
+import { drawPosition, note, type PositionFrame, send, test, toBench, toDrawing } from './bench'
 
-type Frame = { count?: string; value?: string; diameter?: boolean; modifier?: 'M' | 'L'; datums?: string[]; on?: RegExp }
+const draw = (page: Page, frame: Partial<PositionFrame>) => drawPosition(page, { count: '4', value: '0.2', ...frame })
 
-async function draw(page: Page, { count = '4', value = '0.2', diameter = true, modifier, datums = ['A'], on = /^Size dimension/ }: Frame) {
-  await toDrawing(page)
-  if (count) await page.getByLabel(/^How many holes/).fill(count)
-  await page.getByRole('button', { name: 'Position', exact: true }).click()
-  await page.getByRole('button', { name: on }).click()
-  await page.getByLabel('Position tolerance in mm').fill(value)
-  if (diameter) await page.getByRole('button', { name: 'Diameter symbol' }).click()
-  if (modifier) {
-    await page.getByRole('button', { name: /^Material condition/ }).click()
-    await page.getByRole('menuitemradio', { name: modifier === 'M' ? 'At MMC' : 'At LMC' }).click()
-  }
-  for (const letter of datums) {
-    await page.getByRole('button', { name: 'Add a datum' }).click()
-    await page.getByRole('menuitem', { name: letter, exact: true }).click()
-  }
-}
 test.beforeEach(async ({ page }) => {
   await page.goto('./#/p08-dowel-cover')
   await expect(page.getByRole('heading', { name: 'Dowel cover' })).toBeVisible()
@@ -39,7 +23,7 @@ test('without MMC it fits but scraps good covers', async ({ page }) => {
   await expect(note(page)).toContainText('93 of 100')
 })
 
-const sentBack: [string, Frame, RegExp][] = [
+const sentBack: [string, Partial<PositionFrame>, RegExp][] = [
   ['no count', { modifier: 'M', count: '' }, /covers 1 of 4/],
   ['too many holes', { modifier: 'M', count: '6' }, /covers 6 of 4/],
   ['no datum', { modifier: 'M', datums: [] }, /not fully controlled/],

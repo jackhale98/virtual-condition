@@ -30,8 +30,8 @@ const count = z.number().int().positive()
 const frames = Object.fromEntries(characteristic.options.map((name) => [name, frame.optional()])) as
   Record<z.infer<typeof characteristic>, z.ZodOptional<typeof frame>>
 export const controls = z.strictObject(frames)
-/** What the player has put on the drawing. `count` is the 4 in 4X. */
-export const answer = z.strictObject({ count: count.optional(), ...frames })
+/** What the player has put on the drawing. `count` is the 4 in 4X, and `size` the limits, where the player may set them. */
+export const answer = z.strictObject({ count: count.optional(), size: range.optional(), ...frames })
 
 const pattern = z.strictObject({ size: range, count: count.optional(), controls: controls.optional() })
 /** Thickness has a usual value in `src/parts/plates.ts`, so most puzzles leave it out. */
@@ -39,15 +39,26 @@ const layout = z.strictObject({ rect: z.tuple([z.number().positive(), z.number()
 /** Width, height, and the radius of the rounded corner, which must leave some straight edge on both sides. */
 export const curved = z.strictObject({ size: z.tuple([z.number().positive(), z.number().positive()]), radius: z.number().positive(), thickness: range.optional() })
   .refine(({ size, radius }) => radius < Math.min(...size), 'The radius must be smaller than both sides of the plate')
+/** Width and height, and where the bore is, measured from the two edges that are datums. */
+const housing = z.strictObject({ size: z.tuple([z.number().positive(), z.number().positive()]), at: z.tuple([z.number().positive(), z.number().positive()]), thickness: range.optional() })
 const part = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('plate-with-pins'), layout, pins: pattern.extend({ called: z.string().regex(/^[a-z]+$/, 'One word, for one of them, such as stud').default('pin') }) }),
   z.strictObject({ use: z.literal('plate-with-holes'), layout, holes: pattern }),
+  z.strictObject({ use: z.literal('housing-with-bore'), layout: housing.default({ size: [90, 70], at: [50, 40] }), bore: pattern.omit({ count: true }) }),
+  z.strictObject({ use: z.literal('boss-with-bore'), boss: z.strictObject({ size: range }), bore: pattern.omit({ count: true }) }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), layout: curved.default({ size: [100, 80], radius: 50 }), edge: z.strictObject({ controls: controls.optional() }) }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
 
+const pair = z.tuple([z.string(), z.string()])
+const limit = z.number().positive()
 const requirement = z.union([
-  z.strictObject({ assembles: z.tuple([z.string(), z.string()]) }),
+  z.strictObject({ assembles: pair }),
+  /** The same part twice means that both plates are made to its drawing. */
+  z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
+  z.strictObject({ max_clearance: z.strictObject({ parts: pair, limit }) }),
+  z.strictObject({ max_offset: z.strictObject({ part: z.string(), feature: z.string(), limit }) }),
+  z.strictObject({ min_wall: z.strictObject({ part: z.string(), outer: z.string(), feature: z.string(), limit }) }),
   z.strictObject({
     max_step: z.strictObject({
       part: z.string(), against: z.string(), feature: z.string(),
@@ -77,7 +88,11 @@ export const puzzleFile = z.strictObject({
   teaches: z.array(z.string()).min(1),
   brief: z.string().min(1).max(200),
   parts: z.record(z.string(), part),
-  player: z.strictObject({ part: z.string(), feature: z.string(), tools: z.array(characteristic).min(1) }),
+  player: z.strictObject({
+    part: z.string(), feature: z.string(), tools: z.array(characteristic).min(1),
+    /** Whether the player also sets the size limits. The part's own limits are then only where they start. */
+    sets_size: z.boolean().optional(),
+  }),
   must_hold: z.array(requirement).min(1),
   batch,
   solved_at: z.number().min(0).max(1).default(0.95),
@@ -93,3 +108,9 @@ export const puzzleFile = z.strictObject({
 
 export type PuzzleFile = z.output<typeof puzzleFile>
 export type Answer = z.output<typeof answer>
+export type FrameName = Exclude<keyof Answer, 'count' | 'size'>
+export type FrameSpec = NonNullable<Answer[FrameName]>
+
+/** The frames in an answer, without the count or the size. */
+export const framesOf = ({ count: _count, size: _size, ...frames }: Answer): [FrameName, FrameSpec][] =>
+  Object.entries(frames).flatMap(([name, frame]) => (frame ? [[name as FrameName, frame]] : []))

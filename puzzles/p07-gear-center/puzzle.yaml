@@ -1,0 +1,46 @@
+id: p07-gear-center
+title: Gear center
+standard: ASME-Y14.5-2018
+teaches: [position, datum-reference-frame, rfs]
+brief: A bearing in this bore carries a gear. It meshes only if the bore's axis is within 0.05 of where it belongs, whatever size the bore is.
+
+parts:
+  housing:
+    use: housing-with-bore
+    layout: { size: [90, 70], at: [50, 40] }
+    bore:
+      size: [22, 22.02]
+
+player:
+  part: housing
+  feature: bore
+  tools: [position, perpendicularity]
+
+must_hold:
+  # The bearing centers itself in the bore at any size, so a larger bore gives no extra room.
+  - max_offset: { part: housing, feature: bore, limit: 0.05 }
+
+# Simulated housings used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 7, size: [22, 22.02], location_spread: 0.03, tilt_spread: 0.004 }
+
+reference: { position: { value: 0.1, datums: [A, B, C] } }
+
+# margin is how much further off the axis could be. Negative means it is too far off.
+expect:
+  - { answer: { position: { value: 0.1, modifier: M, datums: [A, B, C] } }, outcome: jams, margin: -0.01 }
+  - { answer: { position: { value: 0.12, datums: [A, B, C] } }, outcome: jams, margin: -0.01 }
+  - { answer: { position: { value: 0.08, modifier: M, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  - { answer: { position: { value: 0.05, datums: [A, B, C] } }, outcome: wasteful, margin: 0.025 }
+  - { answer: { position: { value: 0.1, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.1, datums: [A, B] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.1, datums: [] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.1, datums: [A, C, B] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: { position: { value: 0.1, datums: [A, B, C], diameter: false } }, outcome: sent-back, rule: position-needs-round-zone }
+  - { answer: { position: { value: 0.1, datums: [A, B, C], attach: surface } }, outcome: sent-back, rule: position-on-size }
+  - { answer: { perpendicularity: { value: 0.1, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Which faces does the housing rest against when the bore is measured? Name them in the order they touch.
+  - The axis may be 0.05 off in any direction. How wide is the zone that allows exactly that?
+  - Would a bore that came out larger let its axis be further off? The bearing does not think so.
