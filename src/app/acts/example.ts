@@ -237,19 +237,21 @@ function holesOn(example: HolesExample): Example {
   // Smaller than any hole here, so that the zone, the clear ring and the wall are easy to tell apart.
   const reference = bolt ?? holes.size.min - 0.4
   const show = exaggerate(chooseFactor({ reference, size: holes.size, zone: Math.max(widest, callout.position?.value ?? 0) + holes.size.max - holes.size.min, room: 22 }), reference)
-  const starts = { place: 0.5, lean: 0.6, size: (holes.size.min + holes.size.max) / 2, count: callout.count ?? 1, value: callout.position?.value ?? 0 }
+  const starts = { place: 0.5, lean: 0.6, size: (holes.size.min + holes.size.max) / 2, count: callout.count ?? 1, value: callout.position?.value ?? 0, square: callout.perpendicularity?.value ?? 0 }
 
   return {
     feature: 'holes', modifiers, start: { value: starts[slide], modifier: callout.position?.modifier },
     show(value, modifier) {
-      const part = holesPlate(example, { modifier, ...(slide === 'count' && { count: value }), ...(slide === 'value' && { value }) })
+      const part = holesPlate(example, { modifier, ...(slide === 'count' && { count: value }), ...(slide === 'value' && { value }), ...(slide === 'square' && { square: value }) })
       const pattern = requireFeature(part, 'holes', 'cylinders')
-      const made = { size: slide === 'size' ? value : holes.size.min, reach: slide === 'place' ? value : 1, lean: slide === 'lean' ? value : 0, face: 0, outline: 0 }
+      const made = { size: slide === 'size' ? value : holes.size.min, reach: slide === 'place' ? value : 1, lean: slide === 'lean' ? value : slide === 'square' ? 1 : 0, face: 0, outline: 0 }
       const position = axisFrames(part, 'holes').position
       const zone = position ? zoneDiameter(pattern, position, made.size) : 0
       const off = (value * zone) / 2
       const sliders = {
         value: (): Shown['slider'] => ({ kind: 'drawing', key: slide, label: 'Position tolerance', value, min: 0, max: widest, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` }),
+        // Past the position tolerance too, where the second frame no longer does anything.
+        square: (): Shown['slider'] => ({ kind: 'drawing', key: slide, label: 'Perpendicularity tolerance', value, min: 0.02, max: Number((1.4 * (callout.position?.value ?? 0)).toFixed(2)), step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` }),
         count: (): Shown['slider'] => ({ kind: 'drawing', key: slide, label: 'Count on the callout', value, min: 1, max: pattern.centers.length, step: 1, spoken: `${value}X`, readout: `${value}X` }),
         size: (): Shown['slider'] => ({ kind: 'part', key: slide, label: 'Hole size, as made', value, ...holes.size, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` }),
         place: (): Shown['slider'] => ({ kind: 'part', key: slide, label: 'Hole position, as made', value, min: 0, max: 1, step: 0.02, ends: ['true position', 'edge of zone'], spoken: `${formatMm(off)} millimetres off`, readout: `${off.toFixed(2)} off` }),
@@ -260,7 +262,7 @@ function holesOn(example: HolesExample): Example {
       }
       return {
         part, slider: sliders[slide](), words: slide === 'value' ? boltedWords(part, 'holes', bolt ?? 0) : exampleWords(slide, part, 'holes', made.size),
-        scene: { kind: 'holes', plan, show, mode: 'live', part, feature: 'holes', made, view: slide === 'lean' ? 'lean' : 'place', alone: !bolt },
+        scene: { kind: 'holes', plan, show, mode: 'live', part, feature: 'holes', made, view: slide === 'lean' || slide === 'square' ? 'lean' : 'place', alone: !bolt },
       }
     },
   }

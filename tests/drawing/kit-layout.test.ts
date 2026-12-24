@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { layoutKit } from '../../src/drawing/kit-layout'
 import type { Box } from '../../src/drawing/layout'
-import { aileronKit, bucketKit, discBrakeKit, reactorKit } from '../../src/parts/machines'
+import { aileronKit, bucketKit, discBrakeKit, elevatorKit, reactorKit } from '../../src/parts/machines'
 
 const kits = {
   bucket: bucketKit({ pin: { size: 36, length: 105 }, bushing: { radius: 25, collar: 6, length: 62 }, play: 0.3 }),
   reactor: reactorKit({ tube: 14.2, length: 400 }),
   wing: aileronKit({ outline: [[-16, 16], [-16, -18], [104, -30], [104, 16]], ledge: 16, spar: 104, straight: 104, high: 24, pin: 12, cut: [{ u: [-16, -6], z: [0, 24] }, { u: [6, 104], z: [0, 24] }] }),
+  shaft: elevatorKit({
+    outlines: [[[-40, -30], [50, -30], [50, 30], [-40, 30]]], high: 60, cut: [{ u: [-40, -12], z: [0, 60] }, { u: [12, 50], z: [0, 60] }],
+    bore: 24, distance: 30000, within: 35,
+  }),
   brake: discBrakeKit({ radius: 100, from: 11.9, to: 12.1, even: 0.03 }),
 }
 const SHEETS: [number, number][] = [[330, 250], [346, 330], [390, 260], [420, 300], [512, 400], [560, 420], [600, 560], [700, 400], [900, 640]]

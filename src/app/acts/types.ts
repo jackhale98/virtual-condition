@@ -1,4 +1,5 @@
-import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Part, ReleaseStep, SectionLine, SizeLimits, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRow, WorstScrews, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { AimPose } from '../../stage/aim-film'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
 import type { GearPair, Kit } from '../../parts/machines'
@@ -126,11 +127,15 @@ export type BuiltPlan = {
 }
 export type BuiltScene = { kind: 'built'; plan: BuiltPlan; shape: BuiltShape } & (Live | (Release<BuiltPose> & { worst: WorstDistance; /** The player's own zone, around the axis in it. */ zone: BuiltZone | undefined }))
 
+/** A part made from pieces with a beam along its one bore, how deep that is at least, how high the mark is, and how far from the middle of it the beam may land. */
+export type AimPlan = BuiltPlan & { machine: Kit & { beam: NonNullable<Kit['beam']> }; depth: number; distance: number; limit: number }
+export type AimScene = { kind: 'aim'; plan: AimPlan; shape: BuiltShape } & (Live | (Release<AimPose> & { worst: WorstAim; zone: BuiltZone | undefined }))
+
 /** One bracket of a row, the hole that one pin goes through in all of them, and what they are on. */
 export type MountPlan = { shape: MountShape; letters: PlateLetters; /** Left out in the handbook, where nothing is made. */ machine?: Kit | undefined }
 export type MountScene = { kind: 'mount'; plan: MountPlan; shape: MountShape } & (Live | (Release<MountPose> & { worst: WorstRow; zone: number }))
 
-export type Scene = HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+export type Scene = AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

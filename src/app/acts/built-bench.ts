@@ -23,7 +23,7 @@ export const builtDirector: Director<BuiltScene, BuiltLook> = {
 }
 
 /** What the lens sees of one bore from above. */
-function glass({ pose: { part: { holes, slide } }, shape }: BuiltLook, bore: number) {
+export function builtGlass({ pose: { part: { holes, slide } }, shape }: BuiltLook, bore: number) {
   const hole = holes[bore]
   const center = shape.centers[bore]
   if (!hole || !center) return undefined
@@ -35,7 +35,7 @@ function glass({ pose: { part: { holes, slide } }, shape }: BuiltLook, bore: num
 const boreAt = ({ own, from }: BuiltPlan, spot: number) => (spot ? from ?? own : own)
 
 /** The letters of the datums, on whatever finds each one, or else on the part itself. */
-function flags({ body, letters, from }: BuiltPlan, { pose, shape }: BuiltLook, face: number): Moment<BuiltLook>['flags'] {
+export function builtFlags({ body, letters, from }: BuiltPlan, { pose, shape }: BuiltLook, face: number): Moment<BuiltLook>['flags'] {
   const put = (letter: string | undefined, at: Point3) => (letter ? [{ letter, at }] : [])
   const [w, h] = body.size
   const { lift, slide, holes } = pose.part
@@ -43,15 +43,16 @@ function flags({ body, letters, from }: BuiltPlan, { pose, shape }: BuiltLook, f
   const place = (p: Vec2, by: Vec2, z: number): Point3 => [...add(shape.toStage(p), by), z]
   const datum = from === undefined ? undefined : holes[from]
   const side = lift + (body.layers[0]?.to ?? 8) / 2
+  // On the ends of the stops that show beside a part above them, so that a letter never seems to name a hole in the part.
   return [
     ...put(letters.face, place([w, 26], [0, 0], face)),
-    ...put(letters.long, long === undefined ? place([w * 0.9, 0], slide, side) : place([w * 0.62, -6], [long, 0], STOPS)),
-    ...put(letters.end, end === undefined ? place([0, h * 0.88], slide, side) : place([-6, h * 0.6], [0, end], STOPS)),
+    ...put(letters.long, long === undefined ? place([w * 0.9, 0], slide, side) : place([w * 0.93, -6], [long, 0], STOPS)),
+    ...put(letters.end, end === undefined ? place([0, h * 0.88], slide, side) : place([-6, h * 0.94], [0, end], STOPS)),
     ...(datum ? put(letters.axis, [...add(add(datum.top, slide), [0, -datum.radius - 2]), lift + shape.depth]) : []),
   ]
 }
 
-function moment(plan: BuiltPlan, look: BuiltLook, lens: Moment<BuiltLook>['lens']): Moment<BuiltLook> {
+export function builtMoment(plan: BuiltPlan, look: BuiltLook, lens: Moment<BuiltLook>['lens']): Moment<BuiltLook> {
   const { pose, shape } = look
   const { holes, lift, slide } = pose.part
   const { body: { size: [w, h], layers }, from, own } = plan
@@ -113,7 +114,7 @@ function liveMoment({ part, feature, made, view: id, shape, plan, alone }: Extra
   const { look, zone, state, first, found } = live
   const { slide } = look.pose.part
   const lens = (i: number): LensView | undefined => {
-    const seen = glass(look, boreAt(plan, i))
+    const seen = builtGlass(look, boreAt(plan, i))
     if (!seen) return undefined
     if (i && first) {
       const off = Math.max(...first.ends.map((e) => Math.hypot(...e)))
@@ -124,7 +125,7 @@ function liveMoment({ part, feature, made, view: id, shape, plan, alone }: Extra
       : live.distance !== undefined ? `${mm(live.distance)} apart` : `axis ${mm(Math.max(...state.ends.map((e) => Math.hypot(...e))))} off`
     return { ...seen, zone: own, caption }
   }
-  return { ...moment(plan, look, lens), close: closeUps(plan, view, look), flags: flags(plan, look, alone ? look.pose.part.lift : BASE) }
+  return { ...builtMoment(plan, look, lens), close: closeUps(plan, view, look), flags: builtFlags(plan, look, alone ? look.pose.part.lift : BASE) }
 }
 
 function releaseMoment({ timeline, time, shape, plan, worst, zone, scrapping }: Extract<BuiltScene, { mode: 'release' }>): Moment<BuiltLook> {
@@ -137,7 +138,7 @@ function releaseMoment({ timeline, time, shape, plan, worst, zone, scrapping }: 
     ...(from !== undefined && { strip: { from, to: own, near, far } }),
   }
   const lens = (i: number): LensView | undefined => {
-    const seen = glass(look, boreAt(plan, i))
+    const seen = builtGlass(look, boreAt(plan, i))
     if (!seen) return undefined
     const told = pose.strip > 0.5
     const inside = pose.zone && zone && !i
@@ -150,10 +151,10 @@ function releaseMoment({ timeline, time, shape, plan, worst, zone, scrapping }: 
   const { aside } = pose.fixture
   const mesh = worst.margin >= -1e-6 ? 'they mesh' : worst.distance < worst.basic ? 'they bind' : 'too much play'
   return {
-    ...moment(plan, look, lens),
+    ...builtMoment(plan, look, lens),
     // While the gears are in, what counts is where their teeth meet.
     ...(meets && { close: [{ name: 'The teeth', where: 'the teeth', at: [...meets, lift + shape.depth + TEETH], slider: '', caption: mesh }] }),
-    ...(Math.abs(aside) < 0.02 && pose.view < 0.02 && pose.gears.drop > GEARS_AWAY - 1 && { flags: flags(plan, look, BASE) }),
+    ...(Math.abs(aside) < 0.02 && pose.view < 0.02 && pose.gears.drop > GEARS_AWAY - 1 && { flags: builtFlags(plan, look, BASE) }),
   }
 }
 

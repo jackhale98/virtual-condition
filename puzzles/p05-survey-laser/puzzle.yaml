@@ -1,0 +1,60 @@
+id: p05-survey-laser
+title: Survey laser
+standard: ASME-Y14.5-2018
+teaches: [perpendicularity, refinement, position]
+brief: This laser stands at the foot of an elevator shaft. The rails above it are lined up on its beam, but the beam lands nowhere near its mark. A colleague drew the mount.
+
+parts:
+  laser-mount:
+    use: built
+    thickness: [50, 50.2]
+    profile: 0.8
+    layers:
+      # A foot that is bolted down, and a tall collar that grips the laser.
+      - { corners: [[0, 0, 0], [110, 0, 12], [110, 76, 12], [0, 76, 12]], to: 12 }
+      - { round: [55, 38], radius: 27, from: 12 }
+    bores:
+      laser-bore: { at: [55, 38], size: [30, 30.1] }
+    openings:
+      - { at: [12, 14], size: 9, to: 12 }
+      - { at: [98, 14], size: 9, to: 12 }
+      - { at: [98, 62], size: 9, to: 12 }
+      - { at: [12, 62], size: 9, to: 12 }
+
+player:
+  part: laser-mount
+  feature: laser-bore
+  tools: [position, perpendicularity]
+
+# The laser has a sleeve that opens until it fills the bore, so only the axis matters and not the size.
+must_hold:
+  - aims_at: { part: laser-mount, feature: laser-bore, distance: 19800, within: 20 }
+machine: { use: elevator-shaft }
+
+# Simulated mounts used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm.
+batch: { kind: cylinders, seed: 5, size: [30, 30.1], location_spread: 0.08, tilt_spread: 0.012 }
+
+# A colleague said where the bore is, and forgot which way it points.
+starts_from: { position: { value: 0.5, datums: [A, B, C] } }
+reference:
+  position: { value: 0.5, datums: [A, B, C] }
+  perpendicularity: { value: 0.05, datums: [A] }
+
+# margin is how much further from its mark the beam could land, in mm. Negative means it lands outside the ring.
+expect:
+  - { answer: { position: { value: 0.5, datums: [A, B, C] } }, outcome: jams, margin: -177.75 }
+  # Where it starts and which way it points in one frame. That works, and scraps mounts for being a little to one side.
+  - { answer: { position: { value: 0.05, datums: [A, B, C] } }, outcome: wasteful, margin: 0.225 }
+  # The habit from fits. A larger bore may lean more, and the sleeve follows it.
+  - { answer: { position: { value: 0.5, datums: [A, B, C] }, perpendicularity: { value: 0.05, modifier: M, datums: [A] } }, outcome: jams, margin: -39.5 }
+  - { answer: { position: { value: 0.5, datums: [A, B, C] }, perpendicularity: { value: 0.1, datums: [A] } }, outcome: jams, margin: -19.75 }
+  - { answer: { position: { value: 0.5, datums: [A, B, C] }, perpendicularity: { value: 0.02, datums: [A] } }, outcome: wasteful, margin: 11.85 }
+  - { answer: { perpendicularity: { value: 0.05, datums: [A] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { position: { value: 0.5, datums: [A, B, C] }, perpendicularity: { value: 0.05, diameter: false, datums: [A] } }, outcome: sent-back, rule: judged-yet }
+  - { answer: {}, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Look at the bore from the side. How far can it lean and still stay inside the zone that your colleague drew?
+  - The bore is 50 deep and the mark is almost 20 m away. How much larger is a lean by the time it gets there?
+  - Where the beam starts hardly matters. Which control says nothing about the place, and everything about the way it points?

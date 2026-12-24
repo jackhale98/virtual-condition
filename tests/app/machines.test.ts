@@ -6,9 +6,12 @@ import { createJudge } from '../../src/engine'
 import { isKit } from '../../src/parts/machines'
 import { answerToPart } from '../../src/puzzle/load'
 import type { Fate } from '../../src/parts/machines/kit'
+import type { AimPose } from '../../src/stage/aim-film'
 import type { MountPose } from '../../src/stage/mount-film'
 import type { PlugPose } from '../../src/stage/plug-film'
 import type { SlabPose } from '../../src/stage/slab-film'
+
+type Pose = PlugPose | SlabPose | MountPose | AimPose
 
 /*
  * Every puzzle whose part works in a machine that is made from pieces, with every answer that its file
@@ -31,9 +34,9 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   const film = act.film(drawing, verdict)
   if (!film) throw new Error('Nothing to show')
   const scene = film.sceneAt(0, false, false)
-  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount') || scene.mode !== 'release') throw new Error('This act has no machine')
+  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim') || scene.mode !== 'release') throw new Error('This act has no machine')
   const { timeline } = scene
-  const poses: (PlugPose | SlabPose | MountPose)[] = Array.from({ length: 901 }, (_, i) => timeline.poseAt((i / 900) * timeline.duration))
+  const poses: Pose[] = Array.from({ length: 901 }, (_, i) => timeline.poseAt((i / 900) * timeline.duration))
   const jams = verdict.outcome === 'jams'
 
   it('shows the machine at work before anything is measured, or shows why it cannot', () => {
@@ -62,7 +65,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
 
   it('counts movements down, moves nothing in jumps, and only changes a part that nobody can see', () => {
     poses.slice(1).forEach((pose, i) => {
-      const before = poses[i] as PlugPose | SlabPose | MountPose
+      const before = poses[i] as Pose
       expect(pose.left).toBeLessThanOrEqual(before.left)
       if (JSON.stringify(pose.part.state) !== JSON.stringify(before.part.state)) expect(Math.abs(pose.part.aside)).toBeGreaterThan(0.9)
       if (Math.abs(pose.part.aside) > 0.9) return

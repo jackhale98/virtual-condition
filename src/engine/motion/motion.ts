@@ -56,10 +56,12 @@ export type ReleaseStep =
   | { kind: 'fit-gears' }
   /** They run, or fail to. Then the distance between them is measured. */
   | ({ kind: 'run' | 'distance' } & DistanceResult)
-  /** Three of the worst legal parts are put where they are used. */
+  /** The worst legal part is put where it is used, or three of them are. */
   | { kind: 'mount' }
   /** One straight pin goes through all three, or stops at the second. Then all of it is cut open. */
   | ({ kind: 'line-up' | 'line-section' } & RowResult)
+  /** A beam goes out along the worst legal bore, and lands on its mark or beside it. Then the part is cut open. */
+  | ({ kind: 'aim' | 'aim-section' } & AimResult)
   /** The worst legal hole, against the thinnest wall allowed around it. */
   | ({ kind: 'wall' | 'wall-section' } & WallResult)
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
@@ -95,6 +97,8 @@ export type ThicknessResult = { thick: number; from: number; to: number; margin:
 export type DistanceResult = { distance: number; basic: number; limit: number; margin: number }
 /** `fits` is the largest pin that goes through all three. */
 export type RowResult = { fits: number; pin: number; margin: number }
+/** `miss` is how far from its mark the beam lands. `start` is how much of that is where it leaves the part, and the rest comes from its lean. */
+export type AimResult = { miss: number; start: number; limit: number; distance: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
 /** How far the indicator moved, against the value in the frame. */
 export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number }
@@ -125,6 +129,10 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
       const result: RowResult = { fits: worst.pin + margin, pin: worst.pin, margin }
       return [...seats(drawing, orderOf(drawing, featureId)), { kind: 'mount' }, { kind: 'line-up', ...result }, { kind: 'line-section', ...result }, ...scrap]
     }
+    case 'aims-at': {
+      const result: AimResult = { miss: worst.limit - margin, start: worst.start, limit: worst.limit, distance: worst.distance, margin }
+      return [...seats(drawing), { kind: 'mount' }, ...twice('aim', result), ...scrap]
+    }
     case 'min-wall': return [...seats(drawing), ...twice('wall', { wall: worst.limit + margin, limit: worst.limit, margin }), ...scrap]
     case 'max-gap': return [...seats(drawing).slice(0, 1), ...twice('gap', { gap: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
     case 'max-variation': return [...seats(drawing).slice(0, 1), ...twice('sweep', { variation: worst.limit - margin, limit: worst.limit, margin }), ...scrap]
@@ -140,7 +148,7 @@ const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, 
 const seats = (drawing: Part, order?: readonly string[]) => seatingSteps(drawing, order).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 
 /** Seen whole, then cut open. */
-function twice<K extends 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep' | 'close', R extends object>(kind: K, result: R) {
+function twice<K extends 'aim' | 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep' | 'close', R extends object>(kind: K, result: R) {
   return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 

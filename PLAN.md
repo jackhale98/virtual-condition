@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 16 can be played as drafts, with 28 draft handbook pages, and wait for the owner's review.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 16 can be played as drafts, with 29 draft handbook pages, and wait for the owner's review.
 
 ## 1. Decisions already made
 
@@ -250,7 +250,7 @@ These are safe for the current puzzles, but the reviewer should know them:
 - Sections of a turned surface are treated as round. An out-of-round section within the size limits cannot reach further.
 - Datum faces are treated as flat and square when judging. Their own controls are shown but not scored.
 - The worst part for a pattern keeps its axes square. A test confirms tilted legal parts are never worse.
-- A single pin, rod or boss is judged by the room it needs from end to end, as in puzzles 1, 2 and 5. The opening is a perfect hole of the size given, as long as the part. A rod bends in one even arc, and a boss is straight, so a drawing that asks for a boss to be both square and straight is refused for now.
+- A single pin, rod or boss is judged by the room it needs from end to end, as in puzzles 1 and 2. The opening is a perfect hole of the size given, as long as the part. A rod bends in one even arc, and a boss is straight, so a drawing that asks for a boss to be both square and straight is refused for now.
 - A cover or a spacer is judged from its heights at five even places across, as in puzzles 3 and 6. What it rests on is perfectly flat, and so is a datum face, whatever flatness that face is allowed. A cover is taken as free, before any screw pulls it flat.
 - A pin shorter than its bushing is judged over its own length. Rule #1 keeps each pin inside its largest size, so none can be too bent.
 - A single bore is judged when the datums hold it, as in puzzles 7 and 12. It is then measured from them, not from wherever it fits best.
@@ -338,7 +338,7 @@ This is shortened. The complete files are in `puzzles/`.
 | `src/app/acts/edge-bench.ts` | Where the lens looks and what the strings point at |
 | `src/stage/edge-scenery.ts` | The solids and zones, built from the pose it is given |
 
-Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses (`plug`), covers and spacers (`slab`), and brackets that are measured one way and used another (`mount`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness and the dial indicator.
+Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses (`plug`), covers and spacers (`slab`), brackets that are measured one way and used another (`mount`), and bores with a beam along them (`aim`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness and the dial indicator.
 
 **Not covered yet:** an act controls one surface on a part. The shaft's act expects one surface between two journals. A part where the player controls several kinds of feature needs acts that can be combined. Do that when a puzzle needs it, not before.
 
@@ -370,6 +370,7 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 | `disc-brake` | A disc | The pedal stays still | The pedal kicks back, the caliper stops at the rim, or the pedal goes to the floor |
 | `piston-engine` | A seating face | The gasket holds and the engine runs | Flames shoot out where the gap is too wide |
 | `aileron` | A bore in three of the same bracket | One pin goes down through all three and the aileron swings on it | The pin stops on the bracket that is out of line |
+| `elevator-shaft` | A bore with a beam along it | The beam lands inside its ring and the car goes up to the last floor | The rails follow the beam, and the car runs into a sill |
 | `gear-pair` | Two bores | The gripper holds its egg | The gears bind or rattle. This one is older and has its own files, because teeth need more than pieces |
 
 A machine never decides anything. The judge's result picks how it runs. `tests/parts/kits.test.ts` checks the pieces and motion of every machine, and `tests/app/machines.test.ts` plays every expected answer of every puzzle that has one, so a new machine puzzle is covered as soon as its folder is there.
@@ -403,7 +404,8 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | One bore, held by datums | Works | Works, in a rectangular housing (the handbook) or through a boss (puzzle 12) |
 | Two bores, one of them a datum, and the distance between them | Works, with D before or after the face. A, then B, then D is refused | Works since the robot wrist, in a housing of any outline |
 | Tapped holes, and screws through another part into them | Works, when the datums hold the pattern | Works since puzzle 10, with a projected zone |
-| A single pin, rod or boss, in or under something round | Works | Works since puzzles 1, 2 and 5 |
+| A bore that has to point at something far away | Works | Works since the survey laser, in one bore of any outline |
+| A single pin, rod or boss, in or under something round | Works | Works for pins and rods since puzzles 1 and 2. The boss of the first draft 5 is a test now |
 | Two patterns on one plate | Refused | Package 3, with simultaneous requirements |
 | Slots, tabs and thicknesses (width features) | The thickness of a cover or a spacer can be held, and the player can set it. A plate with holes has limits on its thickness, but no frame can be attached to it | Flatness and parallelism work on a round cover or spacer since puzzles 3 and 6. **Slots and tabs are in no package yet** |
 | Holes in a side face, or at an angle | Hole centers lie in the seating face only | **In no package yet** |
@@ -494,7 +496,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 | 2 | Reactor control rod | It sticks halfway down its guide tube | Straightness of the surface or of the axis, and at MMC. **Built** | Draft 2 |
 | 3 | Cylinder head | The gasket blows | *Correct a colleague's drawing.* The frame points at the thickness, so no value is small enough. **Built** | Draft 3 |
 | 4 | Brake disc | The pedal kicks back, or the caliper doesn't go on | Flat, parallel, or a tighter thickness, and the limits for the thickness itself. **Built**, as a draft in the place of puzzle 6 until the set is numbered | Draft 6 |
-| 5 | Survey laser on its mount | The beam misses a mark 20 m away | Aim. A tiny lean at the base is a big miss far away, so the player works back from the miss to the frame | New, in place of draft 5 |
+| 5 | Survey laser on its mount | The beam misses a mark 20 m away | Aim. A tiny lean at the base is a big miss far away, so the player works back from the miss to the frame | New, in place of draft 5. **Built** |
 | 6 | Dowel cover | It doesn't drop on | Unchanged, approved as puzzle 8 | Puzzle 8 |
 | 7 | Aileron hinge: three brackets on a wing and one long pin | The pin doesn't go in, although every bracket passed inspection | *Only the datums can be changed*, and their order must be the order the bracket seats in. **Built**, as a draft in the place of puzzle 4 until the set is numbered | New |
 | 8 | Laser printer drum | Streaks on the page | One section at a time, or the whole surface | Draft 15 |
@@ -516,7 +518,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 
 - The hinge has **three brackets and not two**. A pin through only two holes can lean until it finds both, so two never show the fault.
 - **Loose bolts through two plates** (draft 9, the floating fastener) move to a later package. Their judging and handbook page stay.
-- The laser and the drill each need one new check, with a formula and a search that must agree, and a machine.
+- The laser and the drill each need one new check, with a formula and a search that must agree, and a machine. Both are there for the laser: where the axis of a bore points to at a distance. At 20 m the rounding that inspection allows is multiplied about 400 times, so this search inspects without any.
 
 **Drafts 7, 9, 13 and 16 are dropped as they stand.** Their judging is kept and used above. Draft 7 also taught the wrong lesson: gears depend on the distance to the other gear, and its drawing never showed one.
 
@@ -535,7 +537,7 @@ After steps 1 and 2 the drafts can be moved to their new parts in groups of thre
 
 ### The first drafts, as built
 
-They stay on the drafts page until their replacement is there. Rows 1 to 4, 6 and 7 already show the real parts. Only puzzle 8 is approved.
+They stay on the drafts page until their replacement is there. Rows 1 to 7 already show the real parts. Only puzzle 8 is approved.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -543,7 +545,7 @@ They stay on the drafts page until their replacement is there. Rows 1 to 4, 6 an
 | 2 | A Ø13.9–14.0 control rod, 600 long, always drops through a Ø14.2 guide tube | Straightness ⌀0.2 at MMC, on the size dimension | On the surface, Rule #1 still applies and nothing is gained |
 | 3 | A cylinder head 45 ±0.2 thick leaves at most 0.05 gap at its gasket | Flatness 0.05 on the face | The colleague's frame has the right value beside the thickness, where it controls the median plane instead |
 | 4 | One straight ⌀12 pin goes through any three of these brackets, mounted in a row on a wing | Datums A, C, B, with position ⌀0.1 at MMC agreed already | The order of the alphabet, which measures the bracket from its short end |
-| 5 | A Ø11.9–12.0 boss enters a Ø12.1 boundary while the faces seat | Perpendicularity ⌀0.1 at MMC to A | Missing diameter symbol |
+| 5 | The beam of a laser in this mount lands within 20 of a mark that is 19.8 m up an elevator shaft | Position ⌀0.5 to A, B, C, as the colleague drew it, with perpendicularity ⌀0.05 to A under it | Position by itself, where the lean may use the whole zone; MMC, which lets a larger bore lean more |
 | 6 | A brake disc is 9.9 to 10.1 thick everywhere, and varies at most 0.02 on one disc | Thickness 9.9–10.1, parallelism 0.02 to A | Flatness allows tilt; a thickness tight enough to do both scraps nearly every disc |
 | 7 | Two gears in a robot's wrist run at 40 ±0.05 between their bores | Position ⌀0.1 to D, A, B, where D is the other bore | Measured from the edges, both bores are off at once |
 | 8 | A cover drops over four Ø9.8–10.0 dowels | 4X, position ⌀0.2 at MMC to A | RFS works but scraps good covers; no 4X covers one hole |
@@ -714,7 +716,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head and the aileron hinge: ___. Go on with the survey laser, and then the cordless drill.
+> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge and the survey laser: ___. Go on with the cordless drill.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

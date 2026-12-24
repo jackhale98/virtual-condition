@@ -8,7 +8,7 @@ import { RIGHT } from '../stage/view'
  * turns with the bench, so that whatever moves to the right there does so here. Only a ring is seen along its axis,
  * and an edge with `front` from the front. A close-up is the bench itself, drawn larger.
  */
-export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | { kind: 'close' })
+export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | MarkView | { kind: 'close' })
 
 type HoleView = {
   kind: 'hole'
@@ -52,6 +52,9 @@ type RingView = {
   short?: boolean
 }
 
+/** A mark that a beam has to hit: a ring around the middle of the glass, and where the beam lands. */
+type MarkView = { kind: 'mark'; ring: number; spot?: { at: Vec2 } }
+
 /** A pin, a rod or a boss at one height, seen from above. All radii are as drawn. */
 type PlugView = {
   kind: 'plug'
@@ -89,7 +92,7 @@ type Props = {
 /** Puts what is seen from above the way round that the bench is seen. `right` is the way that runs to the right on the screen. */
 export const turnedTo = ([x, y]: Vec2): string => `rotate(${((Math.atan2(y, x) * 180) / Math.PI).toFixed(2)})`
 const AT_HOME = turnedTo(RIGHT)
-const fromAbove = (view: LensView): boolean => view.kind === 'hole' || view.kind === 'plug' || (view.kind === 'edge' && !view.front)
+const fromAbove = (view: LensView): boolean => view.kind === 'hole' || view.kind === 'plug' || view.kind === 'mark' || (view.kind === 'edge' && !view.front)
 
 const REACH = 13.5
 const path = (points: readonly Vec2[]) => `M${points.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join('L')}`
@@ -147,6 +150,20 @@ function RingGlass({ center: [cx, cy], body, zone, short }: LensView & RingView)
       {zone && <path d={round(zone.center, zone.outer) + round(zone.center, zone.inner)} fillRule="evenodd" className="zone" />}
       <path d={`M${cx - 4},${-cy}h8M${cx},${-cy - 4}v8`} className="cross" />
       <circle cx={body.at[0]} cy={-body.at[1]} r={0.8} className="axis" />
+    </>
+  )
+}
+
+/** The ring and its cross stay as fine as they are, however far out the lens has to look. */
+function MarkGlass({ center: [cx, cy], ring, spot, bad, reach = REACH }: LensView & MarkView) {
+  const arm = reach * 0.07
+  return (
+    <>
+      <rect x={cx - 2 * reach} y={-cy - 2 * reach} width={4 * reach} height={4 * reach} className="wall" />
+      <circle cx={cx} cy={-cy} r={ring} className="zone" />
+      {spot && <path d={`M${cx},${-cy}L${spot.at[0]},${-spot.at[1]}`} className={bad ? 'miss bad' : 'miss'} />}
+      <path d={`M${cx - arm},${-cy}h${2 * arm}M${cx},${-cy - arm}v${2 * arm}`} className="cross" />
+      {spot && <circle cx={spot.at[0]} cy={-spot.at[1]} r={reach * 0.075} className="beam" />}
     </>
   )
 }
@@ -216,7 +233,7 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
               {/* The bench turns this one itself, after every picture. */}
               <g key={above ? 'above' : 'front'} ref={above ? turning : undefined} transform={above ? AT_HOME : undefined}>
                 <g transform={`translate(${-cx},${cy})`}>
-                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : null}
+                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'mark' ? <MarkGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : null}
                 </g>
               </g>
             </g>

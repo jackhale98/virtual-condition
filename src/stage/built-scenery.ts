@@ -29,6 +29,8 @@ export type BuiltLook = {
   shape: BuiltShape
   /** Which bores have their axis drawn. */
   axes: readonly number[]
+  /** Where it is cut open, if that is not along the line between two bores. */
+  open?: Cut | undefined
   zones: readonly BuiltZone[]
   /** Pitch circles of the gears around these two axes, drawn on top of the part. */
   pitch?: { from: number; to: number; radii: Vec2 } | undefined
@@ -89,8 +91,9 @@ export class BuiltScenery implements Scenery<BuiltLook> {
   }
 
   /** Along the line between the two axes, so that the cut shows both. */
-  cut({ pose, shape }: BuiltLook): Cut | undefined {
+  cut({ pose, shape, open }: BuiltLook): Cut | undefined {
     const { pair } = this.plan
+    if (open) return open
     const [a, b] = [shape.centers[pair?.from ?? 0], shape.centers[pair?.to ?? 1]]
     if (!pose.cut || !a || !b) return undefined
     const d = Math.hypot(b[0] - a[0], b[1] - a[1])

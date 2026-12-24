@@ -58,6 +58,8 @@ const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
   mount: 'On the wing',
   'line-up': 'Pin in',
   'line-section': 'Cut through',
+  aim: 'Beam on',
+  'aim-section': 'Cut through',
   indicate: 'Check it',
   turn: 'Turn it',
   'turn-section': 'Cut it',

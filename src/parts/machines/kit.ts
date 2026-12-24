@@ -46,6 +46,8 @@ export type Now = {
   drawn?: ((size: number) => number) | undefined
   /** Of a pin through several parts: where it has to go down, as drawn, how many of them it gets through where it does not fit, and how far into the next one, from 0 to 1. */
   line?: { at: Vec2; through: number; deep?: number } | undefined
+  /** Of something that shines: how far from the middle of its mark the beam lands, as drawn. */
+  miss?: Vec2 | undefined
 }
 
 /** Where a group is, against where its pieces were drawn. `turn` is in radians. */
@@ -55,6 +57,8 @@ export type Moves = {
   groups: Readonly<Record<string, Placement>>
   /** Where it knocks, and how hard, from 0 to 1. */
   bangs?: readonly { at: Place; hard: number }[]
+  /** Where two things that should be clear of each other are pressed together, across the view, away and up. */
+  presses?: { u: Vec2; v: Vec2; z: Vec2 }
   /** The player's part: how far it is to one side of its play, from -1 to 1, and how far it has turned. */
   slide?: number
   turn?: number
@@ -92,6 +96,13 @@ export type Kit = {
   holds: { foot: number; low: number; waits: number; long: number; wall?: number }
   /** Where it takes more than one of the same part, how high the foot of each of them stands. */
   feet?: readonly number[]
+  /**
+   * Where a beam from the player's part goes. The picture is broken off between two heights, because the mark is much
+   * too far away to draw. Above that, whatever is off is drawn `shown` times as large. `inside` is how much room the beam
+   * has across the view and in depth, for one that misses by a lot. `ring` is where it has to land, as a radius in real mm.
+   * `rails` are lined up on it: at `level` they are where they belong, and `by` is how much of the miss they take on for each mm above that.
+   */
+  beam?: { source: { radius: number; to: number; color: string }; broken: Vec2; mark: number; shown: number; inside: { u: Vec2; v: Vec2 }; ring: number; color: string; rails?: { at: readonly Vec2[]; from: number; to: number; level: number; by: number } }
   /** How much of the bench it needs, across the view and in depth. */
   room: { wide: number; deep: number }
   /** Groups that come in from the left. The others come from the right. */

@@ -159,7 +159,7 @@ export function stepWords(step: ReleaseStep, { part, mate }: Names, bolted = fal
 }
 
 /** One line under the plate in the handbook, with the numbers for where its rule is now. */
-export function exampleWords(slide: 'place' | 'lean' | 'size' | 'count', part: Part, featureId: string, size: number): string {
+export function exampleWords(slide: 'place' | 'lean' | 'size' | 'count' | 'square', part: Part, featureId: string, size: number): string {
   const pattern = requireFeature(part, featureId, 'cylinders')
   const { position, perpendicularity } = axisFrames(part, featureId)
   if (slide === 'count') return `The callout covers ${pattern.statedCount} of ${pattern.centers.length} holes.`
@@ -167,6 +167,13 @@ export function exampleWords(slide: 'place' | 'lean' | 'size' | 'count', part: P
   const zone = zoneDiameter(pattern, position, size)
   if (slide === 'place') return `The zone is ⌀${formatMm(zone)}, so the axis can be up to ${formatMm(zone / 2)} off, any way.`
   if (slide === 'lean') return `Position alone would allow a lean of ${formatMm(zone)}. Perpendicularity allows ${formatMm(perpendicularity ? zoneDiameter(pattern, perpendicularity, size) : zone)}.`
+  if (slide === 'square') {
+    const second = perpendicularity ? zoneDiameter(pattern, perpendicularity, size) : zone
+    if (second > zone - 1e-9) return `The first frame already stops the axis from leaning more than ${formatMm(zone)}, so the second one adds nothing.`
+    const { thickness } = part
+    if (!thickness) throw new Error('This example needs a part with a thickness')
+    return `The axis leans ${formatMm(second)} at most over the plate. A rod in it would be ${formatMm(Number(((second * 1000) / ((thickness.min + thickness.max) / 2)).toFixed(1)))} off a meter further on.`
+  }
   const { inner } = featureBounds(pattern, position)
   const sum = position.modifier ? `${formatMm(position.value)} stated + ${formatMm(bonus(pattern, position, size))} bonus = ⌀${formatMm(zone)} zone.` : `⌀${formatMm(zone)} zone at every size.`
   return `${sum} Always clear: ⌀${formatMm(inner.diameter)}.`

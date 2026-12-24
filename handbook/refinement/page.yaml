@@ -1,0 +1,24 @@
+id: refinement
+title: A second, tighter frame
+order: 17
+symbol: { text: "1+1" }
+short: One frame for where a hole is, another for how it points
+says: >-
+  Two frames on one hole both have to be met. The first says where the axis is. The second is smaller and only says
+  how upright it stands. So a hole can have plenty of room to be off to one side, and very little to lean.
+example:
+  plate: [92, 64]
+  holes: { at: [[-24, 0], [24, 0]], size: [16.2, 16.4] }
+  callout: { count: 2, position: { value: 0.6, datums: [A] }, perpendicularity: { value: 0.2, datums: [A] } }
+  slide: square
+  try: Slide the second tolerance down. The zone keeps its size, but the axis has to stand straighter in it.
+use:
+  - Ask what the job minds more, where a hole is or which way it points. Give each its own number.
+  - "Think of the lean over a distance. A small one at a short hole is a large one at the far end of a long shaft."
+  - Keep the second value under the first. Any larger, and it does nothing.
+mixed_up:
+  - with: A tighter position
+    but: That straightens the hole too, but it also scraps every hole that is only a little to one side.
+  - with: A second position frame
+    but: Perpendicularity never moves the zone. It only says how the axis stands inside it.
+see: [perpendicularity, position]

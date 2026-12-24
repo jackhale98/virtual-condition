@@ -4,6 +4,7 @@ import { CalloutPicture } from '../drawing/CalloutPicture'
 import { ModifierIcon } from '../drawing/symbols'
 import type { Page } from '../handbook/schema'
 import type { Director } from './acts/director'
+import { aimDirector } from './acts/aim-bench'
 import { boreDirector } from './acts/bore-bench'
 import { builtDirector } from './acts/built-bench'
 import { edgeDirector } from './acts/edge-bench'
@@ -44,6 +45,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         )}
       </div>
       {scene.kind === 'holes' ? <Picture scene={scene} director={holesDirector} calm={calm} />
+        : scene.kind === 'aim' ? <Picture scene={scene} director={aimDirector} calm={calm} />
         : scene.kind === 'edge' ? <Picture scene={scene} director={edgeDirector} calm={calm} />
         : scene.kind === 'bore' ? <Picture scene={scene} director={boreDirector} calm={calm} />
         : scene.kind === 'built' ? <Picture scene={scene} director={builtDirector} calm={calm} />

@@ -64,6 +64,8 @@ export type Scenery<T> = {
   build(moment: T, paint: Paint): void
   /** Where the parts are cut open at this moment. */
   cut(moment: T): Cut | undefined
+  /** Which side to look at them from, for something that is best seen from its front while it is still whole. */
+  front?(moment: T): Vec2 | undefined
 }
 
 export class PartMesh {

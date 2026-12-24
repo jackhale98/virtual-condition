@@ -15,8 +15,8 @@ const holesExample = z.strictObject({
   callout: answer,
   /** Puts a second plate like this one below, with bolts of this size through both. */
   bolt: z.number().positive().optional(),
-  /** What the rule changes on the part, how many holes the callout covers, or the tolerance in the position frame. */
-  slide: z.enum(['place', 'lean', 'size', 'count', 'value']),
+  /** What the rule changes on the part, how many holes the callout covers, or the tolerance in the position frame or in the perpendicularity frame. */
+  slide: z.enum(['place', 'lean', 'size', 'count', 'value', 'square']),
   /** Lets the reader change the material condition modifier. */
   modifiers: z.boolean().default(false),
   /** What to try, and what to notice. */

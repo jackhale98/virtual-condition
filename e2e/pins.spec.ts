@@ -78,33 +78,8 @@ test.describe('puzzle 2, a control rod that may bend', () => {
   })
 })
 
-test.describe('puzzle 5, a boss that stands upright', () => {
-  answers('p05-upright-boss', 'Upright boss', [
-    ['perpendicular at MMC may use all of the cap', 'Perpendicularity', { value: '0.1', modifier: 'M', datums: ['A'] }, 'They all fit', /exactly the ⌀12\.1/],
-    ['too much lean stops the cap', 'Perpendicularity', { value: '0.2', modifier: 'M', datums: ['A'] }, 'Too tight by 0.1', /the cap gives it ⌀12\.1/],
-    ['no diameter symbol holds it one way only', 'Perpendicularity', { value: '0.1', diameter: false, datums: ['A'] }, 'Sent back', /./],
-    ['position has nothing to start from', 'Position', { value: '0.1', modifier: 'M', datums: ['A'] }, 'Sent back', /./],
-  ])
-})
-
 test.describe('with the 3D bench', () => {
   test.use({ solid: true })
-
-  test('a boss can be looked at from every side, released and fixed', async ({ page }) => {
-    await open(page, 'p05-upright-boss', 'Upright boss')
-    await toBench(page)
-    await expect(page.getByText('Loose boss')).toBeVisible()
-    await drawFrame(page, 'Perpendicularity', { value: '0.1', modifier: 'M', datums: ['A'] })
-    await toBench(page)
-    await expect(page.getByText('Never past ⌀12.1')).toBeVisible()
-    for (const [view, slider] of [['Face A', 'Thickness'], ['Height', 'Boss height'], ['Plate', 'Plate size'], ['Lean', 'Boss lean']] as const) {
-      await page.getByRole('button', { name: view, exact: true }).click()
-      await expect(page.getByRole('slider', { name: slider })).toBeVisible()
-    }
-    await send(page)
-    await expect(note(page)).toContainText('They all fit')
-    expect(await fits(page)).toBeLessThanOrEqual(0)
-  })
 
   test('a pin follows its size limits while they are typed', async ({ page }) => {
     await open(page, 'p01-bucket-pin', 'Bucket pin')

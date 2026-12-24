@@ -243,6 +243,40 @@ export function explain(problem: Problem, drawing: Part): Calculation[] {
           means: 'on diameter: how much thicker the pin could be and still go through all three',
         }
       }
+      case 'aims-at': {
+        const own = part(need.part)
+        const { thickness: deep } = own
+        if (!deep) throw new Error(`Nothing says how deep ${need.feature} is`)
+        const pattern = requireFeature(own, need.feature, 'cylinders')
+        const place = frameOn(own, need.feature, 'position')
+        const square = controlsOn(own, need.feature).find((c) => c.characteristic === 'perpendicularity')
+        const upright = square && firstSegment(square)
+        const at = [pattern.size.min, pattern.size.max].map((size) => {
+          const zone = zoneDiameter(pattern, place, size)
+          const held = upright && zoneDiameter(pattern, upright, size)
+          return { size, zone, held, lean: Math.min(zone, held ?? Infinity) }
+        })
+        const above = need.distance - deep.min
+        const missed = ({ zone, lean }: (typeof at)[number]) => zone / 2 + (lean * above) / deep.min
+        const worst = at.reduce((a, b) => (missed(b) > missed(a) + 1e-9 ? b : a))
+        const { size, zone, held, lean } = worst
+        const grown = (lean * above) / deep.min
+        const bonus = (frame: Segment, value: number) => (value > frame.value + 1e-9 ? `, bonus of a ⌀${mm(size)} bore included` : '')
+        return {
+          asks: `A beam along the axis of the ${need.feature.replaceAll('-', ' ')} must land within ${mm(need.limit)} of its mark, ${mm(need.distance)} above the face that the part stands on.`,
+          steps: [
+            { says: `Where the beam leaves the bore, it can be off by half of the position zone of ⌀${mm(zone)}${bonus(place, zone)}.`, sum: `${mm(zone)} ÷ 2 = ${mm(zone / 2)}` },
+            held !== undefined && held <= zone + 1e-9 && upright
+              ? { says: `Perpendicularity lets the axis lean by ${mm(lean)} from end to end${bonus(upright, held)}.`, sum: mm(lean) }
+              : { says: 'Nothing holds the axis more upright than the position zone does, so it can lean from one side of that to the other.', sum: mm(lean) },
+            { says: `The shortest bore is ${mm(deep.min)} long, and the mark is ${mm(above)} above its top. So the beam leans on by this much more.`, sum: `${mm(lean)} × ${mm(above)} ÷ ${mm(deep.min)} = ${mm(grown)}` },
+            { says: 'Both together, the same way.', sum: sum(zone / 2, '+', grown) },
+            { says: 'What is left of the ring.', sum: sum(need.limit, '−', zone / 2 + grown) },
+          ],
+          margin: need.limit - zone / 2 - grown,
+          means: 'how much further off the beam could land',
+        }
+      }
       case 'min-wall': {
         const body = part(need.part)
         const [outer, inner] = [requireFeature(body, need.outer, 'cylinders'), requireFeature(body, need.feature, 'cylinders')]

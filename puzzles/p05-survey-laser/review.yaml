@@ -1,0 +1,8 @@
+# Only the project owner changes the status to approved.
+status: draft
+questions:
+  - Elevator rails are lined up on a plumb laser here, and the car has 20 mm to spare at the sills after almost 20 m. Does that read as real, or is the clearance too large or too small?
+  - Position 0.5 with perpendicularity 0.05 under it is the answer. Is that how you would draw a mount for a laser, and is ⌀0.05 over a depth of 50 a fair value for it?
+  - Position 0.05 by itself also hits the mark. The game calls it good but wasteful, because it scraps mounts whose bore is only a little to one side. Do you agree?
+  - The shaft's drawing says that the floor is flat and level, so the mount is the only thing that can lean the beam. Is one line enough for that?
+  - The laser has a sleeve that opens until it fills the bore, so the size does not matter and MMC gives a bonus that hurts. Is that clear from the drawing alone?

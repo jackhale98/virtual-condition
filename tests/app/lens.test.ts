@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { actFor } from '../../src/app/acts'
+import { aimDirector } from '../../src/app/acts/aim-bench'
 import { boreDirector } from '../../src/app/acts/bore-bench'
 import { builtDirector } from '../../src/app/acts/built-bench'
 import type { Director, Moment } from '../../src/app/acts/director'
@@ -16,7 +17,7 @@ import { entries } from '../../src/app/puzzles'
 import { answerToPart } from '../../src/puzzle/load'
 import { RIGHT } from '../../src/stage/view'
 
-const DIRECTORS = { holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, mount: mountDirector, plug: plugDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector }
+const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, mount: mountDirector, plug: plugDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector }
 const momentOf = (scene: Scene): Moment<unknown> => (DIRECTORS[scene.kind] as unknown as Director<Scene, unknown>).moment(scene, 0)
 
 const views = entries.flatMap(({ puzzle }) => {

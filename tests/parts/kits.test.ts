@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { entries } from '../../src/app/puzzles'
 import type { Vec2 } from '../../src/engine'
-import { aileronKit, bucketKit, discBrakeKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
+import { aileronKit, bucketKit, discBrakeKit, elevatorKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
 import { crossed, type Fate, FATES, hull, isRound, type Now, type Piece } from '../../src/parts/machines/kit'
 
 const engine = engineKit({
@@ -9,12 +9,17 @@ const engine = engineKit({
   bolts: ([[-64, -32], [0, -32], [64, -32], [-64, 32], [0, 32], [64, 32]] as const).map((at) => ({ at, radius: 4 })),
   cut: [{ u: [-75, -54], z: [0, 9] }, { u: [54, 75], z: [0, 9] }, { u: [-68, 68], z: [9, 40] }],
 })
+const shaft = elevatorKit({
+  outlines: [[[-40, -30], [50, -30], [50, 30], [-40, 30]]], high: 60, cut: [{ u: [-40, -12], z: [0, 60] }, { u: [12, 50], z: [0, 60] }],
+  bore: 24, distance: 30000, within: 35,
+})
 const kits: [string, Kit][] = [
   ['a bucket', bucketKit({ pin: { size: 36, length: 105 }, bushing: { radius: 25, collar: 6, length: 62 }, play: 0.3 })],
   ['a reactor', reactorKit({ tube: 14.2, length: 400 })],
   ['a brake', discBrakeKit({ radius: 100, from: 11.9, to: 12.1, even: 0.03 })],
   ['an engine', engine],
   ['a wing', aileronKit({ outline: [[-12, 14], [-12, -20], [90, -20], [90, 14]], ledge: 14, spar: 90, straight: 90, high: 20, pin: 10, cut: [{ u: [-12, -5], z: [0, 20] }, { u: [5, 90], z: [0, 20] }] })],
+  ['a shaft', shaft],
   // Every machine that is in a puzzle now, with that puzzle's own numbers.
   ...entries.flatMap(({ puzzle }): [string, Kit][] => (puzzle.machine && isKit(puzzle.machine) ? [[puzzle.id, puzzle.machine]] : [])),
 ]
@@ -24,7 +29,7 @@ const moments = (fate: Fate): Now[] => Array.from({ length: 61 }, (_, i) => i / 
   { start: 1, run: at, fate, top: 60, face: (turn: number) => 10 + Math.cos(turn), drawn: (size: number) => size },
 ])
 
-it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(7) })
+it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(8) })
 
 describe.each(kits)('the pieces of %s', (_name, kit) => {
   const groups = new Set([...kit.pieces, ...(kit.flats ?? [])].map((p) => p.moves))
@@ -59,9 +64,9 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
 
   it.each(FATES)('move without a jump that nobody could follow, and the same every time: %s', (fate) => {
     for (const now of moments(fate)) {
-      const { groups: placed, slide = 0, turn = 0, bangs = [] } = kit.moves(now)
-      expect(kit.moves(now)).toEqual({ groups: placed, ...(kit.moves(now).slide !== undefined && { slide }), ...(kit.moves(now).turn !== undefined && { turn }), ...(kit.moves(now).bangs && { bangs }) })
-      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard])]
+      const { groups: placed, slide = 0, turn = 0, bangs = [], presses } = kit.moves(now)
+      expect(kit.moves(now)).toEqual({ groups: placed, ...(kit.moves(now).slide !== undefined && { slide }), ...(kit.moves(now).turn !== undefined && { turn }), ...(kit.moves(now).bangs && { bangs }), ...(presses && { presses }) })
+      const numbers = [...Object.values(placed).flatMap((p) => [p.turn ?? 0, ...(p.shift ?? [])]), slide, turn, ...bangs.flatMap((b) => [...b.at, b.hard]), ...Object.values(presses ?? {}).flat()]
       expect(numbers.every(Number.isFinite)).toBe(true)
       expect(Math.abs(slide)).toBeLessThanOrEqual(1 + 1e-9)
       for (const { hard } of bangs) { expect(hard).toBeGreaterThanOrEqual(0); expect(hard).toBeLessThanOrEqual(1) }
@@ -207,5 +212,37 @@ describe('how a wing shows a pin that does not go in', () => {
       const at: Vec2 = [u * Math.cos(turn) - v * Math.sin(turn), u * Math.sin(turn) + v * Math.cos(turn)]
       for (const other of still) if (other.from < piece.to && other.to > piece.from) expect(under(at, other)).toBe(false)
     }
+  })
+})
+
+describe('how an elevator shows a beam that misses its mark', () => {
+  const { beam } = shaft
+  if (!beam) throw new Error('No beam')
+  const wide = (name: string) => shaft.pieces.filter((p) => p.moves === name && !isRound(p.shape)).map((p) => ({ u: [Math.min(...hull(p.shape as readonly Vec2[]).map((q) => q[0])), Math.max(...hull(p.shape as readonly Vec2[]).map((q) => q[0]))] as Vec2, v: [Math.min(...(p.shape as readonly Vec2[]).map((q) => q[1])), Math.max(...(p.shape as readonly Vec2[]).map((q) => q[1]))] as Vec2, z: [p.from, p.to] as Vec2 }))
+  const cross = (a: Vec2, b: Vec2) => Math.min(a[1], b[1]) - Math.max(a[0], b[0])
+  const runs = Array.from({ length: 401 }, (_, i) => i / 400)
+  /** The deepest that any part of the car is inside anything of the shaft, for a beam this far to the right of its mark. */
+  const deepest = (fate: Fate, miss: number) => Math.max(...runs.flatMap((run) => {
+    const [x, y, up] = shaft.moves({ start: 1, run, fate, miss: [miss * beam.shown, 0] }).groups['car']?.shift ?? [NaN, NaN, NaN]
+    return wide('car').flatMap((c) => wide('shaft').map((s) => Math.min(cross([c.u[0] + x, c.u[1] + x], s.u), cross([c.v[0] + y, c.v[1] + y], s.v), cross([c.z[0] + up, c.z[1] + up], s.z))))
+  }))
+
+  it('keeps the car clear of every sill while the beam is inside the ring, right up to its edge', () => {
+    for (const miss of [0, 10, 34, 35]) expect(deepest('works', miss), `${miss} off`).toBeLessThan(1e-6)
+    expect(deepest('works', 40)).toBeGreaterThan(0.1)
+  })
+
+  it('stops the car against a sill, and never lets it through, however far off the beam is', () => {
+    for (const miss of [35.5, 37, 45, 60, 80, 120, 200, 400]) {
+      expect(deepest('tight', miss), `${miss} off`).toBeLessThan(1e-6)
+      const { presses, bangs } = shaft.moves({ start: 1, run: 1, fate: 'tight', miss: [miss * beam.shown, 0] })
+      expect(presses, `${miss} off`).toBeDefined()
+      expect(bangs?.[0]?.hard).toBeGreaterThan(0.5)
+    }
+  })
+
+  it('lights the floors that the car stops at', () => {
+    const lit = (run: number) => [0, 1, 2].filter((i) => shaft.moves({ start: 1, run, fate: 'works' }).groups[`lamp${i}`]?.color === '#ffd75e')
+    expect([lit(0), lit(0.5), lit(1)]).toEqual([[0], [2], [0]])
   })
 })

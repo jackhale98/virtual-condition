@@ -177,6 +177,8 @@ export type Requirement =
   | { type: 'center-distance'; part: string; from: string; to: string; limit: number }
   /** One straight pin of this size goes through this hole in three of the same part, mounted in a row. */
   | { type: 'lines-up'; part: string; feature: string; pin: number }
+  /** A beam along the axis of this hole lands no further than this from its mark, which is this far from the face that the part stands on. */
+  | { type: 'aims-at'; part: string; feature: string; distance: number; limit: number }
   /** The thinnest wall allowed between a hole and the outside surface around it. */
   | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
   | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)

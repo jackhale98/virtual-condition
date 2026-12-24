@@ -13,6 +13,9 @@ export type Project = (point: Point3) => Vec2
  */
 export type CloseUp = { name: string; where: string; at: Point3; slider: string; /** What to say under the glass instead, while no rule is being moved. */ caption?: string }
 
+/** `where` finishes "Magnifying lens on". */
+export type Spot = { name: string; where: string; next: string }
+
 /** One moment of a scene, worked out for the stage, the lens and the tags. */
 export type Moment<L> = {
   look: L
@@ -21,6 +24,8 @@ export type Moment<L> = {
   /** Where a place the lens can look at is now, and where it belongs on a perfect part. */
   spot: (index: number) => { now: Point3; home: Point3 } | undefined
   lens: (index: number) => LensView | undefined
+  /** Other places than the usual ones, or the same in another order. */
+  spots?: readonly Spot[] | undefined
   /** What the lens looks at instead, if this view is not about the player's own feature. */
   close?: readonly CloseUp[] | undefined
   /** Where the string of a tag is tied. */
@@ -32,7 +37,7 @@ export type Moment<L> = {
 /** The bench half of an act. */
 export type Director<S extends Scene | PinScene, L> = {
   scenery: (plan: S['plan']) => Scenery<L>
-  /** The places the lens can look at. `where` finishes "Magnifying lens on". */
-  spots: (plan: S['plan']) => readonly { name: string; where: string; next: string }[]
+  /** The places the lens can look at. */
+  spots: (plan: S['plan']) => readonly Spot[]
   moment: (scene: S, phase: number) => Moment<L>
 }

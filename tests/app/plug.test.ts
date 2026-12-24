@@ -5,21 +5,15 @@ import { describe, expect, it } from 'vitest'
 import { plugAct, plugPlan, plugShapeFor, plugSliders, usualPlug } from '../../src/app/acts/plug'
 import { type PlugMade, readPlugLive } from '../../src/app/acts/plug-live'
 import { plugNotes, plugStepWords, plugVerdict } from '../../src/app/acts/plug-words'
-import { entries } from '../../src/app/puzzles'
 import { createJudge, releaseSteps, type SizeLimits } from '../../src/engine'
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import type { PlugPose } from '../../src/stage/plug-film'
 import { plugPlaces } from '../../src/stage/plug-scenery'
 
-const puzzleOf = (id: string) => {
-  const found = entries.find((e) => e.puzzle.id === id)?.puzzle
-  if (!found) throw new Error(`No puzzle ${id}`)
-  return found
-}
 /** A plain pin and a plain rod without a machine around them, as on the pages of the handbook. */
 const fixture = (name: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../fixtures/${name}.yaml`), 'utf8'))
-const [pin, rod, boss] = [fixture('snug-pin'), fixture('sliding-rod'), puzzleOf('p05-upright-boss')]
+const [pin, rod, boss] = [fixture('snug-pin'), fixture('sliding-rod'), fixture('upright-boss')]
 type Puzzle = typeof pin
 const A = [{ letter: 'A' as const }]
 const straight = (value: number, modifier?: 'M' | 'L'): Answer => ({ straightness: { value, attach: 'size', diameter: true, datums: [], ...(modifier && { modifier }) } })

@@ -51,16 +51,17 @@ export function bendAllowed(feature: CylinderPattern, controls: readonly Checked
   return Math.min(most, ...straight.filter((c) => c.surface).map((c) => c.segment.value))
 }
 
-/** Would inspection accept this manufactured pattern? */
+/** Would inspection accept this manufactured pattern? `slack` is only there for rounding. */
 export function conforms(
   feature: CylinderPattern,
   controls: readonly CheckedControl[],
   states: readonly CylinderState[],
+  slack = EPSILON,
 ): boolean {
   const { min, max } = feature.size
-  if (states.some((s) => s.size < min - EPSILON || s.size > max + EPSILON)) return false
+  if (states.some((s) => s.size < min - slack || s.size > max + slack)) return false
 
-  if (states.some((s) => (s.bow ?? 0) > bendAllowed(feature, controls, s.size) + EPSILON)) return false
+  if (states.some((s) => (s.bow ?? 0) > bendAllowed(feature, controls, s.size) + slack)) return false
 
   return controls.every(({ characteristic, segment, fixed, project, from }) => {
     if (characteristic === 'straightness') return true
@@ -69,11 +70,11 @@ export function conforms(
       return states.every(({ size, ends: [a, b], bow = 0 }) => {
         const [lean, zone] = [Math.hypot(a[0] - b[0], a[1] - b[1]), zoneDiameter(feature, segment, size)]
         // At MMC the surface may never cross the virtual condition, so a bend uses up some of the lean.
-        return lean + (segment.modifier === 'M' ? bow : 0) <= zone + EPSILON
+        return lean + (segment.modifier === 'M' ? bow : 0) <= zone + slack
       })
     }
     const inZone = project ? states.map((s): CylinderState => ({ ...s, ends: [threadAxis(s, project.depth, project.height), s.ends[0]] })) : states
-    if (fixed) return inZone.every(({ size, ends }) => ends.every(([x, y], k) => Math.hypot(x - (from?.[k]?.[0] ?? 0), y - (from?.[k]?.[1] ?? 0)) <= zoneDiameter(feature, segment, size) / 2 + EPSILON))
+    if (fixed) return inZone.every(({ size, ends }) => ends.every(([x, y], k) => Math.hypot(x - (from?.[k]?.[0] ?? 0), y - (from?.[k]?.[1] ?? 0)) <= zoneDiameter(feature, segment, size) / 2 + slack))
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
     const { points, offsets } = axisEnds(feature.centers, inZone)
     return fits(points, offsets, perEnd(inZone, (s) => zoneDiameter(feature, segment, s.size) / 2))

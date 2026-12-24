@@ -5,6 +5,7 @@ import { axesOf, type Reseated, sidesOf } from '../model/sides'
 import type { CylinderPattern, FeatureState, Part, Requirement } from '../model/types'
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
+import { type Aimed, aimClosedForm, missOf, searchAim, type WorstAim } from './aim'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
 import { apart, distanceClosedForm, type Gears, searchDistance, type WorstDistance } from './distance'
@@ -27,6 +28,7 @@ export type WorstCase =
   | ({ type: 'max-offset' } & WorstOffset)
   | ({ type: 'center-distance' } & WorstDistance)
   | ({ type: 'lines-up' } & WorstRow)
+  | ({ type: 'aims-at' } & WorstAim)
   | ({ type: 'min-wall' } & WorstWall)
   | ({ type: 'max-step' } & WorstStep)
   | ({ type: 'max-fim' } & WorstFim)
@@ -153,6 +155,20 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         // It has to leave the pin its room where that belongs, because the next part may be off the other way.
         works: (state) => state.kind === 'cylinders'
           ? state.cylinders.every(({ size, ends }) => ends.every((end) => size / 2 - Math.hypot(...end) >= pin / 2 - EPSILON))
+          : wrongState(state),
+      }
+    }
+    case 'aims-at': {
+      const { part: id, feature, distance, limit } = requirement
+      const { thickness: depth } = part(id)
+      if (!depth) throw new Error(`Nothing says how long "${feature}" is`)
+      const aimed: Aimed = { ...bore(id, feature), depth, distance }
+      return {
+        closedForm: () => aimClosedForm(aimed, limit),
+        search: () => ({ type: 'aims-at', ...searchAim(aimed, limit) }),
+        // Nobody simulated how long the bore is, so it counts as the shortest, which leans the most.
+        works: (state) => state.kind === 'cylinders'
+          ? state.cylinders.every((c) => Math.hypot(...missOf(c, depth.min, distance)) <= limit + EPSILON)
           : wrongState(state),
       }
     }

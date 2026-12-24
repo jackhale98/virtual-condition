@@ -9,6 +9,7 @@ export { boreHold, type BoreHold, edgeHold, type EdgeHold, patternHold, type Pat
 export { checkDrawing } from './rules/check'
 export { rules } from './rules/library'
 export type { Able, Rule, RuleHit, RuleKind } from './rules/types'
+export { type Aimed, aimClosedForm, missOf, searchAim, type WorstAim } from './judge/aim'
 export { boltsClosedForm, type BoltedPair, lineUpPlates, searchBolts, standBolts, type WorstBolts } from './judge/bolts'
 export { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './judge/bore'
 export { apart, distanceClosedForm, type Gears, searchDistance, type WorstDistance } from './judge/distance'
@@ -27,4 +28,4 @@ export { searchScrews, type Screwed, screwsClosedForm, screwsPass, type WorstScr
 export { axisControls, inspect, runoutFrames, slabFrames, threadDepth } from './judge/inspect'
 export type { WorstCase } from './judge/requirements'
 export { createJudge, JudgeDisagreement, requireAgreement, type Outcome, type Verdict } from './judge/judge'
-export { type EntryResult, type GapResult, type IndicatorReading, type OffsetResult, type PlayResult, releaseSteps, type DistanceResult, type ReleaseStep, type RowResult, seatingSteps, type SeatingStep, sectionLine, type SectionLine, type StepResult, type SweepResult, type TurnResult, type WallResult } from './motion/motion'
+export { type AimResult, type EntryResult, type GapResult, type IndicatorReading, type OffsetResult, type PlayResult, releaseSteps, type DistanceResult, type ReleaseStep, type RowResult, seatingSteps, type SeatingStep, sectionLine, type SectionLine, type StepResult, type SweepResult, type TurnResult, type WallResult } from './motion/motion'

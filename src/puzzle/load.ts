@@ -2,7 +2,7 @@ import { parse } from 'yaml'
 import type { BatchSpec, Characteristic, Control, CylinderPattern, Opening, Part, PlanarFace, Problem, Requirement, Segment, SizeLimits, Turned, Vec2 } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
-import { aileronKit, bucketKit, discBrakeKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
+import { aileronKit, bucketKit, discBrakeKit, elevatorKit, engineKit, isKit, type Machine, reactorKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -95,6 +95,7 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
 
 function toRequirement(spec: PuzzleFile['must_hold'][number]): Requirement {
   if ('lines_up' in spec) return { type: 'lines-up', ...spec.lines_up }
+  if ('aims_at' in spec) return { type: 'aims-at', part: spec.aims_at.part, feature: spec.aims_at.feature, distance: spec.aims_at.distance, limit: spec.aims_at.within }
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
   if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
   if ('screws_through' in spec) return { type: 'screws-through', parts: spec.screws_through }
@@ -191,6 +192,19 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
       return engineKit({
         size: [w, h], high, cylinders: pockets.map(over), bolts: openings.filter((o) => o.from === 0 && o.to === high).map(over), gap: sealed.limit,
         cut: cutAcross(head, h / 2).map(({ x, z }) => ({ u: [x[0] - w / 2, x[1] - w / 2], z })),
+      })
+    }
+    case 'elevator-shaft': {
+      const aim = needs.flatMap((r) => ('aims_at' in r ? [r.aims_at] : []))[0]
+      const mount = parts.find((p) => p.id === aim?.part)
+      const bore = mount?.features.find((f): f is CylinderPattern => f.id === aim?.feature && f.kind === 'cylinders')
+      const [center, layers] = [bore?.centers[0], mount && layersOf(mount)]
+      if (!aim || !mount?.thickness || !bore || !center || !layers) throw new Error('An elevator shaft needs aims_at for a bore in a built part')
+      if (aim.distance <= mount.thickness.max) throw new Error(`The mark has to be above the ${mount.id}, so its distance must be more than ${mount.thickness.max}`)
+      const [x, y] = center
+      return elevatorKit({
+        outlines: layers.map((l) => outlineOf(l).map(([a, b]): Vec2 => [x - a, y - b])), high: 2 * half(mount.thickness), bore: bore.size.min, distance: aim.distance, within: aim.within,
+        cut: cutAcross(mount, y).map(({ x: [a, b], z }) => ({ u: [x - b, x - a], z })),
       })
     }
     case 'aileron': {
@@ -298,7 +312,7 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true }
 
 /** Whether the size on the player's callout is a thickness and not a diameter. */
 export const ofThickness = ({ problem: { reference, player } }: Pick<Puzzle, 'problem'>): boolean =>

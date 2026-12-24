@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { Vec2 } from '../engine'
 import type { Shot } from '../stage/stage'
 import type { Director } from './acts/director'
+import { aimDirector } from './acts/aim-bench'
 import { boreDirector } from './acts/bore-bench'
 import { builtDirector } from './acts/built-bench'
 import { edgeDirector } from './acts/edge-bench'
@@ -34,6 +35,7 @@ type Props<S> = {
 /** The bench with its lens and tags. The half of the act that knows this kind of part says what is on it. */
 export default function Bench({ scene, ...rest }: Props<Scene>) {
   switch (scene.kind) {
+    case 'aim': return <BenchView key="aim" scene={scene} director={aimDirector} {...rest} />
     case 'holes': return <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
     case 'edge': return <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
     case 'bore': return <BenchView key="bore" scene={scene} director={boreDirector} {...rest} />
@@ -101,7 +103,7 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
 
   // Without a 3D picture there is nothing to enlarge, so the lens then keeps to the player's own feature.
   const close = stage ? now.close : undefined
-  const spots = close?.map((c) => ({ ...c, next: 'place' })) ?? usual
+  const spots = close?.map((c) => ({ ...c, next: 'place' })) ?? now.spots ?? usual
   const chosen = picked % spots.length
   const closeUp = close?.[chosen]
   const place = spots[chosen]

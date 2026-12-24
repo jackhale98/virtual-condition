@@ -113,12 +113,16 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('piston-engine') }),
   /** For a `built` bracket with `lines_up`. Three of them sit on the ribs of a wing, and an aileron hangs on the pin through them. */
   z.strictObject({ use: z.literal('aileron') }),
+  /** For a `built` mount with `aims_at`. It stands at the foot of a shaft, and an elevator runs on rails that follow the beam. */
+  z.strictObject({ use: z.literal('elevator-shaft') }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
   z.strictObject({ center_distance: z.strictObject({ part: z.string(), from: z.string(), to: z.string(), limit }) }),
   /** Three of the same part stand in a row, each seated on its own datums, and one straight pin of this size goes through this hole in all of them. */
   z.strictObject({ lines_up: z.strictObject({ part: z.string(), feature: z.string(), pin: limit }) }),
+  /** A beam along the axis of this bore. `distance` is how high its mark is above the face the part stands on, and `within` how far from the middle of that it may land. */
+  z.strictObject({ aims_at: z.strictObject({ part: z.string(), feature: z.string(), distance: limit, within: limit }) }),
   z.strictObject({ assembles: pair }),
   /** The same part twice means that both plates are made to its drawing. */
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),

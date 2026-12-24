@@ -198,3 +198,21 @@ describe('three of the same part in a row', () => {
     expect(() => loadPuzzle(change(hinge, '- lines_up: { part: hinge-bracket, feature: pin-hole, pin: 12 }', '- passes_through: { part: hinge-bracket, feature: pin-hole, opening: 13, called: tube }'))).toThrow(/lines_up/)
   })
 })
+
+describe('a bore with a beam along it', () => {
+  const laser = read('p05-survey-laser')
+
+  it('gives the machine the mark and how far off it may be', () => {
+    const { machine } = loadPuzzle(change(laser, 'distance: 19800, within: 20', 'distance: 24500, within: 30'))
+    if (!machine || !isKit(machine)) throw new Error('No machine')
+    expect(machine.beam?.ring).toBe(30)
+    expect(machine.sheet.names.map((n) => n.text)).toContain('Mark, a ring of ⌀60')
+    expect(machine.sheet.notes.join(' ')).toContain('24.5 m above the floor')
+  })
+
+  it('says what is missing, or in the way', () => {
+    expect(() => loadPuzzle(change(laser, 'distance: 19800', 'distance: 40'))).toThrow(/distance/)
+    expect(() => loadPuzzle(change(laser, 'feature: laser-bore, distance', 'feature: outline, distance'))).toThrow(/aims_at for a bore/)
+    expect(() => loadPuzzle(change(laser, /^ {2}- aims_at.*\n/m, '  - passes_through: { part: laser-mount, feature: laser-bore, opening: 29 }\n'))).toThrow(/aims_at/)
+  })
+})

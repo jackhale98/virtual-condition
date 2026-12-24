@@ -139,7 +139,8 @@ export class Stage<T> {
     const { width, height, view } = this.frame
     const { room } = this.scenery
     const cut = this.scenery.cut(moment)
-    const facing = cut ? Math.atan2(cut.toward[1], cut.toward[0]) : HOME.azimuth
+    const toward = cut?.toward ?? this.scenery.front?.(moment)
+    const facing = toward ? Math.atan2(toward[1], toward[0]) : HOME.azimuth
     // The short way round, so the camera never swings behind the parts.
     const swing = Math.atan2(Math.sin(facing - HOME.azimuth), Math.cos(facing - HOME.azimuth))
     const azimuth = HOME.azimuth + swing * t + this.turn.azimuth
@@ -182,7 +183,7 @@ export class Stage<T> {
   private build(shot: Shot<T>): void {
     // From low down, the pencil would seem to touch the parts.
     const pencil = this.bench.getObjectByName('pencil')
-    if (pencil) pencil.visible = !this.scenery.cut(shot.moment)
+    if (pencil) pencil.visible = !this.scenery.cut(shot.moment) && !(this.scenery.front && shot.view > 0)
     for (const mesh of this.painted.splice(0)) {
       mesh.geometry.dispose()
       this.ink.zones.remove(mesh)

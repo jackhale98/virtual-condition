@@ -69,8 +69,9 @@ export const flatPart = ({ flat: { part, size }, callout }: SlabExample): { part
   : { part: roundSpacer({ id: 'spacer', size, controls: toControls(callout, 'top') }), feature: 'top' })
 
 /** The plate with holes on a page, with its callout as written unless something in it is changed. */
-export function holesPlate(example: HolesExample, change: { count?: number; value?: number; modifier?: 'M' | 'L' | undefined } = {}): Part {
-  const callout = withModifier(example.callout, change)
+export function holesPlate(example: HolesExample, change: { count?: number; value?: number; square?: number; modifier?: 'M' | 'L' | undefined } = {}): Part {
+  const { perpendicularity, ...rest } = withModifier(example.callout, change)
+  const callout = { ...rest, ...(perpendicularity && { perpendicularity: { ...perpendicularity, value: change.square ?? perpendicularity.value } }) }
   return plateWithHolesAt({
     id: 'plate', at: example.holes.at, edge: example.plate, size: example.holes.size,
     statedCount: change.count ?? example.callout.count ?? 1, controls: toControls(callout, 'holes'),

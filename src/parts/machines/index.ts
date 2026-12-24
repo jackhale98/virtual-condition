@@ -12,6 +12,7 @@ export * from './gear-pair'
 export { aileronKit } from './aileron'
 export { bucketKit } from './bucket'
 export { discBrakeKit } from './disc-brake'
+export { elevatorKit } from './elevator'
 export { engineKit } from './engine'
 export { reactorKit } from './reactor'
 export type { Kit }

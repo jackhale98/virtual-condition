@@ -247,6 +247,9 @@ a { color: inherit; }
 .lens .stated { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .lens .clear { fill: none; stroke: var(--blue); stroke-width: 3.2; }
 .lens .clash { fill: var(--red); stroke: var(--red); stroke-width: 1; }
+.lens .miss { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 5 4; }
+.lens .miss.bad { stroke: var(--red); stroke-width: 2.6; }
+.lens .beam { fill: #2fbf71; stroke: var(--ink); stroke-width: 2; }
 .lens .bare { fill: #d9b988; stroke: none; }
 .lens .metal { fill: var(--steel); stroke: var(--ink); stroke-width: 2.4; }
 .lens .plate { fill: #fffdf6; stroke: var(--ink); stroke-width: 2.4; }
@@ -348,6 +351,8 @@ a { color: inherit; }
 .phone .tool { padding: 0 9px 0 6px; }
 .phone .tools { gap: 6px; flex-wrap: nowrap; }
 .phone .tools:has(> .tool:not(.plain):nth-child(3)) { flex-wrap: wrap; }
+/* On the narrowest phones, two long names and Remove do not fit side by side. */
+@media (max-width: 379px) { .phone .tools { flex-wrap: wrap; } }
 .phone .send { width: auto; }
 .phone .release { flex-wrap: wrap; padding-top: 16px; gap: 10px 16px; }
 .phone .release-steps { flex-basis: 100%; order: 3; }
