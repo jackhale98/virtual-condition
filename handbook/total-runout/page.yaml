@@ -21,4 +21,4 @@ mixed_up:
     but: The two symbols differ by one arrow. Circular runout checks one ring at a time, and lets the size change along the part.
   - with: Size
     but: Total runout does not say how large the surface is. The size limits still do that.
-see: [circular-runout, taper, choosing-the-looser-control]
+see: [circular-runout, cylindricity, taper, choosing-the-looser-control]

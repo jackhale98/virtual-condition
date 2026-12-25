@@ -10,6 +10,10 @@ export const STAND = 36
 const BOX = 27
 
 type Check = Extract<ReleaseStep, { kind: 'indicate' }>
+/** What to call a check where one surface has more than one frame. */
+const PART_OF: Record<Check['over'], (feature: string) => string> = {
+  'any-one-section': (feature) => `Rings of ${feature.replaceAll('-', ' ')}`, 'whole-surface': (feature) => `All of ${feature.replaceAll('-', ' ')}`, itself: (feature) => `Shape of ${feature.replaceAll('-', ' ')}`,
+}
 export type RotorPose = {
   /** `height` is how high its axis is, and `turn` how far it has turned by itself, in radians. The machine turns it further. */
   rotor: { made: RotorMade; height: number; turn: number; aside: number; tip: number }
@@ -35,9 +39,12 @@ export type RotorPose = {
 
 export type RotorScript = { steps: readonly ReleaseStep[]; made: RotorMade; plan: Pick<RotorPlan, 'surfaces'>; machine: Kit }
 
-/** How it goes, from what each surface needs. */
-export function fateOf(needs: readonly { feature: string; margin: number }[], { runsIn = {} }: Pick<Kit, 'runsIn'>): Fate {
-  const faults = needs.filter((n) => n.margin < -1e-6).map((n) => runsIn[n.feature]?.fault ?? 'rubs')
+/** What one surface needs, and how far it moves: in all, and at any one ring. */
+export type Moved = { feature: string; margin: number; movement: number; ring: number; limit: number }
+
+/** How it goes, from what each surface needs. Where no ring moves too much by itself, whichever is more of it decides: the wobble, or the change in size along the surface. */
+export function fateOf(needs: readonly Moved[], { runsIn = {} }: Pick<Kit, 'runsIn'>): Fate {
+  const faults = needs.filter((n) => n.margin < -1e-6).map((n) => { const it = runsIn[n.feature]; return (n.ring <= n.limit + 1e-6 && n.movement >= 2 * n.ring - 1e-6 ? it?.uneven : undefined) ?? it?.fault ?? 'rubs' })
   return faults.length > 1 ? 'wrecks' : faults[0] ?? 'works'
 }
 
@@ -60,6 +67,7 @@ export function makeRotorFilm({ steps, made, machine, plan: { surfaces } }: Roto
   const last = steps.find((s) => s.kind === 'turn-each')
   if (last?.kind !== 'turn-each') throw new Error('Nothing says how the surfaces of this shaft did')
   const fate = fateOf(last.needs, machine)
+  const checkedTwice = (step: ReleaseStep): step is Check => step.kind === 'indicate' && steps.filter((s) => s.kind === 'indicate' && s.feature === step.feature).length > 1
   const stops: Stop[] = []
   const counts: [number, number][] = [[0, 6]]
   const cuts: [number, boolean][] = [[0, false]]
@@ -85,17 +93,21 @@ export function makeRotorFilm({ steps, made, machine, plan: { surfaces } }: Roto
         if (!surface) throw new Error(`Nothing on this shaft is called ${step.feature ?? 'nothing'}`)
         // The point goes from one end of a surface to the other, with only its own width to spare.
         const on = (share: number) => surface.u[0] + (surface.u[1] - surface.u[0]) * (0.02 + 0.96 * share)
-        const first = on(step.over === 'whole-surface' ? 0 : widest(made[surface.feature] ?? []))
+        const first = on(step.over !== 'any-one-section' ? 0 : widest(made[surface.feature] ?? []))
         // It is high above the shaft while it goes from one surface to the next.
         if (!probing) { jump('at', t, first); go('probe', t, 0.8, 0) } else go('at', t, 0.7, first)
         checks.push([t, step])
         probing = true
         go('raised', t + 0.8, 0.45, 0)
-        if (step.over === 'whole-surface') {
-          go('at', t + 1.3, 2.8, on(1))
-          spin(t + 1.3, 2.8, 3)
-          go('raised', t + 4.2, 0.45, 1)
-          t += 4.75
+        if (step.over !== 'any-one-section') {
+          // Runout is read for a whole turn at both ends, where it can be the most. The shape by itself is read along the surface, which stands still for that.
+          const [ends, along] = step.over === 'whole-surface' ? [1, 2] : [0, 2.8]
+          if (ends) spin(t + 1.3, ends, 1)
+          go('at', t + 1.3 + ends, along, on(1))
+          if (ends) { spin(t + 1.3 + ends, along, 2); spin(t + 1.3 + ends + along, ends, 1) }
+          const over = t + 1.4 + 2 * ends + along
+          go('raised', over, 0.45, 1)
+          t = over + 0.55
         } else {
           spin(t + 1.3, 1.5, 1)
           go('raised', t + 2.9, 0.45, 1)
@@ -152,7 +164,7 @@ export function makeRotorFilm({ steps, made, machine, plan: { surfaces } }: Roto
       default:
         throw new Error(`A shaft with several surfaces has no "${step.kind}"`)
     }
-    stops.push({ at: t, label: step.kind === 'work' ? `In the ${machine.name}` : labelOf(step), step })
+    stops.push({ at: t, label: step.kind === 'work' ? `In the ${machine.name}` : checkedTwice(step) ? PART_OF[step.over](step.feature ?? '') : labelOf(step), step })
   }
 
   return {

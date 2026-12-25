@@ -1,4 +1,4 @@
-import { controlsOn, indicatorMovement, type Part, type ReleaseStep, requireFeature, runoutFrames, turnedHold, type Verdict } from '../../engine'
+import { controlsOn, indicatorMovement, type Part, readingFor, type ReleaseStep, requireFeature, turnedFrames, turnedHold, type Verdict } from '../../engine'
 import { formatMm } from '../../drawing/format'
 import type { Names } from '../../puzzle/load'
 import { shaftParts } from '../../stage/shaft-example'
@@ -18,17 +18,21 @@ export function shaftNotes(part: Part, feature: string, view: ShaftView = 'surfa
 /** What the player's own frames do to one surface that turns. */
 export function surfaceNotes(part: Part, feature: string): Note[] {
   const both = part.seating[0] ?? ''
-  const { ring, whole, free } = turnedHold(part, feature)
+  const { ring, whole, form, free } = turnedHold(part, feature)
   const limits = requireFeature(part, feature, 'turned').size
-  const taper = formatMm((limits.max - limits.min) / 2)
+  const taper = formatMm(Math.min((limits.max - limits.min) / 2, form ?? Infinity))
   if (ring === undefined && whole === undefined) {
+    if (form !== undefined) return [
+      { head: `Even within ${formatMm(form)}`, body: `The surface has to fit between two sleeves around one axis, with ${formatMm(form)} between them. They go wherever the surface goes.`, about: 'zone' },
+      { head: 'Held to nothing', body: `Its shape is good by itself. Nothing says that it has to turn about ${both}.`, about: 'loose' },
+    ]
     return [controlsOn(part, feature).length
       ? { head: 'Nothing to check', body: 'Nobody can measure this frame as the shaft turns, so it holds nothing here.', about: 'loose' }
       : { head: 'Loose surface', body: 'Only its size is controlled, so it can wobble as far as it likes when the shaft turns.', about: 'loose' }]
   }
   const zone: Note = whole !== undefined
     ? { head: `Moves ${formatMm(whole)} at most`, body: `The whole surface stays between two round sleeves. Wobble and taper share that space.${ring !== undefined && ring < whole ? ` One ring by itself may move ${formatMm(ring)}.` : ''}`, about: 'zone' }
-    : { head: `Each ring moves ${formatMm(ring ?? 0)}`, body: `Every ring has a space of its own, so the radius may still taper by ${taper}.`, about: 'zone' }
+    : { head: `Each ring moves ${formatMm(ring ?? 0)}`, body: `Every ring has a space of its own, so the radius may still taper by ${taper}.${form !== undefined ? ' The cylindricity frame allows no more than that.' : ''}`, about: 'zone' }
   return [zone, free.length
     ? { head: 'Held to nothing', body: 'With no datum there is no axis to turn about, so the surface can sit anywhere.', about: 'loose' }
     : { head: `Turns about ${both}`, body: 'Both journals together make this axis.', about: 'held' }]
@@ -54,8 +58,8 @@ export function shaftVerdict(verdict: Verdict, drawing: Part, feature: string, {
     }
   }
   if (outcome === 'wasteful') {
-    const broken = rejected?.kind === 'turned' ? runoutFrames(drawing, feature).flatMap(({ kind, value }) => {
-      const reading = indicatorMovement(rejected.sections, kind === 'circular' ? 'any-one-section' : 'whole-surface')
+    const broken = rejected?.kind === 'turned' ? turnedFrames(drawing, feature).flatMap(({ kind, value }) => {
+      const reading = readingFor(kind, rejected.sections)
       return reading > value + 5e-4 ? [{ kind, value, reading }] : []
     })[0] : undefined
     const own = rejected?.kind === 'turned' ? indicatorMovement(rejected.sections, over) : 0
@@ -83,7 +87,9 @@ export function shaftVerdict(verdict: Verdict, drawing: Part, feature: string, {
 export function shaftStepWords(step: ReleaseStep, { part, mate }: Names): string {
   switch (step.kind) {
     case 'seat': return `The ${part} settles in its bearings, which find the axis ${step.datum}. That stops ${6 - step.left} of its 6 movements, and it can still turn.`
-    case 'indicate': return step.over === 'whole-surface'
+    case 'indicate': return step.over === 'itself'
+      ? `Checked to your drawing. Turned about its own axis, the whole surface is even within ${mm(step.reading)}. You allow ${mm(step.allowed)}.`
+      : step.over === 'whole-surface'
       ? `Checked to your drawing. The indicator travels along the whole surface and moves ${mm(step.reading)}. You allow ${mm(step.allowed)}.`
       : `Checked to your drawing. The indicator starts again at each ring and moves ${mm(step.reading)}. You allow ${mm(step.allowed)}.`
     case 'turn': return `Now it turns against the ${mate}. Its surface moves ${mm(step.movement)}, and ${mm(step.limit)} is allowed.`

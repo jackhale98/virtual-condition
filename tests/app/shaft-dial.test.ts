@@ -11,7 +11,7 @@ import type { Answer } from '../../src/puzzle/schema'
 import type { ShaftLook } from '../../src/stage/shaft-scenery'
 
 const load = (path: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../${path}.yaml`), 'utf8'))
-const [wiped, sealed] = [load('../puzzles/p15-wiped-roller/puzzle'), load('fixtures/seal-line')]
+const [wiped, sealed] = [load('fixtures/wiped-roller'), load('fixtures/seal-line')]
 const axis = (value: number) => ({ value, datums: [{ letter: 'A-B' }] })
 
 /** Builds one moment as the stage would, then measures from the point of the dial straight down to the roller as it is drawn. */

@@ -241,6 +241,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   )
   // Beside a single tool there is room for the count, which leaves the drawing more height.
   const besideTool = tools.length === 1
+  const remove = current && <button type="button" className="tool plain" onClick={() => { edit({ type: 'remove', frame: current }) }}>Remove</button>
+  // Beside the drawing three tools take a whole row, so the button goes beside the frame.
+  const besideFrame = arrangement === 'wide' && tools.length > 2
   const editor = (
     <div className="panel">
       {arrangement !== 'wide' && help}
@@ -263,7 +266,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           </button>
         ))}
         {besideTool && count}
-        {current && <button type="button" className="tool plain" onClick={() => { edit({ type: 'remove', frame: current }) }}>Remove</button>}
+        {!besideFrame && remove}
       </div>}
       <div className="editor-row">
         {!besideTool && count}
@@ -272,6 +275,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           : current && frame
           ? <FrameEditor name={current} frame={frame} letters={letters} send={edit} onRead={readPage} heights={heights} agreed={agreed} />
           : <span className="frame-empty">No frame yet</span>}
+        {!agreed && besideFrame && remove}
       </div>
     </div>
   )

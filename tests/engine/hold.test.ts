@@ -69,7 +69,7 @@ describe('what holds an edge', () => {
 
 const loose = ['x', 'y', 'u', 'v'] as const
 const runout = (kind: 'circular-runout' | 'total-runout', value: number, ...letters: string[]) => frame(kind, { value, datums: datums(...letters) })
-const surfaces: [string, Control[], ReturnType<typeof turnedHold>][] = [
+const surfaces: [string, Control[], Omit<ReturnType<typeof turnedHold>, 'form'>][] = [
   ['nothing on the drawing', [], { ring: undefined, whole: undefined, free: [...loose] }],
   ['total runout to A-B', [runout('total-runout', 0.05, 'A-B')], { ring: undefined, whole: 0.05, free: [] }],
   ['circular runout to A-B', [runout('circular-runout', 0.05, 'A-B')], { ring: 0.05, whole: undefined, free: [] }],
@@ -82,12 +82,30 @@ const surfaces: [string, Control[], ReturnType<typeof turnedHold>][] = [
 
 describe('what holds a surface that turns', () => {
   it.each(surfaces)('%s', (_name, controls, expected) => {
-    expect(turnedHold(shaft(controls), 'tested')).toEqual(expected)
+    expect(turnedHold(shaft(controls), 'tested')).toEqual({ form: undefined, ...expected })
   })
 
   it.each(surfaces)('agrees with the drawing check: %s', (_name, controls, { ring, whole, free }) => {
     const hits = checkDrawing(shaft(controls))
     if ((ring !== undefined || whole !== undefined) && !free.length) expect(hits).toEqual([])
     else expect(hits).not.toEqual([])
+  })
+
+  const itself = frame('cylindricity', { attach: 'surface', diameter: false, datums: [], value: 0.02 })
+  it('cylindricity holds its shape, and ties it to nothing', () => {
+    expect(turnedHold(shaft([itself]), 'tested')).toEqual({ ring: undefined, whole: undefined, form: 0.02, free: [...loose] })
+    expect(checkDrawing(shaft([itself])).map((h) => h.rule)).toEqual(['uncontrolled'])
+    expect(turnedHold(shaft([itself, runout('circular-runout', 0.05, 'A-B')]), 'tested')).toEqual({ ring: 0.05, whole: undefined, form: 0.02, free: [] })
+    expect(checkDrawing(shaft([itself, runout('circular-runout', 0.05, 'A-B')]))).toEqual([])
+  })
+
+  it.each([
+    ['a datum', { datums: datums('A-B') }, 'form-no-datums'],
+    ['a diameter symbol', { diameter: true }, 'no-diameter-symbol'],
+    ['a modifier', { modifier: 'M' }, 'modifier-needs-size'],
+    ['a modifier on the size dimension', { modifier: 'M', attach: 'size' }, 'judged-yet'],
+  ] as const)('cylindricity takes no %s', (_name, wrong, rule) => {
+    const own = frame('cylindricity', { attach: 'surface', diameter: false, datums: [], value: 0.02, ...wrong } as Parameters<typeof frame>[1])
+    expect(checkDrawing(shaft([own, runout('total-runout', 0.05, 'A-B')])).map((h) => h.rule)).toContain(rule)
   })
 })

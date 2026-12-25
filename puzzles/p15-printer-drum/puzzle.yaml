@@ -1,0 +1,54 @@
+id: p15-printer-drum
+title: Laser printer drum
+standard: ASME-Y14.5-2018
+teaches: [total-runout, cylindricity, taper]
+brief: Customers return pages with a dark band at every turn of the drum, or one pale side. Stop both, without scrapping good drums.
+
+parts:
+  drum-unit:
+    use: stepped-shaft
+    profile: 0.4
+    journals: { size: [9.98, 10], long: 12, runout: 0.01 }
+    # The flanges at its ends hold the drum on the journals.
+    steps:
+      - { across: 27, long: 8 }
+      - { called: drum, size: [29.9, 30], long: 230 }
+      - { across: 27, long: 8 }
+
+player:
+  part: drum-unit
+  feature: drum
+  tools: [circular-runout, cylindricity, total-runout]
+
+# The gap may change by 0.05 in all. The developer roller takes 0.01 of that, so 0.04 is left for the drum.
+must_hold:
+  - max_fim: { part: drum-unit, feature: drum, over: whole-surface, limit: 0.04 }
+machine: { use: laser-printer, roller: 0.01 }
+
+# Simulated drums used for the score. They wobble about as much as they taper.
+# An assumption for the game, not real process data. One standard deviation, in mm.
+batch: { kind: turned, seed: 15, size: [29.92, 29.98], eccentric_spread: 0.006, taper_spread: 0.02 }
+
+reference: { total-runout: { value: 0.04, datums: [A-B] } }
+
+expect:
+  # All of what the page allows, with nothing left for the developer roller.
+  - { answer: { total-runout: { value: 0.05, datums: [A-B] } }, outcome: jams, margin: -0.01 }
+  # The bands are gone. The size limits still let one end be 0.05 thinner on radius, so the pale side stays.
+  - { answer: { circular-runout: { value: 0.04, datums: [A-B] } }, outcome: jams, margin: -0.05 }
+  - { answer: { circular-runout: { value: 0.01, datums: [A-B] } }, outcome: jams, margin: -0.02 }
+  # A perfect cylinder can still turn about the wrong axis.
+  - { answer: { cylindricity: { value: 0.04, datums: [] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { cylindricity: { value: 0.04, datums: [A-B] } }, outcome: sent-back, rule: form-no-datums }
+  # Each frame stops one of the two, but wobble and taper add up.
+  - { answer: { circular-runout: { value: 0.04, datums: [A-B] }, cylindricity: { value: 0.04, datums: [] } }, outcome: jams, margin: -0.04 }
+  # Safe, because the two add up to what is allowed. It scraps drums that use more of one and less of the other.
+  - { answer: { circular-runout: { value: 0.02, datums: [A-B] }, cylindricity: { value: 0.02, datums: [] } }, outcome: wasteful, margin: 0 }
+  - { answer: { total-runout: { value: 0.03, datums: [A-B] } }, outcome: wasteful, margin: 0.01 }
+  - { answer: { total-runout: { value: 0.04, datums: [] } }, outcome: sent-back, rule: runout-needs-axis }
+  - { answer: {}, outcome: sent-back, rule: uncontrolled }
+
+hints:
+  - Look at the page in front of the drum while you move the rules. What does a wobble print, and what does a taper print?
+  - A band comes from the drum turning off its axis. A pale side comes from a drum that is thinner at one end. Does your control stop both?
+  - The sheet of the printer says how much the gap may change in all. The drum does not get all of that.

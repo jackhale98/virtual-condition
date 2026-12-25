@@ -154,6 +154,11 @@ a { color: inherit; }
 .entry [aria-invalid='true'] { color: var(--red); }
 .count-group { display: flex; align-items: center; gap: 10px; }
 .tools .count-group { margin-left: 8px; }
+/* On a low screen three of them stand in one row, which leaves the other one to the drawing. */
+@media (max-height: 699px) {
+  .wide .tools:has(> .tool:nth-child(3):not(.plain)) { gap: 5px; }
+  .wide .tools:has(> .tool:nth-child(3):not(.plain)) .tool { padding: 0 6px 0 4px; gap: 4px; font-size: 0.92rem; }
+}
 .count-label { font-size: 1rem; color: var(--pencil); }
 .count { width: 62px; height: 52px; font-size: 1.5rem; border: 2px solid var(--blue); border-radius: 5px; overflow: visible; }
 .count input, .readout input { border-radius: 3px; }
@@ -287,10 +292,14 @@ a { color: inherit; }
 .tag.folds h3 button::after { content: ''; position: absolute; inset: 0; }
 .tag.folds p { margin-top: 0; font-size: 0.97rem; }
 .reset { position: absolute; right: 18px; top: 18px; }
+/* Where the lens is at the top. */
+.reset.low { top: auto; bottom: 18px; }
 .flag { position: absolute; left: -13px; top: -34px; width: 26px; height: 26px; display: grid; place-items: center; background: var(--tag); border: 1.8px solid var(--ink); font: 400 1.1rem/1 var(--drawn); pointer-events: none; z-index: 1; }
 .flag::after { content: ''; position: absolute; left: 11px; top: 25px; width: 1.8px; height: 9px; background: var(--ink); }
 .slip-note { position: absolute; right: 24px; bottom: 90px; width: 300px; padding: 16px; background: var(--tag); }
 .lens { position: absolute; pointer-events: none; }
+/* It waits somewhere else when there is something under it to see. */
+.lens.rests { transition: left 0.5s ease, top 0.5s ease; }
 .lens button { pointer-events: auto; display: block; border-radius: 50%; cursor: grab; touch-action: none; }
 .lens button:active { cursor: grabbing; }
 .lens svg { display: block; overflow: visible; position: relative; }

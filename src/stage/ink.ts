@@ -44,6 +44,46 @@ export function wash(color: THREE.ColorRepresentation, options: { finish?: Finis
   })
 }
 
+/** Paper with ink on it in small dots, larger where it is darker. `print` says how dark each of them is. */
+export function halftone(paper: THREE.ColorRepresentation, ink: THREE.ColorRepresentation): { material: THREE.ShaderMaterial; print: (page: { across: number; down: number; tones: Float32Array }) => void } {
+  const flat = (color: THREE.ColorRepresentation) => new THREE.Color().setStyle(new THREE.Color(color).getStyle(), THREE.LinearSRGBColorSpace)
+  const uniforms = { paper: { value: flat(paper) }, ink: { value: flat(ink) }, info: { value: new THREE.Vector2(nextNumber() / 255, FINISH.solid) }, tones: { value: null as THREE.DataTexture | null }, dots: { value: new THREE.Vector2(1, 1) } }
+  const material = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    side: THREE.DoubleSide,
+    uniforms,
+    vertexShader: `
+      out vec3 facing; out vec2 spot;
+      void main() { facing = normalMatrix * normal; spot = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      precision highp float; in vec3 facing; in vec2 spot;
+      uniform vec3 paper; uniform vec3 ink; uniform vec2 info; uniform vec2 dots; uniform sampler2D tones;
+      layout(location = 0) out vec4 paint; layout(location = 1) out vec4 shape;
+      void main() {
+        vec3 n = normalize(facing); if (n.z < 0.0) n = -n;
+        vec2 at = spot * dots;
+        // Every second row is half a dot to the side.
+        at.x += 0.5 * mod(floor(at.y), 2.0);
+        vec2 cell = floor(at);
+        float tone = texture(tones, vec2(clamp((cell.x + 0.25) / dots.x, 0.0, 0.9999), (cell.y + 0.5) / dots.y)).r;
+        float edge = length(fract(at) - 0.5) - sqrt(tone / 3.1416);
+        float soft = max(1e-4, length(fwidth(at)) * 0.6);
+        paint = vec4(mix(ink, paper, tone < 0.004 ? 1.0 : smoothstep(-soft, soft, edge)), 1.0);
+        shape = vec4(n.xy * 0.5 + 0.5, info);
+      }`,
+  })
+  return {
+    material,
+    print({ across, down, tones }) {
+      uniforms.tones.value?.dispose()
+      const texture = new THREE.DataTexture(tones, across, down, THREE.RedFormat, THREE.FloatType)
+      texture.needsUpdate = true
+      uniforms.tones.value = texture
+      uniforms.dots.value.set(across, down)
+    },
+  }
+}
+
 /** `line` inks the edges of a zone, so that its shape can be seen through its flat tint. */
 export type Tint = 'zone' | 'line' | 'clash'
 

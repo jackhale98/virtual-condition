@@ -1,10 +1,11 @@
-import { controlsOn, firstSegment, type Part, requireFeature, type Vec2 } from '../../engine'
+import { controlsOn, firstSegment, type Part, requireFeature, type Section, type TurnedHold, turnedHold, type Vec2 } from '../../engine'
 import { LEFT } from '../../parts/shafts'
 import { needleAt } from '../../stage/needle'
 import { STAND } from '../../stage/rotor-film'
+import type { PageNow } from '../../stage/page'
 import type { RotorLook } from '../../stage/rotor-scenery'
 import { rotorFactor, type RotorPlan, type RotorShape, rotorShape, type RotorSurface } from '../../stage/rotor-shape'
-import { type ExampleShaft, exampleShaft, lengthOf, LOOSE, shaftDrift } from '../../stage/shaft-example'
+import { type ExampleShaft, exampleShaft, lengthOf, LOOSE, shaftDrift, spacesOf } from '../../stage/shaft-example'
 import { extremes, type Piece, type Ring, sectionAt, topOf, turned } from '../../stage/shaft-shape'
 import { partFactor } from './shaft-live'
 import type { Chosen } from './types'
@@ -14,7 +15,7 @@ export const [JOURNALS, REST] = ['journals', 'rest'] as const
 /** Each surface has rules of its own, so each has its own keys. */
 export const keyOf = (of: 'size' | 'off' | 'taper', feature: string) => `${of} ${feature}`
 
-/** Where the indicator stands, as a share of the way along a surface, and how far below the size of a surface its point hangs. */
+/** Where the indicator stands, as a share of the way along a surface, and how far below the size of a surface its point hangs. On a drum that takes the whole width it stands in the middle, clear of the tags. */
 const [PROBE, HANG] = [0.25, 7] as const
 const STATIONS = [0, 0.25, 0.5, 0.75, 1]
 /** How far an end wanders when nothing ties the surface to an axis, in mm on the stage. */
@@ -45,7 +46,7 @@ export function viewFactor(part: Part, plan: RotorPlan, view: string): number {
   if (view === JOURNALS) { const { size, runout } = journalsOf(part); return partFactor(runout + (size.max - size.min) / 2) }
   if (view === REST) return partFactor(plan.general)
   const { size } = requireFeature(part, view, 'turned')
-  const { ring, whole } = exampleShaft(part, view, { size: size.max, off: 0, taper: 0 }).hold
+  const { ring, whole } = turnedHold(part, view)
   return rotorFactor((whole ?? ring ?? LOOSE) + (size.max - size.min) / 2)
 }
 
@@ -66,6 +67,16 @@ export type RotorLive = {
   look: RotorLook
 }
 
+/** Where the page of a printer lies while the player edits, in front of the shaft: how far away its back edge is, and how much of it there is room for. */
+const PAGE = { back: -30, long: 118, high: 0.7 } as const
+
+/** What a drum like this prints. Where nothing ties it to an axis, it is wherever it wandered to at the start. */
+function pageOf(surface: RotorSurface, sections: readonly Section[], hold: TurnedHold, factor: number): PageNow {
+  const off = shaftDrift(hold, WANDER, 0)
+  const own = sections.map(({ size, offset }, i): Section => ({ size, offset: [offset[0] + (off[i ? 1 : 0][0]) / factor, offset[1] + (off[i ? 1 : 0][1]) / factor] }))
+  return { path: [[PAGE.back, PAGE.high], [PAGE.back - PAGE.long, PAGE.high]], fed: PAGE.long, aside: 0, print: { sections: own, limit: surface.limit, u: surface.u } }
+}
+
 const STILL: Omit<RotorLook, 'pieces' | 'height'> = { turn: 0, aside: 0, tip: 0, stand: { aside: 0 }, crate: { aside: -1 }, mark: 0, zones: [], bands: [], short: [], ends: [], cut: false, wide: 0, view: 0 }
 
 /** The example shaft where the stage should draw it. Errors are only drawn in the view that says what they are. */
@@ -76,24 +87,19 @@ export function readRotorLive(part: Part, made: Chosen, view: string, plan: Roto
   if (surface) {
     const example = exampleOf(part, view, made)
     const { hold, sections, movement } = example
+    const stand = surface.touch === 'roller' ? 0.5 : PROBE
     const off = shaftDrift(hold, WANDER, phase)
     const rings = STATIONS.map((share) => shape.ring(surface, sections, share, phase, off))
     const allowed = hold.whole ?? hold.ring
     const { high, low } = extremes(sections)
-    // The space goes with the surface where nothing ties it to the axis.
-    const spaces = STATIONS.map((share): Ring | undefined => {
-      if (allowed === undefined) return undefined
-      const middle = hold.whole !== undefined ? (high + low) / 2 : sectionAt(sections, share).size / 2
-      const center = turned(([0, 1] as const).map((k) => off[0][k] * (1 - share) + off[1][k] * share) as [number, number], phase)
-      return { u: shape.along(surface, share), inner: shape.reach(surface, middle - allowed / 2), outer: shape.reach(surface, middle + allowed / 2), center }
-    })
-    const zeroed = hold.whole !== undefined ? (high + low) / 2 - hold.whole / 2 : sectionAt(sections, PROBE).size / 2 - (hold.ring ?? LOOSE) / 2
+    const { runout, form } = spacesOf(example, { factor, reach: (actual) => shape.reach(surface, actual), along: (share) => shape.along(surface, share) }, off, phase, STATIONS)
+    const zeroed = hold.whole !== undefined ? (high + low) / 2 - hold.whole / 2 : sectionAt(sections, stand).size / 2 - (hold.ring ?? LOOSE) / 2
     return {
-      rings: [0, 2, 4].map((i) => ({ u: shape.along(surface, STATIONS[i] ?? 0), body: rings[i] as { radius: number; center: Vec2 }, zone: spaces[i], moves: movement, free: allowed === undefined || hold.free.length > 0 })),
+      rings: [0, 2, 4].map((i) => ({ u: shape.along(surface, STATIONS[i] ?? 0), body: rings[i] as { radius: number; center: Vec2 }, zone: (runout ?? form)?.rings[i], moves: movement, free: allowed === undefined || hold.free.length > 0 })),
       look: {
-        ...STILL, pieces: shape.pieces({ [view]: sections }, { [view]: off }), turn: phase, height: STAND,
-        probe: probeOn(shape, surface, shape.along(surface, PROBE), topOf(shape.ring(surface, sections, PROBE, phase, off)), { raised: 0, aside: 0, zero: zeroed, allowed }),
-        zones: allowed === undefined ? [] : [{ rings: spaces.filter((s) => s !== undefined), joined: hold.whole !== undefined }],
+        ...STILL, pieces: shape.pieces({ [view]: sections }, { [view]: off }), turn: phase, height: STAND, page: plan.machine.prints && pageOf(surface, sections, hold, factor),
+        probe: probeOn(shape, surface, shape.along(surface, stand), topOf(shape.ring(surface, sections, stand, phase, off)), { raised: 0, aside: 0, zero: zeroed, allowed }),
+        zones: [runout, form].filter((s) => s !== undefined),
       },
     }
   }

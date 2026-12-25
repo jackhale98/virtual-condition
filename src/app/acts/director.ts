@@ -28,6 +28,8 @@ export type Moment<L> = {
   spots?: readonly Spot[] | undefined
   /** What the lens looks at instead, if this view is not about the player's own feature. */
   close?: readonly CloseUp[] | undefined
+  /** Whether something lies at the bottom of the picture that should be seen. The lens then waits at the top, and the lower tag shows only its head. */
+  low?: boolean | undefined
   /** Where the string of a tag is tied. */
   tie: (note: Note, project: Project) => Point3 | undefined
   /** Datum letters that stand on the bench. */

@@ -69,7 +69,7 @@ describe('a sweep of quotes', () => {
 })
 
 describe('the calculation in the packet', () => {
-  it.each(['p04-aileron-hinge', 'p05-survey-laser', 'p08-dowel-cover', 'p12-fuel-rail', 'p13-flush-edge', 'p14-never-proud', 'p15-wiped-roller', 'p16-feed-pump', 'p17-battery-module', 'p18-turbocharger'])('ends with the margin the judge gives: %s', (id) => {
+  it.each(['p04-aileron-hinge', 'p05-survey-laser', 'p08-dowel-cover', 'p12-fuel-rail', 'p13-flush-edge', 'p14-never-proud', 'p15-printer-drum', 'p16-feed-pump', 'p17-battery-module', 'p18-turbocharger'])('ends with the margin the judge gives: %s', (id) => {
     const puzzle = load(id)
     const judge = createJudge(puzzle.problem)
     for (const answer of [puzzle.reference, ...puzzle.expect.map((e) => e.answer)]) {
@@ -84,7 +84,7 @@ describe('the calculation in the packet', () => {
   it('says which surface each part of it is about, where there are several', () => {
     const asks = (id: string) => { const puzzle = load(id); return explain(puzzle.problem, answerToPart(puzzle, puzzle.reference)).map((c) => c.asks) }
     expect(asks('p16-feed-pump')).toEqual(['The seal seat may move 0.05 at most, at any one ring.', 'The drum may move 0.08 at most, over its whole length.'])
-    expect(asks('p15-wiped-roller')).toEqual(['The surface may move 0.05 at most, over its whole length.'])
+    expect(asks('p15-printer-drum')).toEqual(['The surface may move 0.04 at most, over its whole length.'])
   })
 
   it('shows its working', () => {

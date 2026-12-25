@@ -150,7 +150,7 @@ export const page = z.strictObject({
   title: z.string().min(1).max(40),
   order: z.number().int().positive(),
   symbol: z.union([
-    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'parallelism', 'straightness', 'flatness', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'concentricity']) }),
+    z.strictObject({ characteristic: z.enum(['position', 'perpendicularity', 'parallelism', 'straightness', 'flatness', 'profile-of-a-surface', 'circular-runout', 'total-runout', 'cylindricity', 'concentricity']) }),
     z.strictObject({ modifier: z.enum(['M', 'L', 'U', 'P']) }),
     z.strictObject({ text: z.string().max(4) }),
   ]),

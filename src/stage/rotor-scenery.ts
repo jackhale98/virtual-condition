@@ -8,11 +8,12 @@ import { KitProps } from './machines/kit-props'
 import type { Probe } from './needle'
 import { STAND } from './rotor-film'
 import type { Against, RotorPlan } from './rotor-shape'
+import { Page, type PageNow } from './page'
 import { type Paint, PartMesh, type Scenery, slideAside } from './scenery'
 import { type Piece, type Ring, turned } from './shaft-shape'
 import { type Cut, shaft, sheets, tube, wires } from './solids'
 import { type Bed, bearing, circle, loop, type P3, paintSeat, paintSpace, pointOn } from './turning'
-import { AWAY, RIGHT } from './view'
+import { AWAY, onBench, RIGHT } from './view'
 
 /** Everything here is as drawn. Distances are from the axis, and `u` runs along it from the middle of the shaft. */
 export type RotorLook = {
@@ -30,10 +31,12 @@ export type RotorLook = {
   probe?: { at: Probe; body: number } | undefined
   /** Left out where nothing is made. `lips` has where each lip touches, by the surface it runs on. */
   machine?: { aside: number; start: number; run: number; fate: Parameters<Kit['moves']>[0]['fate']; lips: Readonly<Record<string, number>> } | undefined
+  /** What it prints, if its machine is a printer. */
+  page?: PageNow | undefined
   /** The space that a surface has, around the shaft. */
   zones: readonly { rings: readonly Ring[]; joined: boolean }[]
   /** The same on the cut face, and where a surface falls short of it. */
-  bands: readonly ({ u: readonly [number, number] } & Against)[]
+  bands: readonly ({ u: readonly [number, number]; /** Only above the axis, where what it runs against is. */ above?: boolean } & Against)[]
   short: readonly { u: readonly [number, number]; from: readonly [number, number]; to: readonly [number, number] }[]
   /** The limits of an end face, for lengths. */
   ends: readonly { u: number; radius: number }[]
@@ -59,6 +62,7 @@ export class RotorScenery implements Scenery<RotorLook> {
   private readonly chalk = new THREE.Mesh(new THREE.BufferGeometry(), wash('#fffdf6'))
   private readonly lips: { feature: string; u: number; opening: number; mesh: PartMesh }[]
   private readonly machine: KitProps
+  private readonly page: Page | undefined
   private readonly ends: readonly [Vec2, Vec2]
   private readonly journal: number
   private chalked = ''
@@ -75,14 +79,17 @@ export class RotorScenery implements Scenery<RotorLook> {
     this.shaft.group.add(this.chalk)
     this.machine = new KitProps(machine)
     this.lips = surfaces.filter((s) => s.touch === 'lip').map(({ feature, u, opening }) => ({ feature, u: (u[0] + u[1]) / 2, opening, mesh: new PartMesh(machine.runsIn?.[feature]?.color ?? '#4b3a33', 204) }))
+    this.page = machine.prints && new Page(machine.prints, onBench)
     this.crate.scale.setScalar(1.16)
-    this.objects = [this.shaft.group, this.stand, this.crate, this.machine.group, ...this.lips.map((l) => l.mesh.group), this.indicator.group]
+    this.objects = [this.shaft.group, this.stand, this.crate, this.machine.group, ...this.lips.map((l) => l.mesh.group), ...(this.page ? [this.page.group] : []), this.indicator.group]
     this.room = this.roomFor(0)
   }
 
   private roomFor(wide: number) {
     const mix = (near: number, far: number) => near + (far - near) * wide
     const { room, holds } = this.plan.machine
+    // A page comes out toward the viewer, so there has to be room under the shaft for it.
+    if (this.page) return { width: mix(holds.long + 34, room.wide), height: mix(172, 168), middle: mix(18, 22), cutMiddle: mix(36, 46) }
     return { width: mix(holds.long + 34, room.wide), height: mix(150, 124 + room.deep * 0.5), middle: mix(48, 52), cutMiddle: mix(36, 50) }
   }
 
@@ -126,12 +133,15 @@ export class RotorScenery implements Scenery<RotorLook> {
       slideAside(mesh.group, -now.aside, foot + lift)
     }
 
+    // It lies in front of the plane that everything is cut open at.
+    this.page?.show(cut ? undefined : look.page)
+
     for (const zone of zones) paintSpace(BED, zone, height, paint)
     // A hair in front of the cut face, or of the plane through the axis.
     const flat = (u: readonly [number, number], from: readonly [number, number], to: readonly [number, number], out: number) => [point(u[0], out, height + from[0]), point(u[1], out, height + from[1]), point(u[1], out, height + to[1]), point(u[0], out, height + to[0])] as const
     if (bands.length) {
-      paint(sheets(bands.flatMap(({ u, inner, edge }) => [1, -1].map((way) => flat(u, [way * inner, way * inner], [way * edge, way * edge], 0.25)))))
-      paint(wires(bands.flatMap(({ u, inner, edge }) => [1, -1].flatMap((way) => [inner, edge].map((r) => [point(u[0], 0.3, height + way * r), point(u[1], 0.3, height + way * r)] as const))), 0.45), 'line')
+      paint(sheets(bands.flatMap(({ u, inner, edge, above }) => (above ? [1] : [1, -1]).map((way) => flat(u, [way * inner, way * inner], [way * edge, way * edge], 0.25)))))
+      paint(wires(bands.flatMap(({ u, inner, edge, above }) => (above ? [1] : [1, -1]).flatMap((way) => [inner, edge].map((r) => [point(u[0], 0.3, height + way * r), point(u[1], 0.3, height + way * r)] as const))), 0.45), 'line')
     }
     if (short.length) paint(sheets(short.map(({ u, from, to }) => flat(u, from, to, 0.4))), 'clash')
     if (ends.length) paint(wires(ends.flatMap(({ u, radius }) => loop(BED, u, circle({ center: [0, 0] }, radius), height)), 0.9), 'line')

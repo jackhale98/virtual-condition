@@ -43,11 +43,25 @@ export type Cased = { moves: string; axis: number; casing: Casing; color: string
  */
 export type Flat = { moves: string; outline: readonly Vec2[]; v: number; color: string }
 
+/** A sheet of paper that comes out of the machine, with what the player's part prints on it. */
+export type Printed = {
+  /** The way that it goes, away from the viewer and up, from where it is printed to where its front edge stops. */
+  path: readonly Vec2[]
+  /** How wide and how long the sheet is, and what stays white around the print. */
+  sheet: { wide: number; long: number; margin: number }
+  /** How much paper goes past in one turn, and how far the part has turned when the front edge gets to where it is printed. */
+  round: number
+  begins: number
+  paper: string
+  ink: string
+}
+
 /**
  * How it turns out: it works, the part does not go in, it goes in but not all the way to its seat, there is too much room, it
- * shakes, something gets out past the part, the part rubs, or both of these last two.
+ * shakes, something gets out past the part, the part rubs, or both of these last two. A printer can print a band at every
+ * turn, or get pale toward one side.
  */
-export const FATES = ['works', 'tight', 'stuck', 'loose', 'shakes', 'leaks', 'rubs', 'wrecks'] as const
+export const FATES = ['works', 'tight', 'stuck', 'loose', 'shakes', 'leaks', 'rubs', 'wrecks', 'bands', 'pale'] as const
 export type Fate = (typeof FATES)[number]
 
 /** `start` is what happens before the part moves, and `run` what happens once it has. Both from 0 to 1. */
@@ -87,6 +101,8 @@ export type Moves = {
   turn?: number
   /** How far all of it has jumped up, such as on a bad road. */
   jolt?: number
+  /** How far the front edge of the paper has come out, as drawn, for a machine that prints. */
+  fed?: number
 }
 
 export type KitSheet = {
@@ -117,11 +133,14 @@ export type Kit = {
   turned?: readonly Turned[]
   cased?: readonly Cased[]
   /**
-   * For a shaft: what each of the player's surfaces runs in, by its name. A lip touches it at one ring, and a sleeve goes
-   * around all of it. `opening` is the radius, as drawn, of the sleeve or of what holds the lip, `called` finishes "against
-   * the", and `fault` is what happens if that surface moves too much. Where more than one does, the machine `wrecks`.
+   * For a shaft: what each of the player's surfaces runs in, by its name. A lip touches it at one ring, a sleeve goes
+   * around all of it, and a roller is above all of it. `opening` is the radius, as drawn, of the sleeve or of what holds the
+   * lip, or how far the roller is from the axis. `called` finishes "against the", and `fault` is what happens if that surface
+   * moves too much. `uneven` is what happens instead if no ring of it does, and it is mostly its size that changes along it.
+   * Where more than one surface moves too much, the machine `wrecks`.
    */
-  runsIn?: Readonly<Record<string, { touch: 'lip' | 'sleeve'; opening: number; called: string; color: string; fault: Fate }>>
+  runsIn?: Readonly<Record<string, { touch: 'lip' | 'sleeve' | 'roller'; opening: number; called: string; color: string; fault: Fate; uneven?: Fate }>>
+  prints?: Printed
   flats?: readonly Flat[]
   /** What each group turns about, where that is not the axis of the player's part. */
   about?: Readonly<Record<string, Vec2>>
@@ -154,6 +173,8 @@ export type Kit = {
   moves: (now: Now) => Moves
   /** For each way it can turn out: the head of the shop's note, and one line for under the picture. */
   says: Readonly<Partial<Record<Fate, { title: string; line: string }>>>
+  /** The head of the note where all is well with the machine and good parts were scrapped, if the usual one doesn't suit it. */
+  wasteful?: string
   sheet: KitSheet
 }
 

@@ -72,7 +72,7 @@ const madeAs = ({ worst }: Verdict): FeatureState | undefined => (worst?.type ==
 const works = (v: Verdict) => v.outcome === 'solved' || v.outcome === 'wasteful'
 const said = (v: Verdict) => (v.outcome === 'sent-back' ? `is sent back for ${v.rules.map((r) => r.rule).join(', ')}` : { jams: 'jams', wasteful: 'is wasteful', solved: 'solves the puzzle' }[v.outcome])
 
-const FORM: ReadonlySet<string> = new Set(['straightness', 'flatness'])
+const FORM: ReadonlySet<string> = new Set(['straightness', 'flatness', 'cylindricity'])
 
 /** The answer with one thing missing at a time: a frame, a datum reference or the count. `bySize` is for a face that its thickness holds already. */
 export function weakened(answer: Answer, bySize = false): Answer[] {

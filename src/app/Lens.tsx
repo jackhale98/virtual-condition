@@ -110,6 +110,8 @@ type Props = {
   /** Called while the lens is moved, with its new middle. */
   onMove: (to: Vec2) => void
   onDrop: () => void
+  /** Whether it is where it waits, and not where the player put it. */
+  rests?: boolean
   onNext: () => void
   /** The part of the glass that turns with the bench. */
   turning?: Ref<SVGGElement>
@@ -248,7 +250,7 @@ function PlugGlass({ center: [cx, cy], body, far, opening, zone, envelope, short
   )
 }
 
-export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, turning, close }: Props) {
+export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, turning, close, rests = false }: Props) {
   const grab = useRef<{ from: Vec2; offset: Vec2; moved: boolean } | undefined>(undefined)
   const { center: [cx, cy], caption, bad } = view
   const size = radius * 2 + 28
@@ -278,7 +280,7 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
   }
 
   return (
-    <div className={`lens${bad ? ' bad' : ''}`} style={{ left: at[0] - size / 2, top: at[1] - size / 2, width: size }}>
+    <div className={`lens${bad ? ' bad' : ''}${rests ? ' rests' : ''}`} style={{ left: at[0] - size / 2, top: at[1] - size / 2, width: size }}>
       <button type="button" aria-label={`Magnifying lens on ${place.where}. ${caption}. Press for the next ${place.next}, or drag it.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = undefined }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNext() } }}>

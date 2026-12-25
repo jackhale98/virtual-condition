@@ -200,6 +200,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('diesel-engine'), pressure: z.number().positive() }),
   /** For a `stepped-shaft` with a journal, a seat for a seal, one for the impellers, a drum and the other journal, and `max_fim` for the seal and for the drum. */
   z.strictObject({ use: z.literal('feed-pump') }),
+  /** For a `stepped-shaft` with a journal, a flange, the drum, another flange and the other journal, and `max_fim` for all of the drum. `roller` is how far the developer roller moves by itself. */
+  z.strictObject({ use: z.literal('laser-printer'), roller: z.number().positive() }),
   /** For a `molded-half` with `closes_on`. Two of them close around the motor of a drill, and it drives a screw. */
   z.strictObject({ use: z.literal('cordless-drill') }),
   /** For `leaves_room` with a `built` base that has two bores, two `built` end plates and any number of `built` cells. `cells_vary` is how much their thickness differs as they come off the line. */

@@ -63,9 +63,10 @@ export function makeShaftFilm({ steps, worst }: ShaftScript): Timeline<ShaftPose
         else go('at', t + 0.2, 0.6, 0)
         probing = true
         go('raised', t + 0.8, 0.3, 0)
-        if (step.over === 'whole-surface') {
+        if (step.over !== 'any-one-section') {
           go('at', t + 1.2, 3, 1)
-          spin(t + 1.2, 3, 3)
+          // The shape by itself is read along the surface, which stands still for that.
+          if (step.over === 'whole-surface') spin(t + 1.2, 3, 3)
           go('raised', t + 4.3, 0.3, 1)
           t += 4.7
         } else {

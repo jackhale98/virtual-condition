@@ -2,19 +2,19 @@ import { controlsOn, findFeature, firstSegment, onlySegment, requireFeature } fr
 import { placedBy } from '../rules/audit'
 import { measuredFrom, patternShift, zoneShift } from '../model/measured'
 import { behindOf } from '../model/sides'
-import type { CylinderPattern, CylinderState, FeatureState, Part, Vec2 } from '../model/types'
+import type { Control, CylinderPattern, CylinderState, FeatureState, Part, Vec2 } from '../model/types'
 import { axisMiss, type CheckedControl, conforms } from './conform'
 import { inspectEdge } from './edge'
 import { inspectSlab, sizeMiss, type SlabFrame, slabMiss } from './slab'
-import { inspectTurned, type RunoutFrame, runoutMiss } from './turned'
+import { inspectTurned, type TurnedFrame, turnedMiss } from './turned'
 
-export function runoutFrames(part: Part, featureId: string): RunoutFrame[] {
+const ON_TURNED: Partial<Record<Control['characteristic'], TurnedFrame['kind']>> = { 'circular-runout': 'circular', 'total-runout': 'total', cylindricity: 'cylindricity' }
+
+export function turnedFrames(part: Part, featureId: string): TurnedFrame[] {
   return controlsOn(part, featureId).map((control) => {
-    const { characteristic } = control
-    if (characteristic !== 'circular-runout' && characteristic !== 'total-runout') {
-      throw new Error(`${characteristic} is not judged on a turned surface yet`)
-    }
-    return { kind: characteristic === 'circular-runout' ? 'circular' : 'total', value: firstSegment(control).value }
+    const kind = ON_TURNED[control.characteristic]
+    if (!kind) throw new Error(`${control.characteristic} is not judged on a turned surface yet`)
+    return { kind, value: firstSegment(control).value }
   })
 }
 
@@ -63,7 +63,7 @@ function framesOn(part: Part, featureId: string): Frame[] {
  */
 export function meaningOf(part: Part, featureId: string): string {
   const feature = findFeature(part, featureId)
-  if (feature?.kind === 'turned') return JSON.stringify([feature.size, runoutFrames(part, featureId)])
+  if (feature?.kind === 'turned') return JSON.stringify([feature.size, turnedFrames(part, featureId)])
   const { size, centers } = requireFeature(part, featureId, 'cylinders')
   return JSON.stringify([size, centers, framesOn(part, featureId).map(({ segment: { datums: _, ...segment }, ...frame }) => ({ ...frame, segment }))])
 }
@@ -110,8 +110,8 @@ export function clearestReject(part: Part, featureId: string, states: readonly F
     return miss(clearest) > 0 ? clearest : first
   }
   if (first?.kind !== 'turned') return first
-  const frames = runoutFrames(part, featureId)
-  const miss = (state: FeatureState) => (state.kind === 'turned' ? runoutMiss(frames, state.sections) : -Infinity)
+  const frames = turnedFrames(part, featureId)
+  const miss = (state: FeatureState) => (state.kind === 'turned' ? turnedMiss(frames, state.sections) : -Infinity)
   return states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
 }
 
@@ -144,7 +144,7 @@ export function inspector(part: Part, featureId: string): (state: FeatureState) 
       return (state) => (state.kind === 'edge' ? inspectEdge(segment, state.offsets) : wrong(state))
     }
     case 'turned': {
-      const frames = runoutFrames(part, featureId)
+      const frames = turnedFrames(part, featureId)
       return (state) => (state.kind === 'turned' ? inspectTurned(feature, frames, state.sections) : wrong(state))
     }
     case 'slab': {

@@ -87,7 +87,7 @@ function shaftOn(example: ShaftExample): Example {
       const part = slide === 'control' ? turnedShaft(example, value ? 'total-runout' : 'circular-runout') : whole
       const usual = usualShaft(part, 'roller')
       // The taper takes whatever the drawing leaves it, except where the page is about the wobble of single rings.
-      const taper = part.controls.some((c) => c.target.feature === 'roller' && c.characteristic === 'total-runout') || slide === 'control' ? 1 : 0
+      const taper = part.controls.some((c) => c.target.feature === 'roller' && (c.characteristic === 'total-runout' || c.characteristic === 'cylindricity')) || slide === 'control' ? 1 : 0
       const made = { ...usual, taper, ...(slide === 'off' && { off: value }), ...(slide === 'taper' && { off: 0, taper: value }), ...(slide === 'journals' && { wobble: value }) }
       const view = slide === 'journals' ? 'journals' : 'surface'
       const { movement, taper: change, hold } = exampleShaft(part, 'roller', made)
@@ -99,6 +99,8 @@ function shaftOn(example: ShaftExample): Example {
       const words = {
         off: hold.whole !== undefined
           ? `Wobble takes ${wobbles} of the ${formatMm(hold.whole)}. That leaves ${tapers} for taper.`
+          : hold.form !== undefined
+          ? movement < 5e-4 ? 'The surface turns about its own axis, and that is where its two sleeves are.' : `The surface moves ${wobbles} as it turns. Its two sleeves moved off the axis with it, so cylindricity never notices.`
           : `At every ring the indicator moves ${wobbles}. The frame allows ${formatMm(hold.ring ?? 0)}.`,
         taper: `One end is ${tapers} larger on radius than the other. At each ring the indicator still ${movement < 5e-4 ? 'does not move' : `moves ${wobbles}`}.`,
         journals: `Each journal moves ${formatMm(Number((made.wobble * 0.01).toFixed(4)))} about the axis that the two make together.`,
@@ -106,7 +108,7 @@ function shaftOn(example: ShaftExample): Example {
           ? `Total runout holds the whole surface at once. Wobble and taper together may take only ${formatMm(hold.whole ?? 0)}.`
           : `Circular runout holds each ring by itself, so a taper of ${tapers} on radius passes too.`,
       }[slide]
-      return { part, slider, words, scene: { kind: 'shaft', plan, shape, mode: 'live', part, feature: 'roller', made, view } }
+      return { part, slider, words, scene: { kind: 'shaft', plan, shape, mode: 'live', part, feature: 'roller', made, view, ...(hold.form !== undefined && { only: 'form' as const }) } }
     },
   }
 }

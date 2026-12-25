@@ -4,7 +4,7 @@ import { note, send, test, toBench, toDrawing } from './bench'
 /** `on` is the surface it goes on, by what the button over it is called. */
 type Frame = { value?: string; datums?: string[]; diameter?: boolean; on?: RegExp }
 
-async function draw(page: Page, tool: string, { value = '0.05', datums = ['A-B'], diameter = false, on = /^Surface of the shaft/ }: Frame = {}) {
+async function draw(page: Page, tool: string, { value = '0.05', datums = ['A-B'], diameter = false, on = /^Surface of the/ }: Frame = {}) {
   await toDrawing(page)
   await page.getByRole('button', { name: tool, exact: true }).click()
   await page.getByRole('button', { name: on }).click()
@@ -21,40 +21,78 @@ const open = async (page: Page, puzzle: string, title: string) => {
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 }
 
-test.describe('puzzle 15, a roller wiped along all of it', () => {
-  test.beforeEach(async ({ page }) => { await open(page, 'p15-wiped-roller', 'Wiped roller') })
+test.describe('puzzle 15, the drum of a laser printer', () => {
+  test.beforeEach(async ({ page }) => { await open(page, 'p15-printer-drum', 'Laser printer drum') })
+  const drum = { on: /^Surface of the drum/, value: '0.04' }
 
-  test('total runout about both journals is the answer', async ({ page }) => {
-    await draw(page, 'Total runout')
+  test('total runout with what the developer roller leaves is the answer', async ({ page }) => {
+    await page.getByRole('tab', { name: /^Printer/ }).click()
+    await expect(page.locator('#sheet-view')).toContainText('Toner')
+    await page.getByRole('tab', { name: /^Drum unit/ }).click()
+    await draw(page, 'Total runout', drum)
+    await toBench(page)
+    await expect(page.getByText('Its page is clean')).toBeVisible()
     await send(page)
-    await expect(note(page)).toContainText('It runs true')
+    await expect(note(page)).toContainText('Every page is clean')
+    await expect(note(page)).toContainText('no good drum unit is wasted')
   })
 
-  test('circular runout misses the taper, and changing the control solves it', async ({ page }) => {
-    await draw(page, 'Circular runout')
+  test('circular runout stops the bands and leaves a pale side, and changing the control solves it', async ({ page }) => {
+    await draw(page, 'Circular runout', drum)
     await toBench(page)
-    await expect(page.getByText('Each ring moves 0.05')).toBeVisible()
+    await expect(page.getByText('Each ring moves 0.04')).toBeVisible()
+    await page.getByRole('slider', { name: 'Taper' }).press('End')
+    const tag = page.getByRole('button', { name: 'Its page is pale on one side' })
+    await expect(tag).toHaveAttribute('aria-expanded', 'false')
+    await tag.click()
+    await expect(page.getByText('The thinner end prints paler.')).toBeVisible()
     await send(page)
-    await expect(note(page)).toContainText('Fails by 0.05')
-    await expect(note(page)).toContainText('one end is larger than the other')
+    await expect(note(page)).toContainText('One side is pale')
+    await expect(note(page)).toContainText('Together that makes 0.09')
     await page.getByRole('button', { name: 'Fix the drawing' }).click()
     await toDrawing(page)
     await page.getByRole('button', { name: 'Remove', exact: true }).click()
-    await draw(page, 'Total runout')
-    await toBench(page)
-    await expect(page.getByText('Moves 0.05 at most')).toBeVisible()
+    await draw(page, 'Total runout', drum)
     await send(page)
-    await expect(note(page)).toContainText('It runs true')
+    await expect(note(page)).toContainText('Every page is clean')
+  })
+
+  test('both of the other controls work together, and scrap good drums', async ({ page }) => {
+    await draw(page, 'Circular runout', { ...drum, value: '0.02' })
+    await draw(page, 'Cylindricity', { ...drum, value: '0.02', datums: [] })
+    await send(page)
+    await expect(note(page)).toContainText('it is wasteful')
+    await expect(note(page)).toContainText(/On this one the drum moves 0\.0\d+/)
+  })
+
+  test('the drawing keeps its place on a low screen, with a frame on it and three controls to pick from', async ({ page }) => {
+    await draw(page, 'Circular runout', drum)
+    // Letters are a little wider on some machines.
+    await page.addStyleTag({ content: '.puzzle * { letter-spacing: 0.2px }' })
+    for (const [width, height] of [[960, 600], [1024, 640], [1280, 600], [1366, 625]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(150)
+      await expect(page.locator('.page-view svg.drawing'), `${width} × ${height}`).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeInViewport({ ratio: 1 })
+    }
+  })
+
+  test('all of what the page allows leaves nothing for the developer roller', async ({ page }) => {
+    await draw(page, 'Total runout', { ...drum, value: '0.05' })
+    await send(page)
+    await expect(note(page)).toContainText('One side is pale')
+    await expect(note(page)).toContainText('The developer roller allows 0.04')
   })
 
   const sentBack: [string, string, Frame, RegExp, string][] = [
     ['no datum', 'Total runout', { datums: [] }, /axis/, 'common datum axis'],
     ['a diameter symbol', 'Total runout', { diameter: true }, /takes no diameter symbol/, ''],
-    ['concentricity', 'Concentricity', {}, /removed in the 2018 edition/, 'concentricity'],
+    ['a perfect cylinder about any axis', 'Cylindricity', { datums: [] }, /not fully controlled/, 'datum reference frame'],
+    ['cylindricity with a datum', 'Cylindricity', {}, /datum/, ''],
   ]
   for (const [name, tool, frame, words, topic] of sentBack) {
     test(`is sent back: ${name}`, async ({ page }) => {
-      await draw(page, tool, frame)
+      await draw(page, tool, { ...drum, ...frame })
       await send(page)
       await expect(note(page)).toContainText('Sent back')
       await expect(note(page)).toContainText(words)
@@ -64,7 +102,7 @@ test.describe('puzzle 15, a roller wiped along all of it', () => {
 
   // One journal can be a good datum. The game does not pretend to know, so it neither passes nor blames the player.
   test('one journal by itself is not judged yet', async ({ page }) => {
-    await draw(page, 'Total runout', { datums: ['A'] })
+    await draw(page, 'Total runout', { ...drum, datums: ['A'] })
     await send(page)
     await expect(note(page)).toContainText('cannot judge this callout yet')
   })
@@ -138,23 +176,26 @@ test.describe('puzzle 16, two surfaces on one shaft', () => {
 test.describe('with the 3D bench', () => {
   test.use({ solid: true })
 
-  test('the roller can be turned, looked at from every side, released and fixed', async ({ page }) => {
-    await open(page, 'p15-wiped-roller', 'Wiped roller')
+  test('the drum prints its page, can be looked at from every side, released and cut open', async ({ page }) => {
+    const views = page.getByRole('group', { name: /as made$/ })
+    await open(page, 'p15-printer-drum', 'Laser printer drum')
     await toBench(page)
-    await expect(page.getByText('Loose surface')).toBeVisible()
-    await draw(page, 'Total runout')
+    await expect(page.getByText('Its page has bands')).toBeVisible()
+    await draw(page, 'Circular runout', { on: /^Surface of the drum/, value: '0.04' })
     await toBench(page)
     await page.getByRole('slider', { name: 'Taper' }).press('End')
-    await expect(page.getByRole('slider', { name: 'Taper' })).toHaveAttribute('aria-valuetext', /^0\.02 /)
-    await page.getByRole('button', { name: 'Journals A, B', exact: true }).click()
+    await expect(page.getByRole('slider', { name: 'Taper' })).toHaveAttribute('aria-valuetext', /^0\.05 /)
+    await expect(page.getByText('Its page is pale on one side')).toBeVisible()
+    await views.getByRole('button', { name: 'Journals A, B', exact: true }).click()
     await expect(page.getByText('Journals within 0.01')).toBeVisible()
-    await page.getByRole('slider', { name: /^Journal wobble/ }).press('End')
-    await expect(page.getByRole('slider', { name: /^Journal wobble/ })).toHaveAttribute('aria-valuetext', /0\.01 /)
-    await page.getByRole('button', { name: 'Lengths', exact: true }).click()
-    await page.getByRole('slider', { name: /^Surface/ }).press('Home')
-    await expect(page.getByRole('slider', { name: /^Surface/ })).toHaveAttribute('aria-valuetext', /79\.8/)
+    await views.getByRole('button', { name: 'The rest', exact: true }).click()
+    await expect(page.getByText('Within 0.4', { exact: true })).toBeVisible()
     await send(page)
-    await expect(note(page)).toContainText('It runs true')
+    await expect(note(page)).toContainText('One side is pale')
+    await toBench(page)
+    const film = page.getByLabel('Move through the release')
+    for (const key of ['Home', 'End']) await film.press(key)
+    await expect(page.getByText(/Cut open along the axis\. The drum moves 0\.05 too much/)).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
 

@@ -1,0 +1,11 @@
+# Only the project owner changes the status to approved.
+status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "The gap between the drum and the developer roller may change by 0.05 before the print shows it. Published patents describe the effect and gaps of about 0.2 to 0.5, but no tolerance, so this number is an assumption. Is it believable?"
+  - "Both rollers turn in fixed side plates. In many printers the developer roller has spacers that ride on the drum instead, and those would hide a wobble. The sheet says that both turn in the same side plates. Is that enough?"
+  - "The drum is drawn as one solid part with its flanges and journals. A real one is a thin aluminum tube with molded flanges. Is the simpler part fair here?"
+  - "Cylindricity by itself is sent back as uncontrolled, because nothing ties the surface to the axis it turns about. The other choice would be to let the shop make it and print bands. Which one teaches more?"
+  - "Circular runout 0.02 with cylindricity 0.02 is safe, because the two add up to 0.04, and it is called wasteful, because a drum may use more of one and less of the other. Do you agree?"
+  - "The runout frames are accepted on the size dimension as well as on the surface. Is that right?"
+  - "Runout to only one of the two journals cannot be judged yet, so it is sent back without calling it wrong. Should the game be able to judge it before this puzzle is approved?"

@@ -101,6 +101,8 @@ export type TurnedHold = {
   /** How far each ring may move by itself, and how far the whole surface may move together. Absent when no frame says. */
   ring: number | undefined
   whole: number | undefined
+  /** How much the radius may change from end to end, wherever the surface sits. */
+  form: number | undefined
   /** The ways the surface can still move, because no frame ties it to an axis. */
   free: Freedom[]
 }
@@ -110,5 +112,6 @@ export function turnedHold(part: Part, featureId: string): TurnedHold {
   const frames = controlsOn(part, featureId).filter(isRunout)
   const value = (name: string) => frames.find((c) => c.characteristic === name)?.segments[0]?.value
   const stopped = stoppedBy(part, frames.flatMap((c) => c.segments).flatMap(datumLetters))
-  return { ring: value('circular-runout'), whole: value('total-runout'), free: matters(surface).filter((f) => !stopped.has(f)) }
+  const form = controlsOn(part, featureId).find((c) => c.characteristic === 'cylindricity')?.segments[0]?.value
+  return { ring: value('circular-runout'), whole: value('total-runout'), form, free: matters(surface).filter((f) => !stopped.has(f)) }
 }

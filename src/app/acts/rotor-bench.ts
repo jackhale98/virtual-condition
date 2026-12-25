@@ -2,7 +2,9 @@ import type { Section } from '../../engine'
 import { fateOf, STAND } from '../../stage/rotor-film'
 import { onRotor, type RotorLook, RotorScenery } from '../../stage/rotor-scenery'
 import type { RotorPlan } from '../../stage/rotor-shape'
-import { extremes, sectionAt, topOf } from '../../stage/shaft-shape'
+import { extremes, sectionAt, topOf, zeroOf } from '../../stage/shaft-shape'
+import type { Point3 } from '../../stage/stage'
+import { onBench } from '../../stage/view'
 import type { LensView } from '../Lens'
 import type { Director, Moment, Spot } from './director'
 import { JOURNALS, probeOn, readRotorLive, REST, restOf } from './rotor-live'
@@ -17,6 +19,8 @@ export const rotorDirector: Director<RotorScene, RotorLook> = {
 
 /** How far around the axis the lens sees: all of a ring this large, with room for its zone. */
 const reachOf = (radius: number) => radius + 6
+
+const above = (u: number, v: number, z: number): Point3 => [...onBench([u, v]), z]
 
 /** Letters at the outer ends of the two journals. */
 const flags = ({ letters, steps }: RotorPlan, height: number): Moment<RotorLook>['flags'] => letters.map((letter, i) => {
@@ -38,7 +42,7 @@ function liveMoment({ part, made, view, plan }: Extract<RotorScene, { mode: 'liv
     return onRotor(a + (b - a) * share, [0, ring ? topOf(ring.body) : 0], height)
   }
   return {
-    look, view: 0, flags: flags(plan, height), spots,
+    look, view: 0, flags: flags(plan, height), spots, low: look.page !== undefined,
     ...(view === REST && {
       close: [
         { name: 'Middle length', where: 'the top of the middle length', at: onRotor((at(bare).u[0] + at(bare).u[1]) / 2, [0, at(bare).radius[0]], height), slider: 'hub' },
@@ -56,10 +60,11 @@ function liveMoment({ part, made, view, plan }: Extract<RotorScene, { mode: 'liv
     tie(note) {
       switch (note.about) {
         case 'zone': return surface && onRotor(surface.u[0] + (surface.u[1] - surface.u[0]) * 0.75, [0, (rings[2]?.zone?.outer ?? 0) - 0.5], height)
+        case 'print': { const { path = [], print } = look.page ?? {}; const [v, z] = path.at(0) ?? [0, 0]; return above((print?.u[0] ?? 0) * 0.8, v - 6, z) }
         case 'loose': return on(1)
         case 'held': return onRotor(first.u[0] + 5, [first.radius, 0], height)
         case 'journals': return onRotor(last.u[1] - 14, [0, last.radius], height)
-        case 'lengths': return onRotor(at(long).u[0] + 4, [0, at(long).radius[0]], height)
+        case 'lengths': return onRotor((at(long).u[0] + at(long).u[1]) / 2, [0, at(long).radius[0]], height)
         default: return on(0.5)
       }
     },
@@ -80,12 +85,13 @@ function releaseMoment({ timeline, time, shape, plan, needs, scrapping }: Extrac
   const shown = pose.band > 0.5
   const checked = probe.check?.feature === undefined ? undefined : shape.surfaceOf(probe.check.feature)
   const spots = spotsOf(plan)
+  const [printer, printing] = [machine.prints, plan.surfaces.find((s) => s.touch === 'roller')]
 
   const probeAt = (): RotorLook['probe'] => {
     if (!checked || !probe.check || Math.abs(probe.aside) >= 1) return undefined
     const sections = sectionsOf(checked.feature)
     const share = Math.max(0, Math.min(1, (probe.at - checked.u[0]) / (checked.u[1] - checked.u[0])))
-    const zero = extremes(probe.check.over === 'whole-surface' ? sections : [sectionAt(sections, share)]).low
+    const zero = zeroOf(probe.check.over, sections, share, turn)
     return probeOn(shape, checked, probe.at, topOf(shape.ring(checked, sections, share, turn)), { raised: probe.raised, aside: probe.aside, zero, allowed: probe.check.allowed })
   }
 
@@ -97,10 +103,11 @@ function releaseMoment({ timeline, time, shape, plan, needs, scrapping }: Extrac
         aside: pose.machine.aside, start: pose.start, run: pose.run, fate: pose.fate,
         lips: Object.fromEntries(plan.surfaces.filter((s) => s.touch === 'lip').map((s) => [s.feature, shape.against(s, sectionsOf(s.feature)).edge])),
       } : undefined,
-      bands: pose.cut && shown ? plan.surfaces.map((s) => ({ u: shape.span(s), ...shape.against(s, sectionsOf(s.feature)) })) : [],
+      page: working && printer ? { path: printer.path, fed: moves.fed ?? 0, aside: pose.machine.aside, print: { sections: sectionsOf(printing?.feature ?? ''), limit: printing?.limit ?? 0, u: printing?.u ?? [0, 1] } } : undefined,
+      bands: pose.cut && shown ? plan.surfaces.map((s) => ({ u: shape.span(s), above: s.touch === 'roller', ...shape.against(s, sectionsOf(s.feature)) })) : [],
       short: pose.cut && pose.clash > 0.05 ? needs.filter((n) => n.margin < -1e-6).flatMap((n) => { const s = shape.surfaceOf(n.feature); return shape.short(s, sectionsOf(n.feature), turns, true) }) : [],
     },
-    view: pose.view,
+    view: pose.view, low: printer !== undefined && working,
     ...(pose.stand.aside === 0 && !working && aside === 0 && height < STAND + 0.01 && { flags: flags(plan, height) }),
     spot: (i) => { const body = bodyOf(i); return body && Math.abs(aside) < 1 ? { now: onRotor(body.u, body.center, height), home: onRotor(body.u, [0, 0], height) } : undefined },
     lens(i): LensView | undefined {

@@ -1,5 +1,5 @@
 import { controlsOn, firstSegment, type Part, requireFeature, type Section, type SizeLimits, turnedHold, type TurnedHold, type Vec2 } from '../engine'
-import type { ShaftPlan } from './shaft-shape'
+import { extremes, type Ring, sectionAt, type ShaftPlan, turned } from './shaft-shape'
 
 /** What the as-made rules set on a shaft. Everything but the size is a share of what the drawing allows. */
 export type ShaftMade = {
@@ -30,14 +30,14 @@ export type ExampleShaft = {
 
 /**
  * One surface the drawing allows. The axis is moved first, and the taper gets what is left: with total runout
- * they share one tolerance, and with circular runout only the size limits hold the taper.
+ * they share one tolerance, and with circular runout only the size limits or cylindricity hold the taper.
  */
 export function exampleShaft(part: Part, featureId: string, { size, off, taper }: Pick<ShaftMade, 'size' | 'off' | 'taper'>): ExampleShaft {
   const { size: limits } = requireFeature(part, featureId, 'turned')
   const hold = turnedHold(part, featureId)
-  const { ring = LOOSE, whole = Infinity } = hold
+  const { ring = LOOSE, whole = Infinity, form = Infinity } = hold
   const movement = Math.max(0, off * Math.min(ring, whole))
-  const room = Math.max(0, Math.min(limits.max - size, size - limits.min, whole - movement))
+  const room = Math.max(0, Math.min(limits.max - size, size - limits.min, whole - movement, form))
   const change = taper * room
   const offset: Vec2 = [movement / 2, 0]
   return { hold, movement, taper: change, sections: [{ size: size + change, offset }, { size: size - change, offset }] }
@@ -48,6 +48,27 @@ export function shaftDrift({ free }: TurnedHold, reach: number, phase: number): 
   if (!free.length) return [[0, 0], [0, 0]]
   const at = (a: number, b: number): Vec2 => [reach * Math.sin(phase * 0.6 + a), reach * Math.cos(phase * 0.45 + b)]
   return [at(1.1, 0.2), at(3.4, 1.7)]
+}
+
+export type Space = { rings: Ring[]; joined: boolean }
+/**
+ * Where the frames keep a surface, as drawn, at these shares of the way along. Runout is about the datum axis, so its
+ * space goes with the surface only where nothing ties that to an axis. Cylindricity is about the surface by itself, so its space always does.
+ */
+export function spacesOf({ hold, sections }: Pick<ExampleShaft, 'hold' | 'sections'>, { factor, reach, along }: { factor: number; reach: (actual: number) => number; along: (share: number) => number }, off: readonly [Vec2, Vec2], turn: number, shares: readonly number[]): { runout?: Space; form?: Space } {
+  const { ring, whole, form } = hold
+  const { high, low } = extremes(sections)
+  const at = (share: number, middle: number, wide: number, own: number): Ring => {
+    const { offset } = sectionAt(sections, share)
+    const center = ([0, 1] as const).map((k) => own * offset[k] + off[0][k] * (1 - share) + off[1][k] * share) as [number, number]
+    return { u: along(share), inner: reach(middle - wide / 2), outer: reach(middle + wide / 2), center: turned(center, turn) }
+  }
+  const allowed = whole ?? ring
+  const even = (sections[0].size + sections[1].size) / 4
+  return {
+    ...(allowed !== undefined && { runout: { joined: whole !== undefined, rings: shares.map((s) => at(s, whole !== undefined ? (high + low) / 2 : sectionAt(sections, s).size / 2, allowed, 0)) } }),
+    ...(form !== undefined && { form: { joined: true, rings: shares.map((s) => at(s, even, form, factor)) } }),
+  }
 }
 
 const middle = ({ min, max }: SizeLimits) => (min + max) / 2

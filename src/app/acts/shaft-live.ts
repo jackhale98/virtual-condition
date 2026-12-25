@@ -1,6 +1,6 @@
 import type { Part, Section, Vec2 } from '../../engine'
 import { needleAt } from '../../stage/needle'
-import { type ExampleShaft, exampleShaft, lengthOf, LOOSE, shaftDrift, type ShaftMade, shaftParts } from '../../stage/shaft-example'
+import { type ExampleShaft, exampleShaft, lengthOf, LOOSE, shaftDrift, type ShaftMade, shaftParts, spacesOf } from '../../stage/shaft-example'
 import { SHAFT_HEIGHTS } from '../../stage/shaft-film'
 import type { ShaftLook } from '../../stage/shaft-scenery'
 import { extremes, type Piece, type Ring, sectionAt, shaftFactor, type ShaftShape, topOf, turned } from '../../stage/shaft-shape'
@@ -31,8 +31,8 @@ export type ShaftLive = {
   look: ShaftLook
 }
 
-/** The example shaft where the stage should draw it. Errors are only drawn in the view that says what they are. */
-export function readShaftLive(part: Part, feature: string, made: ShaftMade, view: ShaftView, shape: ShaftShape, phase: number): ShaftLive {
+/** The example shaft where the stage should draw it. Errors are only drawn in the view that says what they are. `only` leaves out every space but that one. */
+export function readShaftLive(part: Part, feature: string, made: ShaftMade, view: ShaftView, shape: ShaftShape, phase: number, only?: 'form'): ShaftLive {
   const { plan } = shape
   const { size, runout, lengths } = shaftParts(part, feature)
   const example = exampleShaft(part, feature, made)
@@ -44,15 +44,11 @@ export function readShaftLive(part: Part, feature: string, made: ShaftMade, view
   const turn = view === 'lengths' ? 0 : phase
   const body = STATIONS.map((share) => ringOf(shape, sections, share, off, turn))
 
-  /** Where the frames keep the surface. The space goes with the surface where nothing ties it to the axis. */
   const allowed = hold.whole ?? hold.ring
   const { high, low } = extremes(sections)
-  const spaces = STATIONS.map((share): Ring | undefined => {
-    if (!own || allowed === undefined) return undefined
-    const middle = hold.whole !== undefined ? (high + low) / 2 : sectionAt(sections, share).size / 2
-    const center = turned([0, 1].map((k) => off[0][k as 0 | 1] * (1 - share) + off[1][k as 0 | 1] * share) as [number, number], turn)
-    return { u: shape.along(share), inner: shape.reach(middle - allowed / 2), outer: shape.reach(middle + allowed / 2), center }
-  })
+  const { runout: around, form } = own ? spacesOf(example, shape, off, turn, STATIONS) : {}
+  const about = only ? undefined : around
+  const shown = about ?? form
 
   // The journals have a factor of their own.
   const k = partFactor(runout + (size.max - size.min) / 2)
@@ -81,13 +77,13 @@ export function readShaftLive(part: Part, feature: string, made: ShaftMade, view
       if (view === 'journals' && i !== 2) {
         return { body: { radius: radius(journal), center: turned([((i ? -1 : 1) * k * wobble) / 2, 0], turn) }, zone: { u: 0, inner, outer: inner + k * runout, center: [0, 0] }, moves: wobble }
       }
-      return { body: body[i] as { radius: number; center: Vec2 }, zone: spaces[i], moves: own ? example.movement : 0 }
+      return { body: body[i] as { radius: number; center: Vec2 }, zone: shown?.rings[i], moves: own ? example.movement : 0 }
     }),
     look: {
       pieces, turn, lift: own ? 0 : SHAFT_HEIGHTS.float, aside: 0, tip: 0, base: { aside: 0 }, crate: { aside: -1 }, mark: 0, short: [], cut: false,
       probe: own ? { u: at, tip, lift: 0, aside: 0, needle: needleAt((tip - shape.reach(zeroed)) / shape.factor, allowed ?? LOOSE), allowed: allowed !== undefined } : undefined,
       touch: undefined,
-      zones: view === 'journals' ? [sleeve(a, b), sleeve(c, d)] : spaces.some((s) => s) ? [{ rings: spaces.filter((s) => s !== undefined), joined: hold.whole !== undefined }] : [],
+      zones: view === 'journals' ? [sleeve(a, b), sleeve(c, d)] : [about, form].filter((s) => s !== undefined),
       ends: view === 'lengths'
         ? [[c, long, plan.reference / 2], [a, short, plan.journal / 2], [d + surface, short, plan.journal / 2]].flatMap(([u, room, r]) => [-1, 1].map((side) => ({ u: (u as number) + side * (room as number), radius: (r as number) + 1.4 })))
         : [],

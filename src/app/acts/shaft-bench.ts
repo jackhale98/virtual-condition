@@ -2,7 +2,7 @@ import type { Section, Vec2 } from '../../engine'
 import type { ShaftMade } from '../../stage/shaft-example'
 import type { ShaftPose } from '../../stage/shaft-film'
 import { onShaft, type ShaftLook, ShaftScenery } from '../../stage/shaft-scenery'
-import { extremes, type Ring, sectionAt, type ShaftShape, topOf } from '../../stage/shaft-shape'
+import { extremes, type Ring, sectionAt, type ShaftShape, topOf, zeroOf } from '../../stage/shaft-shape'
 import type { Director, Moment } from './director'
 import { needleAt } from '../../stage/needle'
 import { readShaftLive, ringOf, type ShaftView } from './shaft-live'
@@ -27,9 +27,9 @@ export const shaftDirector: Director<ShaftScene, ShaftLook> = {
 const flags = ({ letters, ends, journal }: ShaftScenePlan, lift: number): Moment<ShaftLook>['flags'] =>
   letters.map((letter, i) => ({ letter, at: onShaft(i ? ends[3] - 4 : ends[0] + 4, [0, journal / 2 + 0.5], lift) }))
 
-function liveMoment({ part, feature, made, view, shape, plan }: Extract<ShaftScene, { mode: 'live' }>, phase: number): Moment<ShaftLook> {
+function liveMoment({ part, feature, made, view, shape, plan, only }: Extract<ShaftScene, { mode: 'live' }>, phase: number): Moment<ShaftLook> {
   // The act that made this scene filled in every value.
-  const { look, rings, example: { hold } } = readShaftLive(part, feature, made as ShaftMade, view as ShaftView, shape, phase)
+  const { look, rings, example: { hold } } = readShaftLive(part, feature, made as ShaftMade, view as ShaftView, shape, phase, only)
   const own = view === 'surface'
   const place = (i: number): number => (view === 'journals' && i !== 1 ? (i ? plan.ends[3] - 7 : plan.ends[0] + 7) : shape.along(SPOTS[i] ?? 0.5))
   const onTop = (share: number) => {
@@ -101,7 +101,7 @@ function releaseMoment({ timeline, time, worst, shape, plan, scrapping }: Extrac
   const { check } = probe
   // The point runs from one end of the surface to the other, with only its own width to spare.
   const stand = 0.015 + 0.97 * probe.at
-  const zero = check && extremes(check.over === 'whole-surface' ? sections : [sectionAt(sections, stand)]).low
+  const zero = check && zeroOf(check.over, sections, stand, turn)
   // Off the surface the point hangs a little below the lowest place it will meet. On it, the surface pushes it up.
   const all = extremes(sections)
   const rest = shape.reach(all.low) - 1

@@ -93,7 +93,7 @@ const about = (value: number) => expect.closeTo(value, 5) as number
 
 describe('release sequence for a surface that turns', () => {
   it('sits in its bearings, passes its own drawing, turns, and is cut open', () => {
-    const { steps } = turn('p15-wiped-roller', { 'total-runout': toAxis(0.05) })
+    const { steps } = turn('../tests/fixtures/wiped-roller.yaml', { 'total-runout': toAxis(0.05) })
     expect(steps.map((s) => s.kind)).toEqual(['seat', 'indicate', 'turn', 'turn-section'])
     expect(steps).toMatchObject([
       { datum: 'A-B', left: 2 },
@@ -104,7 +104,7 @@ describe('release sequence for a surface that turns', () => {
   })
 
   it('shows a part whose rings are all good while the whole surface is not', () => {
-    const { steps } = turn('p15-wiped-roller', { 'circular-runout': toAxis(0.05) })
+    const { steps } = turn('../tests/fixtures/wiped-roller.yaml', { 'circular-runout': toAxis(0.05) })
     expect(steps).toMatchObject([
       { kind: 'seat' },
       { kind: 'indicate', over: 'any-one-section', allowed: 0.05, reading: about(0.05) },
@@ -114,7 +114,7 @@ describe('release sequence for a surface that turns', () => {
   })
 
   it('checks every frame on the surface', () => {
-    const { steps } = turn('p15-wiped-roller', { 'circular-runout': toAxis(0.02), 'total-runout': toAxis(0.05) })
+    const { steps } = turn('../tests/fixtures/wiped-roller.yaml', { 'circular-runout': toAxis(0.02), 'total-runout': toAxis(0.05) })
     const checks = steps.filter((s) => s.kind === 'indicate')
     expect(checks.map((s) => s.over)).toEqual(['any-one-section', 'whole-surface'])
     for (const { reading, allowed } of checks) expect(reading).toBeLessThanOrEqual(allowed + 1e-6)

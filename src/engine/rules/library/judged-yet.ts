@@ -51,7 +51,7 @@ function canJudge(part: Part, control: Control, { anyOrder = false, anySide = fa
     case 'cradle':
       return target.attach === 'surface' && characteristic === 'profile-of-a-surface' && seated && plain
     case 'turned':
-      return isRunout(control) && seated
+      return characteristic === 'cylindricity' ? !segment.modifier && letters.length === 0 : isRunout(control) && seated
   }
 }
 
@@ -62,12 +62,13 @@ export const judgedYet: Rule = {
   clause: unconfirmed,
   find: (part, able) => part.controls.filter((c) => !canJudge(part, c, able)).map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), gearHousing([locatedFrom('A', 'D', 'B')]), gearHousing([locatedFrom('D', 'A', 'B')]), spigot([locatedFrom('A')]), footed([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })]), flange([threaded({ projected: 40 })]), flange([frame('position', { datums: ['A', 'D', 'C'].map((letter) => ({ letter })) })])],
+    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), gearHousing([locatedFrom('A', 'D', 'B')]), gearHousing([locatedFrom('D', 'A', 'B')]), spigot([locatedFrom('A')]), footed([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), shaft([frame('total-runout'), frame('cylindricity', { attach: 'surface', diameter: false, datums: [] })]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })]), flange([threaded({ projected: 40 })]), flange([frame('position', { datums: ['A', 'D', 'C'].map((letter) => ({ letter })) })])],
     invalid: [
       seal([frame('flatness', { attach: 'size', modifier: 'L', datums: [] })]),
       bossPlate([frame('perpendicularity'), frame('straightness', { attach: 'size', diameter: true, datums: [] })]),
       curvedPlate([frame('profile-of-a-surface', { datums: ['A', 'C', 'B'].map((letter) => ({ letter })) })]),
       shaft([frame('total-runout', { datums: [{ letter: 'A' }] })]),
+      shaft([frame('total-runout'), frame('cylindricity', { attach: 'size', diameter: false, modifier: 'M', datums: [] })]),
       housing([locatedFrom('A', 'C', 'B')]),
       gearHousing([locatedFrom('A', 'B', 'D')]),
       tappedPlate([threaded({ modifier: 'M' })]),

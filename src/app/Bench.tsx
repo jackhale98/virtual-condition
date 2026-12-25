@@ -94,8 +94,8 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
     setPicked(focus)
   }, [release, focus])
 
-  const radius = Math.min(92, Math.max(48, (width - covered) * 0.108))
-  const rest: Vec2 = [width - radius - (small ? 16 : 24), height - radius - 46]
+  const radius = Math.min(92, Math.max(48, (width - covered) * 0.108)) * (now.low ? 0.86 : 1)
+  const rest: Vec2 = [width - radius - (small ? 16 : 24), now.low ? radius + (small ? 14 : 22) : height - radius - 46]
   const at = held ?? rest
 
   // ---- the 3D stage ----
@@ -212,12 +212,12 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
         }} />
       {failed && <p className="slip-note">This browser cannot show the 3D bench. The drawing, the lens and the shop still work.</p>}
       {stage && now.flags?.map(({ letter }, i) => <span key={letter} ref={(e) => { letters.current[i] = e }} className="flag" aria-hidden="true">{letter}</span>)}
-      {notes.map((note, i) => (
-        <div key={i} ref={(e) => { tags.current[i] = e }} className={`tag ${i === 0 ? 'first' : 'second'} ${note.about}${small ? opened === i ? ' folds open' : ' folds' : ''}`} style={{ left: covered + (small ? 12 : 24) }}>
-          <h3>{small ? <button type="button" aria-expanded={opened === i} onClick={() => { setOpened(opened === i ? undefined : i) }}>{note.head}</button> : note.head}</h3>
-          {(!small || opened === i) && <p>{note.body}</p>}
+      {notes.map((note, i) => { const folds = small || (now.low && i > 0); return (
+        <div key={i} ref={(e) => { tags.current[i] = e }} className={`tag ${i === 0 ? 'first' : 'second'} ${note.about}${folds ? opened === i ? ' folds open' : ' folds' : ''}`} style={{ left: covered + (small ? 12 : 24) }}>
+          <h3>{folds ? <button type="button" aria-expanded={opened === i} onClick={() => { setOpened(opened === i ? undefined : i) }}>{note.head}</button> : note.head}</h3>
+          {(!folds || opened === i) && <p>{note.body}</p>}
         </div>
-      ))}
+      ) })}
       <svg className="strings" aria-hidden="true">
         <path ref={link} className="lens-link" />
         {notes.map((note, i) => (
@@ -227,10 +227,10 @@ function BenchView<S extends Scene, L>({ scene, director, part, notes, readings,
         ))}
       </svg>
       {view && place && width > 0 && (
-        <Lens view={view} place={place} at={at} radius={radius} room={width - at[0]} turning={turning} close={glass} onMove={moveLens} onDrop={dropLens}
+        <Lens view={view} place={place} at={at} radius={radius} room={width - at[0]} turning={turning} close={glass} rests={!held} onMove={moveLens} onDrop={dropLens}
           onNext={() => { setPicked((chosen + 1) % spots.length); setHeld(undefined) }} />
       )}
-      {turned && <button type="button" className="paper-button reset" onClick={() => { stage?.resetView(); setTurned(false) }}>Reset view</button>}
+      {turned && <button type="button" className={`paper-button reset${now.low ? ' low' : ''}`} onClick={() => { stage?.resetView(); setTurned(false) }}>Reset view</button>}
       {children}
     </div>
   )

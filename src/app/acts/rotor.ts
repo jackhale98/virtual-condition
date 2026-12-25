@@ -82,7 +82,7 @@ export function rotorAct(puzzle: Puzzle): Act {
     ],
     viewOf: (_frame, locked, on) => (!locked ? on ?? features[0] : on === LEFT || on === RIGHT ? JOURNALS : REST),
     counted: false,
-    whereTo: 'Now pick what it controls: the size or the surface of either one.',
+    whereTo: features.length > 1 ? 'Now pick what it controls: the size or the surface of either one.' : 'Now pick what it controls: the size or the surface.',
     placeName: (attach, on) => `${attach === 'size' ? 'size' : 'surface'}${on ? ` of the ${called(on)}` : ''}`,
     verdict: (verdict, drawing) => rotorVerdict(verdict, drawing, names, plan),
     step: (step) => rotorStepWords(step, names, plan),
@@ -92,7 +92,7 @@ export function rotorAct(puzzle: Puzzle): Act {
       const factor = viewFactor(part, plan, view)
       return {
         sliders: rotorSliders(view, part, made, plan, small),
-        notes: rotorNotes(part, view, plan),
+        notes: rotorNotes(part, view, plan, made),
         scene: { kind: 'rotor', plan, mode: 'live', part, feature: view, made, view },
         scale: view === JOURNALS ? `Journals drawn ${factor}× larger.` : `Errors drawn ${factor}× larger.`,
       }

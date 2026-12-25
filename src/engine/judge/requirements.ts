@@ -12,7 +12,7 @@ import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
 import { boltGauge, boltsClosedForm, type BoltedPair, searchBolts, type WorstBolts } from './bolts'
 import { apart, distanceClosedForm, type Gears, searchDistance, type WorstDistance } from './distance'
 import { offsetClosedForm, searchOffset, searchWall, wallAround, wallClosedForm, type WorstOffset, type WorstWall } from './bore'
-import { axisControls, runoutFrames, slabFrames, threadDepth } from './inspect'
+import { axisControls, turnedFrames, slabFrames, threadDepth } from './inspect'
 import { entryClosedForm, roomNeeded, searchEntry, type WorstEntry } from './round'
 import { rowClosedForm, searchRow, type WorstRow } from './row'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
@@ -300,7 +300,7 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
     }
     case 'max-fim': {
       const feature = requireFeature(part(requirement.part), requirement.feature, 'turned')
-      const frames = runoutFrames(part(requirement.part), requirement.feature)
+      const frames = turnedFrames(part(requirement.part), requirement.feature)
       return {
         closedForm: () => fimClosedForm(feature, frames, requirement),
         search: () => ({ type: 'max-fim', ...searchFim(feature, frames, requirement) }),

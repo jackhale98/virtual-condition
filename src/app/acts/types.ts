@@ -124,7 +124,7 @@ export type EdgePlan = { shape: EdgeShape; letters: Readonly<Record<'x' | 'y' | 
 export type EdgeScene = { kind: 'edge'; plan: EdgePlan; shape: EdgeShape } & (Live | (Release<EdgePose> & { lines: EdgeLines; worst: WorstStep }))
 
 export type ShaftScenePlan = ShaftPlan & { letters: readonly [string, string] }
-export type ShaftScene = { kind: 'shaft'; plan: ShaftScenePlan; shape: ShaftShape } & (Live | (Release<ShaftPose> & { worst: WorstFim }))
+export type ShaftScene = { kind: 'shaft'; plan: ShaftScenePlan; shape: ShaftShape } & ((Live & { /** The only space to draw, on a page that is about that one. */ only?: 'form' }) | (Release<ShaftPose> & { worst: WorstFim }))
 
 /** The letters of the datums, by what each one is on this part. */
 export type BorePlan = { body: BoreBody; letters: Readonly<Partial<Record<BoreSeat, string>>> }

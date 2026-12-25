@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 18 can be played as drafts, with 34 draft handbook pages, and wait for the owner's review.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 18 can be played as drafts, with 35 draft handbook pages, and wait for the owner's review.
 
 ## 1. Decisions already made
 
@@ -248,6 +248,7 @@ The same audit runs on the locked part of every puzzle, so a drawing we hand the
 
 These are safe for the current puzzles, but the reviewer should know them:
 - Rotations are treated as small, which holds at tolerance scale.
+- Cylindricity on a turned surface is judged by what it leaves of the taper: how much the radius may change from end to end, about an axis that no frame holds. It never holds a surface by itself. Only without a datum and without a modifier.
 - Sections of a turned surface are treated as round. An out-of-round section within the size limits cannot reach further.
 - Datum faces are treated as flat and square when judging. Their own controls are shown but not scored.
 - The worst part for a pattern keeps its axes square. A test confirms tilted legal parts are never worse.
@@ -384,13 +385,14 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 | `elevator-shaft` | A bore with a beam along it | The beam lands inside its ring and the car goes up to the last floor | The rails follow the beam, and the car runs into a sill |
 | `battery-module` | A row of cells and two end plates | The lid closes and the lamps light one by one | The last cell stands on top and the lid hits it, or the cells knock against the plates |
 | `feed-pump` | Two surfaces of a shaft | The needle climbs to its mark, and the seal stays dry | Steam blows out past the lip, the drum grinds and smokes in its bushing, or both |
+| `laser-printer` | One long surface of a shaft | The page comes out in one even gray | The page has a dark band at every turn of the drum, or gets paler toward one side |
 | `reactor-vessel` | A flange with standing studs, and the head that comes down over them | The nuts go on and the pressure climbs | The head hangs on the tips of the studs, or its lip stands on the rim of the bore |
 | `turbocharger` | A rotor, a housing and a cover | Both wheels spin up and the needle climbs into the green | The blades scrape along the cover and spark, or the air slips back over them and the needle hardly moves |
 | `gear-pair` | Two bores | The gripper holds its egg | The gears bind or rattle. This one is older and has its own files, because teeth need more than pieces |
 
 A machine never decides anything. The judge's result picks how it runs. `tests/parts/kits.test.ts` checks the pieces and motion of every machine, and `tests/app/machines.test.ts` plays every expected answer of every puzzle that has one, so a new machine puzzle is covered as soon as its folder is there.
 
-A piece can have several holes, and a machine can have `flats`: shapes that face the viewer, such as a flame. They are never cut in two, and those in front of the cut go with it. For a part that lies along the view it can also have `lying` pieces: rounds, tubes and any other section, from one place along the part to another. They are cut open along the axis, can turn about it, and can come down with the part. `cased` pieces are housings turned about an axis along the view, with a channel wound around them if they have one, as on a turbocharger or a pump. `runsIn` says what each of the player's surfaces runs in there, and how the machine fails when that one is wrong.
+A piece can have several holes, and a machine can have `flats`: shapes that face the viewer, such as a flame. They are never cut in two, and those in front of the cut go with it. For a part that lies along the view it can also have `lying` pieces: rounds, tubes and any other section, from one place along the part to another. They are cut open along the axis, can turn about it, and can come down with the part. `cased` pieces are housings turned about an axis along the view, with a channel wound around them if they have one, as on a turbocharger or a pump. `runsIn` says what each of the player's surfaces runs in there, and how the machine fails when that one is wrong. A machine that `prints` also has a sheet of paper. `src/stage/print.ts` works out how dark each dot on it is from the same surface that is on the bench, and it looks even exactly as long as the surface does its job, which a test checks.
 
 Machines work with the acts for pins and rods, for discs and seating faces, for brackets, for rails, for shafts with steps, for rows, for a head that is lowered over studs and for a turbocharger. The acts for holes, edges, bores and plain shafts take one when a puzzle needs it.
 
@@ -486,7 +488,7 @@ Each page fits one screen on a desktop, which `e2e/desk.spec.ts` measures: the s
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control, comparing-callouts and concentricity. The real parts added flatness, straightness, parallelism, refinement, virtual-condition, datum-order, space-between-parts, adding-up-a-row, gap-through-parts and going-on-in-steps. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
+Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control, comparing-callouts and concentricity. The real parts added flatness, straightness, parallelism, refinement, virtual-condition, datum-order, space-between-parts, adding-up-a-row, gap-through-parts, going-on-in-steps and cylindricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
 ### Package 1: sixteen real parts (agreed 24 December 2026)
 
@@ -518,7 +520,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 | 5 | Survey laser on its mount | The beam misses a mark 20 m away | Aim. A tiny lean at the base is a big miss far away, so the player works back from the miss to the frame | New, in place of draft 5. **Built** |
 | 6 | Dowel cover | It doesn't drop on | Unchanged, approved as puzzle 8 | Puzzle 8 |
 | 7 | Aileron hinge: three brackets on a wing and one long pin | The pin doesn't go in, although every bracket passed inspection | *Only the datums can be changed*, and their order must be the order the bracket seats in. **Built**, as a draft in the place of puzzle 4 until the set is numbered | New |
-| 8 | Laser printer drum | Streaks on the page | One section at a time, or the whole surface | Draft 15 |
+| 8 | Laser printer drum | A dark band at every turn, or a page that gets paler toward one side | Two faults to tell apart on the page. Which control stops both: one section at a time, the shape alone, or the whole surface. **Built**, as a draft in the place of puzzle 15 until the set is numbered | Draft 15 |
 | 9 | Wing access panel | It stands up into the airflow | *Correct a colleague's drawing.* Move the zone, don't shrink it | Drafts 13 and 14 |
 
 **Apply**
@@ -556,7 +558,7 @@ After steps 1 and 2 the drafts can be moved to their new parts in groups of thre
 
 ### The first drafts, as built
 
-They stay on the drafts page until their replacement is there. Rows 1 to 7, 10 to 12 and 16 to 18 already show the real parts. Only puzzle 8 is approved.
+They stay on the drafts page until their replacement is there. Rows 1 to 7, 10 to 12 and 15 to 18 already show the real parts. Only puzzle 8 is approved.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -574,7 +576,7 @@ They stay on the drafts page until their replacement is there. Rows 1 to 7, 10 t
 | 12 | A ⌀10.0–10.3 bore along a ⌀27.9–28.1 fuel rail leaves a wall of at least 8.5 | The quote with position ⌀0.6 at LMC to A | The numbers put the three in exactly the wrong order: ⌀0.4 at MMC bursts, and ⌀0.5 without a modifier scraps a quarter of the good rails |
 | 13 | A cover's curved edge matches the housing within 0.3, in or out | Profile of a surface 0.4 to A, B, C | Reading the value as plus-or-minus; leaving out datums |
 | 14 | A cover edge stands proud by at most 0.1, but may sit back 0.5 | Profile 0.4 U 0 to A, B, C | An equal zone stands proud by 0.3 |
-| 15 | A blade wipes a whole Ø29.9–30.0 roller, which may move 0.05 | Total runout 0.05 to A-B | Circular runout lets taper reach 0.10 |
+| 15 | The gap over the ⌀29.9–30.0 drum of a laser printer may change by 0.05, and the developer roller uses 0.01 of that | Total runout 0.04 to A-B | Circular runout stops the bands and leaves the pale side, because the radius may still taper by 0.05. Cylindricity stops the pale side and leaves the drum off its axis. The whole 0.05, with nothing left for the other roller |
 | 16 | On the shaft of a boiler feed pump, a seal lip runs on one ring that may move 0.05, and the drum may move 0.08 over all of its length | Circular runout 0.05 on the seal seat and total runout 0.08 on the drum, both to A-B | The same control on both. Circular runout lets the drum taper by another 0.05, and total runout on the seal seat scraps shafts with a harmless taper |
 | 17 | Twelve cells and two end plates share 337 ±0.1 between the holes of a cooling plate, with 0 to 2 of room left over | Cells 25.95–26.05 thick, and position ⌀0.3 to A, D, C on the hole of the end plate | The hole measured from the outside of the plate, so that its depth counts twice; limits that look tight for one cell and add up to more than all the room |
 | 18 | The wheel of a turbocharger, ⌀51.95–52.05, turns in a cover of ⌀52.95–53.05 with a gap of 0.1 to 0.9 on every side | Circular runout 0.1 to A-B on the wheel, position ⌀0.25 to C on the spigot of the housing, and position ⌀0.15 to A, B on the throat of the cover | The same letters on both housings: on one C is where the shaft turns, and on the other it is only where the hose goes on. MMC on the throat, which lets the widest one be further off |
@@ -588,6 +590,7 @@ Notes on them:
 - **Puzzle 11** starts from a drawing that works and wastes, so the player looks for what else could pass. Its simulated mold is worn and cuts the grooves a little deep. The first draft 11, where the player set the size of four holes, is a test now.
 - **Puzzle 16** judges the two surfaces apart, and takes the casing, the lip and the bushing as perfectly in line with the axis of the bearings. Only the sizes that have a job are on the drawing. The seat of the impellers and all the lengths come from the model with a general profile. The first draft, one seal on a plain shaft, is a test file now.
 - **Puzzle 17** asks for the worst case, as every puzzle does. A real maker of modules might use statistics for twelve cells, and the handbook page says so. The spread of the cells is stated on the module's sheet, so that the player knows what tighter limits would scrap. Only A, D, C is judged: with C before D the plate touches side D at one point and turns, which the engine sends back as something it cannot judge yet.
+- **Puzzle 15** takes 0.05 as the change in the gap that shows on the page. Published patents describe the effect, and gaps of about 0.2 to 0.5, but no such limit, so the number is ours. Both rollers turn in fixed side plates. In many real printers the developer roller has spacers that ride on the drum, which would hide a wobble, and the owner is asked about that. Circular runout 0.02 together with cylindricity 0.02 is just as safe, and it scraps drums that use more of one and less of the other, so it is called wasteful. The first draft, a roller under a blade, is a test file now.
 - **Puzzle 9** makes both plates to the player's one drawing, so one value is given to each.
 - **Puzzles 1, 2, 3 and 6** have their first drafts as test files (`tests/fixtures/`), because the handbook still shows a plain pin, rod, cover and spacer.
 - **Puzzle 1** has a pin that is longer than its bushing. The engine takes an opening to be as long as the pin, so a bent pin is judged a little too strictly.
@@ -684,7 +687,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts one by one. Thirteen are built: the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head and the turbocharger. Rows 8 (laser printer drum) and 9 (wing access panel) are left.
+**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts one by one. Fourteen are built: the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head, the turbocharger and the laser printer drum. Row 9, the wing access panel, is left.
 *Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
@@ -740,7 +743,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head and the turbocharger: ___. Go on with the laser printer drum, row 8.
+> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head, the turbocharger and the laser printer drum: ___. Go on with the wing access panel, row 9.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

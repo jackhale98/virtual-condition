@@ -3,8 +3,8 @@ import { controlsOn, findFeature, firstSegment } from '../model/lookup'
 import type { FeatureState, FimLimit, Made, Part, StepLimit, Vec2 } from '../model/types'
 import type { Verdict } from '../judge/judge'
 import type { WorstStep } from '../judge/edge'
-import { runoutFrames } from '../judge/inspect'
-import { indicatorMovement, type WorstFim } from '../judge/turned'
+import { turnedFrames } from '../judge/inspect'
+import { indicatorMovement, readingFor, type TurnedFrame, type WorstFim } from '../judge/turned'
 import type { WorstPair } from '../judge/worst'
 import { type Freedom, stoppedBy } from '../rules/audit'
 
@@ -94,7 +94,7 @@ export type ReleaseStep =
   /** What is in the middle of them turns, faster and faster. It touches what is around it, or leaves too much room, or neither. Then all of it is cut open. */
   | ({ kind: 'spin-up' | 'spin-up-section' } & GapAround)
   /** What the part belongs to runs, or fails to. */
-  | { kind: 'work'; margin: number; needs?: readonly { feature: string; margin: number }[] }
+  | { kind: 'work'; margin: number; needs?: readonly (TurnResult & { feature: string })[] }
   /** A part that works, but that this drawing rejects. `made` is all of it, where the player controls several features. */
   | { kind: 'scrap'; state: FeatureState; made?: Made }
   /** Parts that were turned down before are measured again: how many of them this drawing takes back, and how many really work. */
@@ -127,10 +127,10 @@ export type AimResult = { miss: number; start: number; limit: number; distance: 
 /** `size` is what lies between them, `room` the largest that would fit, `play` how much room this one has across, and `open` how far apart they stay. */
 export type ShutResult = { why: 'tight' | 'loose'; size: number; room: number; play: number; limit: number; open: number; margin: number }
 export type WallResult = { wall: number; limit: number; margin: number }
-/** How far the indicator moved, against the value in the frame. `feature` is there when the player controls several. */
-export type IndicatorReading = { over: FimLimit['over']; reading: number; allowed: number; feature?: string }
-/** `movement` is how far the surface moves in and out in one turn. */
-export type TurnResult = FimLimit & { movement: number; margin: number }
+/** What was read, against the value in the frame. `itself` is about the surface alone, turned about its own axis. `feature` is there when the player controls several. */
+export type IndicatorReading = { over: FimLimit['over'] | 'itself'; reading: number; allowed: number; feature?: string }
+/** `movement` is how far the surface moves in and out in one turn, where the need is about. `ring` is the same for any one ring. */
+export type TurnResult = FimLimit & { movement: number; ring: number; margin: number }
 
 /** What the stage plays after release. Empty when the drawing is sent back, because no part gets made. */
 export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict): ReleaseStep[] {
@@ -206,13 +206,12 @@ function turnSteps(drawing: Part, featureId: string, worst: WorstFim, margin: nu
   return [...indicated(drawing, featureId, worst), { kind: 'turn', ...result }, { kind: 'turn-section', ...result }]
 }
 
-const turnResult = ({ sections, over, limit }: WorstFim, margin: number): TurnResult => ({ over, limit, movement: indicatorMovement(sections, over), margin })
+const turnResult = ({ sections, over, limit }: WorstFim, margin: number): TurnResult => ({ over, limit, movement: indicatorMovement(sections, over), ring: indicatorMovement(sections, 'any-one-section'), margin })
 
+const OVER = { circular: 'any-one-section', total: 'whole-surface', cylindricity: 'itself' } as const satisfies Record<TurnedFrame['kind'], IndicatorReading['over']>
 /** An indicator checks a surface against each of the frames on it. */
-const indicated = (drawing: Part, featureId: string, { sections }: WorstFim) => runoutFrames(drawing, featureId).map(({ kind, value }) => {
-  const by = kind === 'circular' ? 'any-one-section' : 'whole-surface'
-  return { kind: 'indicate', over: by, reading: indicatorMovement(sections, by), allowed: value } as const
-})
+const indicated = (drawing: Part, featureId: string, { sections }: WorstFim) => turnedFrames(drawing, featureId).map(({ kind, value }) =>
+  ({ kind: 'indicate', over: OVER[kind], reading: readingFor(kind, sections), allowed: value } as const))
 
 /** What the stage plays where the player controls several surfaces of one shaft. Each is checked by itself, on one part that is the worst in every way at once. */
 export function releaseEach(drawing: Part, { outcome, margin, needs = [], rejected, rejectedPart }: Verdict): ReleaseStep[] {

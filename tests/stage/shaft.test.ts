@@ -10,7 +10,7 @@ import { makeShaftFilm } from '../../src/stage/shaft-film'
 import { extremes, sectionAt, shaftFactor, shaftShape, topOf, turned } from '../../src/stage/shaft-shape'
 
 const load = (path: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../${path}.yaml`), 'utf8'))
-const [wiped, sealed] = [load('../puzzles/p15-wiped-roller/puzzle'), load('fixtures/seal-line')]
+const [wiped, sealed] = [load('fixtures/wiped-roller'), load('fixtures/seal-line')]
 const plan = shaftPlan(wiped.problem.reference, 'roller', 'blade')
 const small = fc.double({ min: -0.05, max: 0.05, noNaN: true })
 const section = fc.record({ size: fc.double({ min: 29.9, max: 30, noNaN: true }), offset: fc.tuple(small, small) })

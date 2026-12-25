@@ -3,7 +3,7 @@ import type { Kit } from '../parts/machines/kit'
 import { extremes, type Piece, type Ring, sectionAt, shaftFactor, topOf, turned } from './shaft-shape'
 
 /** A surface of the player's: where it is along the shaft, how large it may be, and what it runs in. Along the shaft everything is as drawn, and what it needs is in real mm. */
-export type RotorSurface = FimLimit & { feature: string; u: readonly [number, number]; largest: number; loosest: number; touch: 'lip' | 'sleeve'; opening: number; called: string }
+export type RotorSurface = FimLimit & { feature: string; u: readonly [number, number]; largest: number; loosest: number; touch: 'lip' | 'sleeve' | 'roller'; opening: number; called: string }
 
 /** A shaft with any number of lengths, as it is drawn: `scale` times its real size, with its middle at 0. */
 export type RotorPlan = {
@@ -61,26 +61,26 @@ export function rotorShape(plan: RotorPlan, factor: number) {
   })
   /** Everything about how far a surface may be from what it runs against. */
   const against = (surface: RotorSurface, sections: readonly Section[]): Against => {
-    const { high } = extremes(surface.touch === 'sleeve' ? sections : [sectionAt(sections, 0.5)])
+    const { high } = extremes(surface.touch !== 'lip' ? sections : [sectionAt(sections, 0.5)])
     return { edge: reach(surface, high), inner: reach(surface, high - surface.limit), high }
   }
   /** The two ends of what a surface runs against: all of it, or a little on each side of the lip. */
-  const span = (surface: RotorSurface): readonly [number, number] => { const middle = along(surface, 0.5); return surface.touch === 'sleeve' ? surface.u : [middle - LIP, middle + LIP] }
+  const span = (surface: RotorSurface): readonly [number, number] => { const middle = along(surface, 0.5); return surface.touch !== 'lip' ? surface.u : [middle - LIP, middle + LIP] }
   const space = (surface: RotorSurface, sections: readonly Section[]): Ring[] => {
     const { edge, inner } = against(surface, sections)
     const [a, b] = span(surface)
-    return (surface.touch === 'sleeve' ? [0, 0.25, 0.5, 0.75, 1] : [0, 1]).map((s): Ring => ({ u: a + (b - a) * s, inner, outer: edge, center: [0, 0] }))
+    return (surface.touch !== 'lip' ? [0, 0.25, 0.5, 0.75, 1] : [0, 1]).map((s): Ring => ({ u: a + (b - a) * s, inner, outer: edge, center: [0, 0] }))
   }
   /**
    * Where a surface is too far from what it runs against, in the upright plane through the axis: how far along, and
-   * between which heights from the axis. `both` looks under the axis as well, for a shaft that is cut open.
+   * between which heights from the axis. `both` looks under the axis as well, for a shaft that is cut open. A roller is only above it.
    */
   const short = (surface: RotorSurface, sections: readonly Section[], turn: number, both: boolean) => {
     const { inner } = against(surface, sections)
     const [a, b] = span(surface)
     const cuts = Array.from({ length: 9 }, (_, i) => a + ((b - a) * i) / 8)
     const shareOf = (u: number) => (u - surface.u[0]) / (surface.u[1] - surface.u[0])
-    return cuts.slice(1).flatMap((to, i) => (both ? [1, -1] : [1]).flatMap((way) => {
+    return cuts.slice(1).flatMap((to, i) => (both && surface.touch !== 'roller' ? [1, -1] : [1]).flatMap((way) => {
       const u = [cuts[i] as number, to] as const
       const reaches = u.map((x) => { const { radius, center: [s, z] } = ring(surface, sections, shareOf(x), turn); return topOf({ radius, center: [s, way * z] }) }) as [number, number]
       if (reaches.every((r) => r >= inner - 1e-6 * factor)) return []

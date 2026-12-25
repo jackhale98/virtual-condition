@@ -12,7 +12,7 @@ import { shaftPlan } from '../../src/stage/shaft-example'
 import { shaftShape } from '../../src/stage/shaft-shape'
 
 const load = (path: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../${path}.yaml`), 'utf8'))
-const [wiped, sealed] = [load('../puzzles/p15-wiped-roller/puzzle'), load('fixtures/seal-line')]
+const [wiped, sealed] = [load('fixtures/wiped-roller'), load('fixtures/seal-line')]
 const axis = (value: number) => ({ value, datums: [{ letter: 'A-B' }] })
 const share = fc.double({ min: 0, max: 1, noNaN: true })
 const made = fc.record({ size: fc.double({ min: 29.9, max: 30, noNaN: true }), off: share, taper: share, journal: share, wobble: share, long: share, ends: share })

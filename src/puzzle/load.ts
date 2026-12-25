@@ -5,7 +5,7 @@ import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
 import { roundHousing } from '../parts/housings'
-import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, type Machine, moduleKit, reactorKit, reactorVesselKit, turbochargerKit } from '../parts/machines'
+import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, laserPrinterKit, type Machine, moduleKit, reactorKit, reactorVesselKit, turbochargerKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { roundFlange, vesselOf } from '../parts/flanges'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
@@ -284,6 +284,13 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
       const steps = (part && steppedOf(part)?.steps) ?? []
       if (!seal || !drum || steps.length !== 5 || steps[1]?.feature !== seal.feature || steps[3]?.feature !== drum.feature) throw new Error('A feed pump needs a stepped-shaft with a seat for a seal, a length for the impellers and a drum, and max_fim for one ring of the first and all of the last')
       return feedPumpKit({ shaft: steps, seal, drum })
+    }
+    case 'laser-printer': {
+      const drum = needs.flatMap((r) => ('max_fim' in r ? [r.max_fim] : []))[0]
+      const part = parts.find((p) => p.id === drum?.part)
+      const steps = (part && steppedOf(part)?.steps) ?? []
+      if (!drum || drum.over !== 'whole-surface' || steps.length !== 5 || steps[2]?.feature !== drum.feature) throw new Error('A laser printer needs a stepped-shaft with a drum between two flanges, and max_fim for all of the drum')
+      return laserPrinterKit({ shaft: steps, drum, roller: spec.roller })
     }
     case 'reactor-vessel': {
       const [over, seat] = [needs.flatMap((r) => ('lowers_over' in r ? [r.lowers_over] : []))[0], needs.flatMap((r) => ('seats_in' in r ? [r.seats_in] : []))[0]]

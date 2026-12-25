@@ -1,0 +1,23 @@
+id: cylindricity
+title: Cylindricity
+order: 30
+symbol: { characteristic: cylindricity }
+short: How far a whole surface may be from a perfect cylinder
+says: >-
+  The whole surface has to fit between two sleeves around one axis, and the number is the space between them. It holds
+  roundness, straightness and taper together. It has no datum, so the two sleeves go wherever the surface goes.
+example:
+  shaft: { size: [39.8, 40] }
+  callout: { circular-runout: { value: 0.25, datums: [A-B] }, cylindricity: { value: 0.06, datums: [] } }
+  slide: off
+  try: Slide the wobble. The surface leaves the axis of the journals, and its two sleeves go along with it.
+use:
+  - Use it where the shape itself matters, such as a journal in a bearing or a pin in a close hole.
+  - Leave the datum boxes empty, because the surface is only compared with a perfect cylinder.
+  - Say in some other way where the surface has to be. A perfect cylinder can still turn about the wrong axis.
+mixed_up:
+  - with: Total runout
+    but: Total runout holds the same shape, and holds it to a datum axis as well. So it also catches a surface that is off that axis.
+  - with: Diameter and radius
+    but: The space between the sleeves is on radius. With 0.06 between them, one end can be up to 0.12 larger on diameter.
+see: [total-runout, taper, refinement]

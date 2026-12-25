@@ -63,6 +63,18 @@ test.describe('puzzle 18, one gap shared between three parts', () => {
     await expect(note(page)).toContainText('You allow 0.083')
   })
 
+  test('concentricity is sent back, and the note says what became of it', async ({ page }) => {
+    await wheel(page)
+    await toDrawing(page)
+    await which(page, /^Housing/).click()
+    await drawFrame(page, 'Concentricity', { on, value: '0.25', datums: ['C'] })
+    await cover(page)
+    await send(page)
+    await expect(note(page)).toContainText('Sent back')
+    await expect(note(page)).toContainText(/removed in the 2018 edition/)
+    await expect(note(page).getByText('Read about concentricity')).toBeVisible()
+  })
+
   test('a part that is left out is sent back, with its own drawing on top', async ({ page }) => {
     await wheel(page)
     await cover(page)

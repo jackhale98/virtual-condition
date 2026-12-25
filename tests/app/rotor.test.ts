@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as fc from 'fast-check'
-import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { rotorAct, rotorPlan, rotorSliders } from '../../src/app/acts/rotor'
 import { rotorDirector } from '../../src/app/acts/rotor-bench'
@@ -10,7 +9,7 @@ import type { RotorScene } from '../../src/app/acts/types'
 import { createJudge } from '../../src/engine'
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer, Drawn } from '../../src/puzzle/schema'
-import type { RotorLook } from '../../src/stage/rotor-scenery'
+import { gapUnderDial } from './dial'
 
 const puzzle = loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles/p16-feed-pump/puzzle.yaml'), 'utf8'))
 const plan = rotorPlan(puzzle)
@@ -156,19 +155,6 @@ it('turns the coupling with the shaft, and carries what is on the shaft at its h
   }
   expect(turning).toBeGreaterThan(20)
 })
-
-/** Builds one moment as the stage would, then measures from the point of the dial straight down to the shaft as it is drawn. */
-function gapUnderDial(scenery: ReturnType<typeof rotorDirector.scenery>, look: RotorLook): number | undefined {
-  scenery.build(look, () => undefined)
-  const [shaft, dial] = [scenery.objects[0], scenery.objects.at(-1)]
-  const point = dial?.getObjectByName('point')
-  if (!shaft || !dial?.visible || !point) return undefined
-  for (const o of [shaft, dial]) o.updateMatrixWorld(true)
-  const at = new THREE.Box3().setFromObject(point, true)
-  const middle = at.getCenter(new THREE.Vector3())
-  const hit = new THREE.Raycaster(new THREE.Vector3(middle.x, middle.y, 200), new THREE.Vector3(0, 0, -1)).intersectObject(shaft, true).find((h) => h.object.name !== 'chalk')
-  return hit ? at.min.z - hit.point.z : undefined
-}
 
 describe('the dial indicator and the shaft, as drawn', () => {
   it.each(answers)('stays on each surface, and goes over the shoulders between them: %s', (_name, answer) => {

@@ -1,4 +1,4 @@
-import type { Section, Vec2 } from '../engine'
+import type { IndicatorReading, Section, Vec2 } from '../engine'
 
 /** How long the three parts of the shaft are and how large, before any error. Its middle is at 0. */
 export type ShaftPlan = {
@@ -76,6 +76,15 @@ export function sectionAt(sections: readonly Section[], share: number): Section 
 export function extremes(sections: readonly Section[]): { high: number; low: number } {
   const all = sections.map(({ size, offset }) => ({ size, off: Math.hypot(...offset) }))
   return { high: Math.max(...all.map((s) => s.size / 2 + s.off)), low: Math.min(...all.map((s) => s.size / 2 - s.off)) }
+}
+
+/** What the needle counts from at one place along a surface, as a distance from the axis in mm. */
+export function zeroOf(over: IndicatorReading['over'], sections: readonly Section[], share: number, turn: number): number {
+  if (over === 'whole-surface') return extremes(sections).low
+  const own = sectionAt(sections, share)
+  if (over === 'any-one-section') return extremes([own]).low
+  // About its own axis only the radius counts, so how high that axis is here is left out.
+  return turned(own.offset, turn)[1] + Math.min(...sections.map((s) => s.size / 2))
 }
 
 /** How high a ring reaches straight above the axis. That is where an indicator or a blade touches it. Its center is as drawn, sideways and up. */

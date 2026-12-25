@@ -1,7 +1,8 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { fimClosedForm, inspectEdge, inspectTurned, profileZone, searchFim, searchStep, stepClosedForm } from '../../src/engine'
-import type { FimLimit, RunoutFrame, Section, StepLimit, TurnedSurface } from '../../src/engine'
+import { fimClosedForm, indicatorMovement, inspectEdge, inspectTurned, profileZone, searchFim, searchStep, stepClosedForm } from '../../src/engine'
+import type { FimLimit, Section, StepLimit, TurnedFrame, TurnedSurface } from '../../src/engine'
+import { createRandom } from '../../src/engine/judge/random'
 
 const mm = (min: number, max: number) => fc.integer({ min: min * 1000, max: max * 1000 }).map((v) => v / 1000)
 const profile = fc.tuple(mm(0.01, 0.8), fc.option(fc.double({ min: 0, max: 1, noNaN: true }), { nil: undefined }))
@@ -42,6 +43,8 @@ const surface = (min: number, max: number): TurnedSurface => ({
   kind: 'turned', id: 'roller', size: { min, max }, length: { min: 79.8, max: 80.2 },
 })
 const runout = fc.record({ kind: fc.constantFrom('circular' as const, 'total' as const), value: mm(0.005, 0.3) })
+/** Cylindricity never comes alone, since it ties nothing to the axis. */
+const form = fc.record({ kind: fc.constant('cylindricity' as const), value: mm(0.005, 0.3) })
 
 describe('runout', () => {
   const roller = surface(29.9, 30)
@@ -62,9 +65,53 @@ describe('runout', () => {
     expect(inspectTurned(roller, [{ kind: 'total', value: 1 }], [section(30.001, 0)])).toBe(false)
   })
 
+  it('cylindricity looks at the surface by itself, wherever its axis is', () => {
+    const frames = [{ kind: 'cylindricity', value: 0.02 }] as const
+    // Off its axis by a lot, and even at an angle to it, but the same all the way along.
+    expect(inspectTurned(roller, frames, [section(30, 0.4), section(30, -0.3)])).toBe(true)
+    // The value is a width on radius, so the size may change by twice as much from one end to the other.
+    expect(inspectTurned(roller, frames, [section(29.96, 0), section(30, 0)])).toBe(true)
+    expect(inspectTurned(roller, frames, [section(29.959, 0), section(30, 0)])).toBe(false)
+  })
+  it('with circular runout and cylindricity, the whole surface can move by both together', () => {
+    const [ring, form] = [{ kind: 'circular', value: 0.03 }, { kind: 'cylindricity', value: 0.02 }] as const
+    const need = { over: 'whole-surface', limit: 0.05 } as const
+    expect(fimClosedForm(roller, [ring, form], need)).toBeCloseTo(0, 9)
+    expect(searchFim(roller, [ring, form], need).margin).toBeCloseTo(0, 5)
+    // The size limits already keep the taper within 0.05 on radius, so a wider value adds nothing.
+    expect(fimClosedForm(roller, [ring, { ...form, value: 0.2 }], need)).toBeCloseTo(-0.03, 9)
+    // One ring by itself is none of its business.
+    expect(fimClosedForm(roller, [ring, form], { ...need, over: 'any-one-section' })).toBeCloseTo(0.02, 9)
+  })
+  it('without anything that ties the surface to the axis, there is no most that it can move', () => {
+    const [form, need] = [[{ kind: 'cylindricity', value: 0.01 }], { over: 'whole-surface', limit: 5 }] as const
+    expect(fimClosedForm(roller, form, need)).toBe(-Infinity)
+    expect(() => searchFim(roller, form, need)).toThrow(/ties/)
+  })
+  it('a bent surface can move no further than a straight one with the same frames', async () => {
+    // The game only makes surfaces with a straight axis. This looks at bent ones, with a cylindricity check of its own.
+    const own = (sections: readonly Section[]) => {
+      const width = ([a, b, c, d]: readonly number[]) => {
+        const at = sections.map(({ size, offset: [x, y] }, i) => { const t = i / (sections.length - 1); return { r: size / 2, off: Math.hypot(x - ((a as number) + (c as number) * t), y - ((b as number) + (d as number) * t)) } })
+        return Math.max(...at.map(({ r, off }) => r + off)) - Math.min(...at.map(({ r, off }) => r - off))
+      }
+      let [best, least] = [[0, 0, 0, 0], width([0, 0, 0, 0])]
+      const next = createRandom(7)
+      for (let step = 0.05; step > 1e-5; step *= 0.97) for (let i = 0; i < 4; i++) { const tried = best.map((v) => v + (next() - 0.5) * step); const w = width(tried); if (w < least) [best, least] = [tried, w] }
+      return least
+    }
+    const bent = fc.array(fc.record({ size: mm(29.9, 30), offset: fc.tuple(mm(-0.02, 0.02), mm(-0.02, 0.02)) }), { minLength: 3, maxLength: 5 })
+    await fc.assert(fc.property(bent, (sections) => {
+      // Whatever its two values are, they are met. What the whole surface moves is then no more than the sum.
+      const [ring, form] = [indicatorMovement(sections, 'any-one-section'), own(sections)]
+      expect(indicatorMovement(sections, 'whole-surface')).toBeLessThanOrEqual(ring + form + 1e-9)
+    }), { numRuns: 100, seed: 8 })
+  })
+
   it('search through inspection agrees with the closed form', async () => {
     const limits: fc.Arbitrary<FimLimit> = fc.record({ over: fc.constantFrom('whole-surface' as const, 'any-one-section' as const), limit: mm(0.01, 0.3) })
-    await fc.assert(fc.property(fc.array(runout, { minLength: 1, maxLength: 2 }), mm(0.01, 0.3), limits, (frames: RunoutFrame[], range, limit) => {
+    await fc.assert(fc.property(fc.array(runout, { minLength: 1, maxLength: 2 }), fc.array(form, { maxLength: 1 }), mm(0.01, 0.3), limits, (runouts, forms, range, limit) => {
+      const frames: TurnedFrame[] = [...forms, ...runouts]
       const feature = surface(30 - range, 30)
       const found = searchFim(feature, frames, limit)
       expect(Math.abs(found.margin - fimClosedForm(feature, frames, limit))).toBeLessThan(1e-5)

@@ -491,18 +491,22 @@ export function explain(problem: Problem, ...drawings: Part[]): Calculation[] {
       case 'max-fim': {
         const body = part(need.part)
         const { size } = requireFeature(body, need.feature, 'turned')
-        const taper = (size.max - size.min) / 2
+        const bySize = (size.max - size.min) / 2
         const whole = need.over === 'whole-surface'
         // With one surface there is nothing to mix it up with.
         const several = problem.requirements.filter((r) => r.type === 'max-fim').length > 1
-        const frames = controlsOn(body, need.feature)
+        const own = controlsOn(body, need.feature)
+        const form = Math.min(Infinity, ...own.filter((c) => c.characteristic === 'cylindricity').map((c) => firstSegment(c).value))
+        const taper = Math.min(bySize, form)
+        const frames = own
           .filter((c) => c.characteristic === 'circular-runout' || c.characteristic === 'total-runout')
           .map((c) => ({ value: firstSegment(c).value, loose: whole && c.characteristic === 'circular-runout', name: c.characteristic.replace('-', ' ') }))
         const movement = (f: (typeof frames)[number]) => f.value + (f.loose ? taper : 0)
         const tightest = frames.reduce((a, b) => (movement(b) < movement(a) ? b : a))
         const steps: Step[] = tightest.loose
           ? [
-              { says: 'Circular runout holds each ring by itself, so the size limits still let the radius change from one end to the other.', sum: `(${mm(size.max)} − ${mm(size.min)}) ÷ 2 = ${mm(taper)}` },
+              { says: 'Circular runout holds each ring by itself, so the size limits still let the radius change from one end to the other.', sum: `(${mm(size.max)} − ${mm(size.min)}) ÷ 2 = ${mm(bySize)}` },
+              ...(form < bySize ? [{ says: 'Cylindricity lets the radius change by less than that.', sum: mm(form) }] : []),
               { says: 'The most an indicator can move as it travels along the turning surface.', sum: sum(tightest.value, '+', taper) },
             ]
           : [{ says: `The most an indicator can move ${whole ? 'as it travels along the turning surface' : 'at any one ring'} is the ${tightest.name} value itself.`, sum: mm(tightest.value) }]

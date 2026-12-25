@@ -5,8 +5,8 @@ import type { Carrier, CylinderPattern, CylinderState, FeatureState, Made, Part,
 import { pushed } from './bore'
 import { type MadeParts, partIn } from './chain'
 import { EPSILON } from './conform'
-import { axisControls, runoutFrames } from './inspect'
-import { inspectTurned, type RunoutFrame } from './turned'
+import { axisControls, turnedFrames } from './inspect'
+import { inspectTurned, type TurnedFrame } from './turned'
 
 /*
  * A wheel turns inside a chain of parts that center each other, and a gap has to stay open all the way around it. It is
@@ -21,7 +21,7 @@ type Round = { feature: CylinderPattern; /** Nothing where all of the part is me
  * is none. `detour` is what then lies between that and `from`: whatever is off there comes on top.
  */
 type Link = { carrier: Carrier; part: Part; from: Round; to: Round & { place: NonNullable<Round['place']> }; by?: Round; detour: readonly Round[] }
-export type Around = { wheel: TurnedSurface; frames: readonly RunoutFrame[]; play: number; links: readonly Link[]; from: number; to: number }
+export type Around = { wheel: TurnedSurface; frames: readonly TurnedFrame[]; play: number; links: readonly Link[]; from: number; to: number }
 
 /** What one part takes of the gap, on radius. `own` is for the feature that it carries, `detour` for what that is measured from, and `fit` for the room it has on the part before it. */
 export type CarrierShare = Carrier & { own: number; detour: number; fit: number }
@@ -48,7 +48,7 @@ export function readAround({ turns, through, from, to }: Need, part: (id: string
   const last = links.at(-1)
   const wheel = requireFeature(rotor, turns.feature, 'turned')
   if (last?.to.feature.material !== 'internal' || last.to.feature.size.min <= wheel.size.max) throw new Error('The last of the parts has to be around the wheel, and wider than it')
-  return { wheel, frames: runoutFrames(rotor, turns.feature), play: turns.play, links, from, to }
+  return { wheel, frames: turnedFrames(rotor, turns.feature), play: turns.play, links, from, to }
 }
 
 function readLink(carrier: Carrier, part: Part): Link {
@@ -76,7 +76,7 @@ const room = ({ feature }: Round, size: number) => (feature.material === 'intern
 const most = (round: Round, of: (size: number) => number) => Math.max(...ends(round).map(of))
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 
-const wobble = (frames: readonly RunoutFrame[]) => Math.min(...frames.map((f) => f.value)) / 2
+const wobble = (frames: readonly TurnedFrame[]) => Math.min(...frames.flatMap((f) => (f.kind === 'cylindricity' ? [] : [f.value]))) / 2
 
 /** What takes away from the gap where it is narrowest, and what adds to it where it is widest. Whatever is off does both. */
 type Terms = { tight: number; loose: number }
