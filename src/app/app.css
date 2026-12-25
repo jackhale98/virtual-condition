@@ -385,6 +385,7 @@ a { color: inherit; }
   .phone .page-top { gap: 0; padding-inline: 8px; }
   .phone .tabs { gap: 0; }
   .phone .tabs button { padding: 0 8px; font-size: 1rem; }
+  .phone .page-top.three .tabs button { padding: 0 5px; font-size: 0.94rem; }
   .phone .page-top.four .tabs button { padding: 0 4px; font-size: 0.9rem; }
   .phone .page-top.four .tabs .mine::before { margin-right: 4px; }
 }
