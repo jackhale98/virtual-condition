@@ -21,6 +21,7 @@ import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import { shellsDirector } from './acts/shells-bench'
 import { slabDirector } from './acts/slab-bench'
+import { turboDirector } from './acts/turbo-bench'
 import type { PinScene, Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
 import { Lens, turnedTo } from './Lens'
@@ -63,6 +64,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         : scene.kind === 'slab' ? <Picture scene={scene} director={slabDirector} calm={calm} />
         : scene.kind === 'screws' ? <Picture scene={scene} director={screwDirector} calm={calm} />
         : scene.kind === 'shells' ? <Picture scene={scene} director={shellsDirector} calm={calm} />
+        : scene.kind === 'turbo' ? <Picture scene={scene} director={turboDirector} calm={calm} />
         : scene.kind === 'shaft' ? <Picture scene={scene} director={shaftDirector} calm={calm} />
         : <Picture scene={scene} director={pinDirector} calm={calm} />}
       <Rule key={key} {...rule} readout={<span className="reading" aria-hidden="true">{readout}</span>} onChange={(to) => { setState({ value: to, modifier }) }} />
@@ -107,7 +109,7 @@ function Picture<S extends Scene | PinScene, L>({ scene, director, calm }: { sce
       return
     }
     // An indicator stands on the shaft, so that needs more room above it. A rod or a boss by itself stands taller than a plate.
-    const [close, down] = scene.kind === 'shaft' ? [0.84, 5] : scene.kind === 'lower' ? [0.92, -6] : tall ? [1, -31] : [1, -13]
+    const [close, down] = scene.kind === 'shaft' ? [0.84, 5] : scene.kind === 'lower' ? [0.92, -6] : scene.kind === 'turbo' ? [0.68, -2] : tall ? [1, -31] : [1, -13]
     const zoom = close * Math.min(width / 225, height / 130)
     const [w, h] = [zoom * 215, zoom * 188]
     stage.resize(width, height, { x: width * 0.37 - w / 2, y: height * 0.5 + down * zoom - h / 2, width: w, height: h })

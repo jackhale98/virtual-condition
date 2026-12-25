@@ -103,7 +103,7 @@ function cutSides(sides: readonly Side[], holes: readonly ShownCylinder[], { thr
   return [...kept.slice(0, at + 1), ...edge, ...kept.slice(at + 1)]
 }
 
-class Mesher {
+export class Mesher {
   private positions: number[] = []
   private normals: number[] = []
 

@@ -29,6 +29,9 @@ export type Timeline<P = Pose> = { duration: number; stops: Stop[]; poseAt: (t: 
 
 const TRACKS = { lift: HEIGHTS.float, coverAside: 0, baseAside: 0, gaugeAside: -1, crateAside: -1, rise: 0, align: 0, slide: 1, restand: 0, tip: 0, mark: 0, view: 0, clash: 0 }
 const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
+  nest: 'Put it together',
+  'spin-up': 'Spin it up',
+  'spin-up-section': 'Cut through',
   gauge: 'Gauge it',
   lay: 'Lay it on',
   screws: 'Put the screws in',

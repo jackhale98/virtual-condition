@@ -22,7 +22,15 @@ const make = (...controls: Control[]): Part => steppedShaft({
   steps: [{ id: 'seal-seat', size: { min: 44.84, max: 45 }, long: 36 }, { across: 55, long: 124 }, { id: 'drum', size: { min: 69.9, max: 70 }, long: 90 }],
   controls,
 })
+/** A shaft between two wheels with blades, both of them beyond its journals. */
+const rotor = (...controls: Control[]): Part => steppedShaft({
+  id: 'rotor', profile: 0.3, journals: { size: { min: 11.99, max: 12 }, long: 12, runout: 0.005 }, steps: [{ across: 11, long: 20 }],
+  beyond: { left: [{ across: 50, long: 10, blades: true }, { across: [46, 20], long: 12, blades: true }], right: [{ across: 11, long: 10 }, { across: [24, 60], long: 14, blades: true }, { id: 'wheel', size: { min: 59.94, max: 60.06 }, long: 12, blades: true }] }, controls,
+})
 const parts: [string, Part][] = [
+  ['two wheels and no frames', rotor()],
+  ['two wheels and a frame on the blades', rotor(on('wheel', 'surface', 'circular-runout'))],
+  ['two wheels and two frames on the size', rotor(on('wheel', 'size', 'circular-runout'), on('wheel', 'size'))],
   ['no frames', make()],
   ['one on each surface', make(on('seal-seat', 'surface'), on('drum', 'surface'))],
   ['one on each size', make(on('seal-seat', 'size'), on('drum', 'size'))],
@@ -63,6 +71,20 @@ describe('the sheet of a shaft with steps', () => {
         expect(steps.filter((s) => points.slice(1).some((p, i) => through(points[i] as readonly [number, number], p, s)))).toHaveLength(points === leader ? 0 : 1)
       }
     }
+  })
+
+  it('draws the blades within the wheels that have them, and only there', () => {
+    const { wheels } = layoutStepped(rotor(), 700, 400)
+    expect(wheels).toHaveLength(2)
+    for (const { outline, blades } of wheels) {
+      const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
+      expect(blades.length).toBeGreaterThan(6)
+      for (const [x, y] of blades.flat()) {
+        expect([x >= Math.min(...xs) - 0.01, x <= Math.max(...xs) + 0.01]).toEqual([true, true])
+        expect([y >= Math.min(...ys) - 0.01, y <= Math.max(...ys) + 0.01]).toEqual([true, true])
+      }
+    }
+    expect(layoutStepped(make(), 700, 400).wheels).toEqual([])
   })
 
   it('moves nothing when a frame is added, and names what the player has', () => {

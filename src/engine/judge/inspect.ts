@@ -3,7 +3,7 @@ import { placedBy } from '../rules/audit'
 import { measuredFrom, patternShift, zoneShift } from '../model/measured'
 import { behindOf } from '../model/sides'
 import type { CylinderPattern, CylinderState, FeatureState, Part, Vec2 } from '../model/types'
-import { type CheckedControl, conforms } from './conform'
+import { axisMiss, type CheckedControl, conforms } from './conform'
 import { inspectEdge } from './edge'
 import { inspectSlab, sizeMiss, type SlabFrame, slabMiss } from './slab'
 import { inspectTurned, type RunoutFrame, runoutMiss } from './turned'
@@ -58,10 +58,12 @@ function framesOn(part: Part, featureId: string): Frame[] {
 }
 
 /**
- * What the frames on one hole come to, however they are written. Two drawings with the same answer here
+ * What the frames on one hole or one turned surface come to, however they are written. Two drawings with the same answer here
  * accept the same parts, such as when a datum only stops a movement that another one stops already.
  */
 export function meaningOf(part: Part, featureId: string): string {
+  const feature = findFeature(part, featureId)
+  if (feature?.kind === 'turned') return JSON.stringify([feature.size, runoutFrames(part, featureId)])
   const { size, centers } = requireFeature(part, featureId, 'cylinders')
   return JSON.stringify([size, centers, framesOn(part, featureId).map(({ segment: { datums: _, ...segment }, ...frame }) => ({ ...frame, segment }))])
 }
@@ -97,6 +99,15 @@ export function clearestReject(part: Part, featureId: string, states: readonly F
     // Without a frame on it, it can only be its size that is wrong.
     const miss = (state: FeatureState) => (state.kind !== 'slab' ? -Infinity : frames.length ? slabMiss(frames, state) : sizeMiss(size, state))
     return states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
+  }
+  if (first?.kind === 'cylinders') {
+    const feature = requireFeature(part, featureId, 'cylinders')
+    // With several holes there is no one number, as their zones move together.
+    if (feature.centers.length > 1) return first
+    const own = framesOn(part, featureId)
+    const miss = (state: FeatureState) => (state.kind === 'cylinders' ? axisMiss(feature, placeFrom(own, state.others, state.sides), state.cylinders[0]) : -Infinity)
+    const clearest = states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
+    return miss(clearest) > 0 ? clearest : first
   }
   if (first?.kind !== 'turned') return first
   const frames = runoutFrames(part, featureId)

@@ -115,8 +115,21 @@ export type Opening = { at: Vec2; radius: number; from: number; to: number }
 /** A place along a turned part: how far in from its end, and the radius there. */
 export type Turned = readonly Vec2[]
 
-/** One length of a stepped shaft. The largest it may be across, how long it is, and the feature on it, if it has one. */
-export type ShaftStep = { across: number; long: number; feature?: string }
+/**
+ * One length of a stepped shaft. The largest it may be across, how long it is, and the feature on it, if it has one. With
+ * `taper` it is not equally wide at its left and right end, and with `blades` it is a wheel that moves a gas.
+ */
+export type ShaftStep = { across: number; long: number; feature?: string; taper?: readonly [number, number] | undefined; blades?: true | undefined }
+
+/** One length of the inside or the outside of a round housing, from where the one before it ends. It can be wider at one end than at the other. */
+export type HousingStep = { across: readonly [number, number]; to: number; feature?: string }
+
+/**
+ * A round housing by everything there is along its axis, from one end to the other. Datum A is at 0. A `scroll` is a pipe
+ * that goes once around it and gets wider on the way, `inside` this far from the axis and starting at `low`. Its radius goes from the first
+ * `size` to the second. Nothing else says which way round the housing goes, so neither does anything for the scroll.
+ */
+export type RoundCasing = { from: number; outside: readonly HousingStep[]; inside: readonly HousingStep[]; scroll?: { inside: number; low: number; size: readonly [number, number]; wall: number } | undefined }
 
 /**
  * One half of a housing, as it lies on its back with its open face up. The `barrel` has the groove in it, the groove's
@@ -146,6 +159,7 @@ export type Looks =
   | { general: number; half: Half }
   | { general: number; rail: Rail }
   | { general: number; behind: Behind }
+  | { general: number; casing: RoundCasing }
   | { layers: readonly Layer[]; openings?: readonly Opening[] }
   | { general: number; ends: { top: Turned; foot: Turned } }
   /** From one end to the other. The model also gives how long each of its features is. */
@@ -218,6 +232,9 @@ export type ChainLink = { part: string; times: number; gives: boolean } & ({ acr
 /** Studs that stand in tapped holes: the thickest that they can be, and how far they stand out. */
 export type Studs = { size: number; stands: SizeLimits }
 
+/** One of the parts between what turns and what it must not touch. It is centered by its feature `from`, and carries the next part, or what must not be touched, on `to`. */
+export type Carrier = { part: string; from: string; to: string }
+
 export type Requirement =
   | { type: 'assembles'; parts: readonly [string, string] }
   /** Loose bolts of this diameter go through both plates. Naming one part twice means both plates are made to its drawing. */
@@ -252,6 +269,11 @@ export type Requirement =
   | { type: 'max-variation'; part: string; feature: string; limit: number }
   /** How thick a part may be anywhere, for what it goes into. It stands on its other face. */
   | { type: 'thickness-within'; part: string; feature: string; from: number; to: number }
+  /**
+   * What turns in one part must never touch the last of the parts around it. `play` is how much room it has across in its
+   * bearings, where the feature is. The parts are listed from those bearings outward. The gap around it may nowhere be narrower than `from` or wider than `to`.
+   */
+  | { type: 'keeps-gap'; turns: { part: string; feature: string; play: number }; through: readonly Carrier[]; from: number; to: number }
   /** Parts in a row, and how much room they may leave. With less than `from` the last one does not go in, and with more than `to` they are loose. */
   | { type: 'leaves-room'; links: readonly ChainLink[]; from: number; to: number }
 

@@ -18,16 +18,20 @@ import type { RowDrawn } from '../../src/stage/row-shape'
 import type { RotorPose } from '../../src/stage/rotor-film'
 import type { RotorMade } from '../../src/stage/rotor-shape'
 import type { SlabPose } from '../../src/stage/slab-film'
+import type { OnePart, TurboPose } from '../../src/stage/turbo-film'
 
 type Pose = PlugPose | SlabPose | MountPose | AimPose | (RailPose & { part: { state: Drilled; lift: number; aside: number } }) | (RotorPose & { part: { state: RotorMade; lift: number; aside: number } })
   | (LowerPose & { left: number; part: { state: readonly ShownAxis[]; lift: number; aside: number } })
   | (RowPose & { left: number; part: { state: RowDrawn; lift: number; aside: number } })
+  | (TurboPose & { left: number; part: { state: OnePart | 'together'; lift: number; aside: number } })
 /** What lies on its side has a film that says how high its feet or its axis are, instead of how far it is lifted. */
-const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose | RowPose | LowerPose, foot: number): Pose =>
+const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose | RowPose | LowerPose | TurboPose, foot: number): Pose =>
   ('rail' in pose ? { ...pose, part: { state: pose.rail.bore, lift: pose.rail.foot - foot, aside: pose.rail.aside } }
     : 'rotor' in pose ? { ...pose, part: { state: pose.rotor.made, lift: pose.rotor.height - foot, aside: pose.rotor.aside } }
     // Here the player's part stands still, and what comes down on it is what counts.
     : 'vessel' in pose ? { ...pose, left: 0, part: { state: pose.vessel.studs, lift: pose.head.lift, aside: pose.vessel.aside } }
+    // Three parts go together, and after that one of them can go into the crate by itself.
+    : 'cold' in pose ? { ...pose, left: 0, part: pose.thrown ? { state: pose.thrown, lift: pose.drop, aside: pose.crate.aside } : { state: 'together', lift: 0, aside: pose.machine.aside } }
     // Every part of a row goes in by itself, and none of them can move once it is there.
     : 'row' in pose ? { ...pose, left: 0, part: { state: pose.row, lift: pose.plates[0], aside: pose.machine.aside } } : pose)
 
@@ -52,7 +56,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   const film = act.film(drawing, verdict, ...also)
   if (!film) throw new Error('Nothing to show')
   const scene = film.sceneAt(0, false, false)
-  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor' && scene.kind !== 'row' && scene.kind !== 'lower') || scene.mode !== 'release') throw new Error('This act has no machine')
+  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor' && scene.kind !== 'row' && scene.kind !== 'lower' && scene.kind !== 'turbo') || scene.mode !== 'release') throw new Error('This act has no machine')
   const { timeline } = scene
   const poses: Pose[] = Array.from({ length: 901 }, (_, i) => poseOf(timeline.poseAt((i / 900) * timeline.duration), machine.holds.foot))
   const jams = verdict.outcome === 'jams'
@@ -66,7 +70,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
     // What does not go in, or not all the way, never gets to run. It is only pushed or knocked.
     const goes = machine.runs === 'after' && !fates.has('tight') && !fates.has('stuck')
     if (goes) expect(shown).toBe(true)
-    if (goes) expect(kinds.some((k) => k === 'work' || k === 'close' || k === 'play')).toBe(true)
+    if (goes) expect(kinds.some((k) => k === 'work' || k === 'close' || k === 'play' || k === 'spin-up')).toBe(true)
     expect(fates.has('works')).toBe(!jams)
   })
 

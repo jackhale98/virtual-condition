@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec2 } from '../../engine'
-import { circle, FATES, type Flat, heights, isRound, type Kit, type Lying, type Moves, type Piece, type Place, rightOf, type Turned } from '../../parts/machines/kit'
+import { type Cased, circle, FATES, type Flat, heights, isRound, type Kit, type Lying, type Moves, type Piece, type Place, rightOf, type Turned } from '../../parts/machines/kit'
+import { cased } from '../casing'
 import { wash } from '../ink'
 import { PartMesh, slideAside } from '../scenery'
 import { curvedPlate, type Cut, lathe, rail, shaft, sheets, type Solid, tube } from '../solids'
@@ -19,7 +20,7 @@ const color = (value: string) => new THREE.Color().setStyle(new THREE.Color(valu
 /** A machine made from pieces, on the bench. It only puts things where the description says that they are. */
 export class KitProps {
   readonly group = new THREE.Group()
-  private readonly groups = new Map<string, { holder: THREE.Group; parts: { piece: Piece | Lying | Turned | Flat; mesh: PartMesh; order: number }[] }>()
+  private readonly groups = new Map<string, { holder: THREE.Group; parts: { piece: Piece | Lying | Turned | Cased | Flat; mesh: PartMesh; order: number }[] }>()
   private readonly noise = new THREE.Group()
 
   /**
@@ -28,8 +29,8 @@ export class KitProps {
    */
   constructor(private readonly kit: Kit, private readonly onto: (p: Vec2) => Vec2 = onBench) {
     /** Pieces that move together and look the same are one body, so the lines across its cut face run on from one to the next. */
-    const bodies = [...new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? [])].map((p) => `${p.moves} ${p.color}`))]
-    ;[...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.flats ?? [])].forEach((piece, i) => {
+    const bodies = [...new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.cased ?? [])].map((p) => `${p.moves} ${p.color}`))]
+    ;[...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.cased ?? []), ...(kit.flats ?? [])].forEach((piece, i) => {
       const known = this.groups.get(piece.moves) ?? { holder: new THREE.Group(), parts: [] }
       this.groups.set(piece.moves, known)
       known.holder.name = piece.moves
@@ -82,7 +83,8 @@ export class KitProps {
       if (!holder.visible) continue
       for (const { piece, mesh, order } of parts) {
         // Whatever is cut open stands still, so the cut is where it would be on the bench.
-        if ('at' in piece) mesh.update([cut], () => lathe(piece.outline, this.onto(piece.at), cut, 0.02 * (order + 1)))
+        if ('casing' in piece) mesh.update([cut !== undefined], () => cased(piece.casing, { along: this.onto([1, 0]), side: this.onto([0, -1]), axis: piece.axis }, cut !== undefined, 0.02 * (order + 1)))
+        else if ('at' in piece) mesh.update([cut], () => lathe(piece.outline, this.onto(piece.at), cut, 0.02 * (order + 1)))
         else if ('outline' in piece) mesh.update([cut !== undefined], () => flatSolid(piece, cut !== undefined))
         else if ('u' in piece) mesh.update([cut !== undefined], () => lyingSolid(piece, this.onto, cut ? 0.02 * (order + 1) : undefined))
         else mesh.update([cut], () => solidOf(piece, this.onto, cut && behind(cut, 0.02 * (order + 1))))

@@ -89,6 +89,63 @@ function linkOf(own: Part, link: Link): { link: Link; ends: [number, number]; st
   ] }
 }
 
+type Gap = Extract<Problem['requirements'][number], { type: 'keeps-gap' }>
+/**
+ * The narrowest and the widest that the gap around a wheel gets, one part after the other. Of whatever has two limits, the one
+ * that is worse is taken by itself for each of the two.
+ */
+function gapSteps({ turns, through, from, to }: Gap, part: (id: string) => Part): { steps: Step[]; margin: number } {
+  const name = (id: string) => id.replaceAll('-', ' ')
+  const rotor = part(turns.part)
+  const wheel = requireFeature(rotor, turns.feature, 'turned').size
+  const runout = frameOn(rotor, turns.feature, controlsOn(rotor, turns.feature)[0]?.characteristic ?? '').value
+  /** How far the axis of this may be off at this size, and how far at the size where that is most. */
+  const off = (own: Part, id: string, size: number) => zoneDiameter(requireFeature(own, id, 'cylinders'), frameOn(own, id, 'position'), size) / 2
+  const sizes = (own: Part, id: string) => { const { min, max } = requireFeature(own, id, 'cylinders').size; return [min, max] as const }
+  const most = (own: Part, id: string) => Math.max(...sizes(own, id).map((s) => off(own, id, s)))
+  const ends = through.map((link) => ({ link, own: part(link.part) }))
+  const last = ends.at(-1)
+  if (!last) throw new Error('Nothing is around the wheel')
+  const around = last.link.to
+
+  const lost: { says: string; of: number }[] = [
+    { says: `The ${name(turns.feature)} turns about its bearings with a runout of ${mm(runout)}, so its middle is off by half of that.`, of: runout / 2 },
+    { says: `The play of ${mm(turns.play)} in the bearings lets the shaft lie half of that to one side.`, of: turns.play / 2 },
+    ...ends.flatMap(({ link, own }, i) => {
+      const letters = frameOn(own, link.to, 'position').datums.map((d) => own.datumFeatures.find((f) => f.letter === d.letter)).filter((d) => d !== undefined)
+      const start = letters.find((d) => own.features.some((f) => f.id === d.feature && f.kind === 'cylinders'))
+      const placed = (id: string) => controlsOn(own, id).some((c) => c.characteristic === 'position')
+      const between = start?.feature === link.from ? [] : [link.from, start?.feature ?? ''].filter(placed)
+      const before = ends[i - 1]
+      const fits = before && ([[before.own, before.link.to], [own, link.from]] as const).map(([p, id]) => sizes(p, id))
+      /** The next part goes on this one, so a bonus counts only together with the room that goes with it. */
+      const next = ends[i + 1]
+      const zone = next ? Math.max(...sizes(own, link.to).map((s) => off(own, link.to, s) - s / 2)) + sizes(own, link.to)[0] / 2 : 0
+      return [
+        ...(fits ? [{ says: `The largest ${name(link.from)} on the smallest ${name(before.link.to)} leaves room to one side: half of ${mm(fits[1]?.[1] ?? 0)} − ${mm(fits[0]?.[0] ?? 0)}.`, of: ((fits[1]?.[1] ?? 0) - (fits[0]?.[0] ?? 0)) / 2 }] : []),
+        ...between.map((id) => ({ says: `The ${name(link.to)} is measured from ${letters.map((d) => d.letter).join(' and ')}, but what has to be in line with it is the ${name(link.from)}. So where the ${name(id)} is counts too: half of its zone.`, of: most(own, id) })),
+        ...(next ? [{ says: frameOn(own, link.to, 'position').modifier ? `The axis of the ${name(link.to)} is off by half of its zone, bonus included, at the size where that and the room around it come to the most.` : `The axis of the ${name(link.to)} is off by half of its zone.`, of: zone }] : []),
+      ]
+    }),
+  ]
+  const all = lost.reduce((total, l) => total + l.of, 0)
+  const zoneAt = (s: number) => off(last.own, around, s)
+  const [tight, loose] = [-1, 1].map((way) => sizes(last.own, around).map((s) => ({ s, reach: zoneAt(s) + (way * s) / 2 })).reduce((a, b) => (b.reach > a.reach ? b : a)).s) as [number, number]
+  const narrow = tight / 2 - wheel.max / 2 - zoneAt(tight) - all
+  const wide = loose / 2 - wheel.min / 2 + zoneAt(loose) + all
+  return {
+    margin: Math.min(narrow - from, to - wide),
+    steps: [
+      ...lost.map((l) => ({ says: l.says, sum: mm(l.of) })),
+      { says: 'All of these can point the same way.', sum: `${lost.map((l) => mm(l.of)).join(' + ')} = ${mm(all)}` },
+      { says: `Narrowest: a ${name(around)} of ⌀${mm(tight)} around a wheel of ⌀${mm(wheel.max)}, off by half of its own zone${frameOn(last.own, around, 'position').modifier ? ' at that size' : ''} and by all of the rest.`, sum: `${mm(tight / 2)} − ${mm(wheel.max / 2)} − ${mm(zoneAt(tight))} − ${mm(all)} = ${mm(narrow)}` },
+      { says: `The blades need ${mm(from)}.`, sum: sum(narrow, '−', from) },
+      { says: `Widest, on the other side: ⌀${mm(loose)} around ⌀${mm(wheel.min)}.`, sum: `${mm(loose / 2)} − ${mm(wheel.min / 2)} + ${mm(zoneAt(loose))} + ${mm(all)} = ${mm(wide)}` },
+      { says: `More than ${mm(to)} costs the boost. The smaller of the two decides.`, sum: sum(to, '−', wide) },
+    ],
+  }
+}
+
 /**
  * The worst case for each requirement, worked by hand in small steps for the reviewer to follow. It is
  * written apart from the judge, and a test checks that both end with the same margin.
@@ -454,6 +511,13 @@ export function explain(problem: Problem, ...drawings: Part[]): Calculation[] {
           steps: [...steps, { says: 'Left of what is allowed.', sum: sum(need.limit, '−', movement(tightest)) }],
           margin: need.limit - movement(tightest),
           means: 'the indicator movement still allowed',
+        }
+      }
+      case 'keeps-gap': {
+        const { steps, margin } = gapSteps(need, part)
+        return {
+          asks: `All the way around the ${need.turns.feature.replaceAll('-', ' ')}, the gap has to stay between ${mm(need.from)} and ${mm(need.to)} while it turns.`,
+          steps, margin, means: 'how much of the gap is left over on one side',
         }
       }
       case 'leaves-room': {

@@ -1,4 +1,4 @@
-import type { Control, Fault, FeatureState, Lowered, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstLowering, WorstOffset, WorstPlay, WorstRoom, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Fault, FeatureState, Lowered, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstGap, WorstLowering, WorstOffset, WorstPlay, WorstRoom, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { AimPose } from '../../stage/aim-film'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
@@ -21,6 +21,8 @@ import type { RowMade, RowPlan, RowShape } from '../../stage/row-shape'
 import type { RotorPose } from '../../stage/rotor-film'
 import type { RotorPlan, RotorShape } from '../../stage/rotor-shape'
 import type { RailShape } from '../../stage/rail-shape'
+import type { TurboFit } from '../../parts/turbo'
+import type { TurboPose } from '../../stage/turbo-film'
 import type { ShellsPose } from '../../stage/shells-film'
 import type { ShellsShape } from '../../stage/shells-shape'
 import type { PlugPose } from '../../stage/plug-film'
@@ -188,7 +190,16 @@ export type RowScene = { kind: 'row'; plan: RowBenchPlan } & (
 export type LowerPlan = { feature: string; body: LowerBody; letters: Readonly<Record<'face' | 'middle' | 'index', string>> & { readonly outside?: string | undefined }; lowered: Lowered; opening: number; machine?: Kit | undefined }
 export type LowerScene = { kind: 'lower'; plan: LowerPlan; shape: LowerShape } & (Live | (Release<LowerPose> & { worst: WorstLowering; drawing: Part; lowered: Lowered; line: Vec2 }))
 
-export type Scene = LowerScene | RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/**
+ * A rotor, the housing that it turns in and the cover around its wheel, with the letters of what is round on each housing.
+ * Without a machine there is only what the drawings say, as in the handbook.
+ */
+export type TurboPlan = { fit: TurboFit; letters: { journals: readonly [string, string]; housing: TurboLetters; cover: TurboLetters }; /** What else is round on each housing, and can be a datum. */ others: { housing: string; cover: string }; machine?: Kit | undefined; /** Only the cover, with the wheel in it, as in the handbook. */ alone?: true }
+export type TurboLetters = { face: string; middle: string; other: string }
+/** `parts` are the drawings of all three. In the live view, `view` names one of the player's surfaces, all of them together, or one of the other views. */
+export type TurboScene = { kind: 'turbo'; plan: TurboPlan; parts: readonly Part[] } & ((Live & { /** How much larger errors are drawn. */ factor: number }) | (Release<TurboPose> & { by: number; worst: WorstGap }))
+
+export type Scene = TurboScene | LowerScene | RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

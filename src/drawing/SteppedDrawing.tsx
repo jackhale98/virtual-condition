@@ -29,8 +29,9 @@ export function SteppedDrawing(props: DrawingProps) {
 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${at.width} ${at.height}`} role="group" aria-labelledby={title} className={`drawing${placing ? ' placing' : ''}`}>
-      <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')}, seen from the side: ${said}, between two journals ${sizes.at(-1)?.words ?? ''}`}</title>
-      {steps.map((s, i) => <rect key={i} {...s} className="view" />)}
+      <title id={title}>{`Drawing of the ${part.id.replaceAll('-', ' ')}, seen from the side: ${said}, ${at.wheels.length ? 'on a shaft with' : 'between'} two journals ${sizes.at(-1)?.words ?? ''}`}</title>
+      {at.solid.map((s, i) => <path key={i} d={`${line(s)}Z`} className="view" />)}
+      {at.wheels.map(({ outline, blades }, i) => <g key={i}><path d={`${line(outline)}Z`} className="view" /><path d={blades.map(line).join('')} className="view-line" /></g>)}
       {first && last && <path d={`M${first.x - 10},${axis}H${last.x + last.width + 10}`} className="center" />}
 
       {sizes.filter((s) => s.feature === LEFT || s.feature === RIGHT).map((s) => (

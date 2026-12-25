@@ -90,8 +90,8 @@ export function createJudge(problem: Problem): (drawing: Part, ...others: Part[]
   const good = working.filter(accepts(references))
   if (good.length === 0) throw new Error('The reference answer accepts no part in the batch')
 
-  // The distance between two holes depends on nothing but what the frames come to, and it is slow to search for.
-  const known = own.length === 1 && requirements.every((r) => r.type === 'center-distance') ? new Map<string, Verdict>() : undefined
+  // The distance between two holes and the gap around a wheel depend on nothing but what the frames come to, and they are slow to search for.
+  const known = requirements.every((r) => (r.type === 'center-distance' && own.length === 1) || r.type === 'keeps-gap') ? new Map<string, Verdict>() : undefined
 
   return (drawing, ...others) => {
     const drawings = [drawing, ...others]
@@ -100,7 +100,7 @@ export function createJudge(problem: Problem): (drawing: Part, ...others: Part[]
     const rules = drawings.flatMap((d) => checkDrawing(d, able))
     if (rules.length) return { outcome: 'sent-back', rules }
     if (!known) return judge(drawings)
-    const meaning = meaningOf(drawing, player.features[0])
+    const meaning = own.map(({ feature, nth }) => meaningOf(drawings[nth] as Part, feature)).join()
     const verdict = known.get(meaning) ?? judge(drawings)
     if (known.size > 5000) known.clear()
     known.set(meaning, verdict)
@@ -135,6 +135,12 @@ function featuresOf(requirement: Requirement, own: readonly Own[]): readonly str
   if (requirement.type === 'leaves-room') {
     const found = own.filter((o) => requirement.links.some((l) => l.part === o.part && ('across' in l ? [l.across] : [l.from, l.to]).includes(o.feature)))
     if (!found.length) throw new Error('"leaves-room" is about none of the parts that are the player\'s')
+    return found.map((o) => o.feature)
+  }
+  if (requirement.type === 'keeps-gap') {
+    const about = [requirement.turns, ...requirement.through.flatMap(({ part, from, to }) => [{ part, feature: from }, { part, feature: to }])]
+    const found = own.filter((o) => about.some((a) => a.part === o.part && a.feature === o.feature))
+    if (!found.length) throw new Error('"keeps-gap" is about none of the parts that are the player\'s')
     return found.map((o) => o.feature)
   }
   const named = 'feature' in requirement && own.some((o) => o.part === requirement.part) ? requirement : undefined

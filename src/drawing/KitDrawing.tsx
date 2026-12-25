@@ -12,12 +12,14 @@ export function KitDrawing({ machine, width, height }: { machine: Kit; width: nu
     <g>
       <clipPath id={`${id}-${name}`}><rect {...window} /></clipPath>
       <g clipPath={`url(#${id}-${name})`} strokeLinejoin="round">
-        {groups.map(({ name: group, shapes }, i) => (
+        {groups.map(({ name: group, shapes, open }, i) => (
           // The lines first and the fill over them, so that pieces of one thing have no line between them.
           <g key={i}>
             {shapes.map((s, n) => <path key={n} d={closed(s)} className="piece-edge" />)}
             {shapes.map((s, n) => <path key={n} d={closed(s)} className="piece" />)}
             {name === 'front' && shapes.map((s, n) => <path key={n} d={closed(s)} fill={`url(#${id}-${[...group].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 ? 'left' : 'right'})`} />)}
+            {open.map((s, n) => <path key={n} d={closed(s)} className="piece-edge" />)}
+            {open.map((s, n) => <path key={n} d={closed(s)} className="cut-open" />)}
           </g>
         ))}
         {mine.map((s, i) => <path key={i} d={closed(s)} className="piece-mine" />)}

@@ -22,11 +22,11 @@ export function indicatorMovement(sections: readonly Section[], over: FimLimit['
 export const runoutMiss = (frames: readonly RunoutFrame[], sections: readonly Section[]): number =>
   Math.max(...frames.map(({ kind, value }) => indicatorMovement(sections, kind === 'circular' ? 'any-one-section' : 'whole-surface') - value))
 
-/** Would inspection accept this surface? */
-export function inspectTurned(feature: TurnedSurface, frames: readonly RunoutFrame[], sections: readonly Section[]): boolean {
+/** Would inspection accept this surface? `slack` is only there for rounding. */
+export function inspectTurned(feature: TurnedSurface, frames: readonly RunoutFrame[], sections: readonly Section[], slack = EPSILON): boolean {
   const { min, max } = feature.size
-  if (sections.some((s) => s.size < min - EPSILON || s.size > max + EPSILON)) return false
-  return runoutMiss(frames, sections) <= EPSILON
+  if (sections.some((s) => s.size < min - slack || s.size > max + slack)) return false
+  return runoutMiss(frames, sections) <= slack
 }
 
 /**

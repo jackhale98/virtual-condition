@@ -5,6 +5,7 @@ import { axesOf, type Reseated, sidesOf } from '../model/sides'
 import type { CylinderPattern, FeatureState, Part, Requirement, Studs } from '../model/types'
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
+import { gapClosedForm, gapWorks, readAround, searchGap, type WorstGap } from './around'
 import { type Aimed, aimClosedForm, missOf, searchAim, type WorstAim } from './aim'
 import { type MadeParts, partIn, readChain, roomClosedForm, roomWorks, searchRoom, type WorstRoom } from './chain'
 import { searchStep, stepClosedForm, stepMargin, type WorstStep } from './edge'
@@ -40,6 +41,7 @@ export type WorstCase =
   | ({ type: 'max-gap' | 'max-variation' } & WorstSlab)
   | ({ type: 'thickness-within' } & WorstThickness)
   | ({ type: 'leaves-room' } & WorstRoom)
+  | ({ type: 'keeps-gap' } & WorstGap)
 
 /** What every kind of requirement must be able to answer. Add new kinds here. */
 export type Check = {
@@ -285,6 +287,15 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
         search: () => ({ type: 'leaves-room', ...searchRoom(chain) }),
         works: () => { throw new Error('One part by itself leaves no room. It takes all of the row') },
         together: roomWorks(chain),
+      }
+    }
+    case 'keeps-gap': {
+      const around = readAround(requirement, part)
+      return {
+        closedForm: () => gapClosedForm(around),
+        search: () => ({ type: 'keeps-gap', ...searchGap(around) }),
+        works: () => { throw new Error('One part by itself has no gap around it. It takes all of them') },
+        together: gapWorks(around),
       }
     }
     case 'max-fim': {

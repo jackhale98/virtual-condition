@@ -16,13 +16,14 @@ import { screwDirector } from '../../src/app/acts/screws-bench'
 import { shaftDirector } from '../../src/app/acts/shaft-bench'
 import { shellsDirector } from '../../src/app/acts/shells-bench'
 import { slabDirector } from '../../src/app/acts/slab-bench'
+import { turboDirector } from '../../src/app/acts/turbo-bench'
 import type { Scene } from '../../src/app/acts/types'
 import { turnedTo } from '../../src/app/Lens'
 import { entries } from '../../src/app/puzzles'
 import { answerToParts } from '../../src/puzzle/load'
 import { RIGHT } from '../../src/stage/view'
 
-const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, lower: lowerDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, rotor: rotorDirector, row: rowDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector }
+const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, lower: lowerDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, rotor: rotorDirector, row: rowDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector, turbo: turboDirector }
 const momentOf = (scene: Scene): Moment<unknown> => (DIRECTORS[scene.kind] as unknown as Director<Scene, unknown>).moment(scene, 0)
 
 const views = entries.flatMap(({ puzzle }) => {
@@ -32,6 +33,8 @@ const views = entries.flatMap(({ puzzle }) => {
 
 /** Views where the lens has a drawn glass of its own for the part of the drawing that they are about. */
 const DRAWN = ['slab', 'shaft', 'rotor']
+/** Where a view that is not of one part shows all of them, put together. */
+const TOGETHER = ['row', 'turbo']
 /** Of a view of one part among several, what that part alone would be. */
 const kindOf = (scene: Scene) => (scene.kind === 'row' && scene.mode === 'live' && scene.solo ? scene.solo.kind : scene.kind)
 
@@ -55,11 +58,13 @@ describe('what the lens looks at', () => {
     const desk = act.desk(part, view.id, {}, false, ...also)
     const { close, look } = momentOf(desk.scene)
     // Where everything is on the bench at once there is no one place that the drawn glass would look at.
-    if (view.own && !(desk.scene.kind === 'row' && view.on === undefined)) {
+    if (view.own && !(TOGETHER.includes(desk.scene.kind) && view.on === undefined)) {
       expect(close).toBeUndefined()
       return
     }
     if (!close) {
+      // The glass of one that turns looks along its axis, at all of it.
+      if (view.own && desk.scene.kind === 'turbo') return
       expect(DRAWN).toContain(kindOf(desk.scene))
       return
     }

@@ -1,4 +1,5 @@
 import type { Vec2 } from '../../engine'
+import { type Casing, cutFaces } from '../casing'
 
 /*
  * A machine made from pieces. One description gives what stands on the bench, the locked sheet of the
@@ -32,6 +33,9 @@ export type Lying = { moves: string; u: Vec2; section: readonly Vec2[] | { at: V
  * and how high. It is one outline without crossings, counterclockwise, and does not have to be convex, so it can be hollow.
  */
 export type Turned = { moves: string; at: Vec2; outline: readonly Vec2[]; color: string }
+
+/** A housing turned about an axis that lies along the view, at this height. It can have a channel that winds around it. */
+export type Cased = { moves: string; axis: number; casing: Casing; color: string }
 
 /**
  * A flat shape that faces the viewer, such as a flame. Its outline runs across and up, convex and counterclockwise, and
@@ -92,7 +96,7 @@ export type KitSheet = {
   front: { u: Vec2; z: Vec2 }
   above?: { v: Vec2; z: number; /** The player's part in it, as outlines, where that is not just round. */ mine?: readonly (readonly Vec2[])[] } | undefined
   /** What the player's part goes into, where the machine itself does not draw it. */
-  also?: readonly (Piece | Lying | Turned)[]
+  also?: readonly (Piece | Lying | Turned | Cased)[]
   /** The player's part, as boxes in the front view: from and to across, then up. */
   mine: readonly { u: Vec2; z: Vec2 }[]
   /** What is what, in the front view, with any size of the machine itself. With `above`, in the view from above, across and then away. */
@@ -111,6 +115,7 @@ export type Kit = {
   lying?: readonly Lying[]
   /** What is round about something upright. Its axis is in the plane of the cut, or it is cut open on its own. */
   turned?: readonly Turned[]
+  cased?: readonly Cased[]
   /**
    * For a shaft: what each of the player's surfaces runs in, by its name. A lip touches it at one ring, and a sleeve goes
    * around all of it. `opening` is the radius, as drawn, of the sleeve or of what holds the lip, `called` finishes "against
@@ -237,11 +242,15 @@ export function crossed({ shape, holes = [] }: Piece): Vec2[] {
 }
 
 /** What the plane through the middle shows of a solid that it cuts open, as outlines across and up. */
-export function sections(p: Piece | Lying | Turned): Vec2[][] {
+export function sections(p: Piece | Lying | Turned | Cased): Vec2[][] {
+  if ('casing' in p) return cutFaces(p.casing).solid.map((s) => s.map(([u, z]): Vec2 => [u, p.axis + z]))
   if (!('outline' in p)) return slices(p).map(({ u: [u0, u1], z: [z0, z1] }) => [[u0, z0], [u1, z0], [u1, z1], [u0, z1]])
   const { at: [u], outline } = p
   return [outline.map(([r, z]): Vec2 => [u + r, z]), outline.map(([r, z]): Vec2 => [u - r, z]).reverse()]
 }
+
+/** What is open in the middle of it, and covers whatever of the same thing is drawn there. */
+export const openings = (p: Piece | Lying | Turned | Cased): Vec2[][] => ('casing' in p ? cutFaces(p.casing).open.map((s) => s.map(([u, z]): Vec2 => [u, p.axis + z])) : [])
 
 /** Whether a place is inside an outline without crossings, or on its edge. */
 export function encloses(outline: readonly Vec2[], [x, y]: Vec2): boolean {

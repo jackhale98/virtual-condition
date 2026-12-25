@@ -1,17 +1,18 @@
 import { parse } from 'yaml'
-import type { Part, Studs } from '../engine'
+import type { Part, Requirement, Studs } from '../engine'
 import { bossWithBore, housingWithBore, plateAgainstStops, threadSize } from '../parts/bores'
 import { builtPart, housingWithTwoBores } from '../parts/built'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { roundFlange } from '../parts/flanges'
 import { CRADLE, moldedHalf } from '../parts/halves'
+import { roundHousing } from '../parts/housings'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
-import { shaftInBearings } from '../parts/shafts'
+import { shaftInBearings, steppedShaft } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type BoresExample, type EdgeExample, type HalvesExample, type HolesExample, type LoweredExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type GapExample, type HalvesExample, type HolesExample, type LoweredExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -91,6 +92,38 @@ export function loweredParts({ lowered: { thread, stands, opening, outside, lip 
   }
 }
 
+/** The three parts of the small pump on a page, and the gap in it. The callout is on the opening of its cover, and nothing but that and the wheel is off. */
+export function pumpParts({ gap: { wheel, opening, runout, room }, callout }: GapExample, change: { modifier?: 'M' | 'L' | undefined } = {}): { rotor: Part; body: Part; cover: Part; need: Extract<Requirement, { type: 'keeps-gap' }> } {
+  const close = (size: number) => ({ min: size - 0.005, max: size + 0.005 })
+  const about = (size: number) => ({ min: size - 0.1, max: size + 0.1 })
+  /** Everything grows with the wheel. */
+  const k = wheel / 40
+  const square = (feature: string) => toControls({ perpendicularity: { value: 0.02, attach: 'size', datums: [{ letter: 'A' }] } }, feature)
+  const placed = (feature: string, value: number) => toControls({ position: { value, attach: 'size', datums: ['A', 'B'].map((letter) => ({ letter })) } }, feature)
+  return {
+    rotor: steppedShaft({
+      id: 'rotor', profile: 0.4, journals: { size: close(9 * k), long: 8 * k, runout: 0.005 }, steps: [{ across: 8 * k, long: 14 * k }],
+      beyond: {
+        left: [{ across: 36 * k, long: 6 * k, blades: true }, { across: [36 * k, 48 * k], long: 6 * k, blades: true }, { across: 48 * k, long: 3 * k }, { across: 14 * k, long: 12 * k }],
+        right: [{ across: 8 * k, long: 12 * k }, { across: 54 * k, long: 3 * k }, { across: [54 * k, wheel], long: 7 * k, blades: true }, { id: 'wheel', size: close(wheel), long: 11 * k, blades: true }, { across: 12 * k, long: 6 * k }],
+      },
+      controls: toControls({ 'circular-runout': { value: runout, attach: 'surface', datums: [{ letter: 'A-B' }] } }, 'wheel'),
+    }),
+    body: roundHousing({
+      id: 'body', profile: 0.8, from: -5 * k, length: about(40 * k), seat: { value: 0.02, to: 'C' },
+      outside: [{ to: 0, id: 'pilot', size: close(50 * k), letter: 'B' }, { to: 8 * k, across: 66 * k }, { to: 32 * k, across: 44 * k }, { to: 40 * k, across: 86 * k }, { to: 45 * k, id: 'spigot', size: close(74 * k) }],
+      inside: [{ to: 6 * k, across: 14 * k }, { to: 45 * k, id: 'bore', size: close(13 * k), letter: 'C' }], controls: [...square('pilot'), ...placed('bore', 0.2), ...placed('spigot', 0.2)],
+    }),
+    cover: roundHousing({
+      id: 'cover', profile: 0.8, from: 0, length: about(40 * k),
+      outside: [{ to: 5 * k, across: 88 * k }, { to: 13 * k, across: 80 * k }, { to: 31 * k, across: [70 * k, 54 * k] }, { to: 40 * k, id: 'inlet', size: about(53 * k), letter: 'C' }],
+      inside: [{ to: 6 * k, id: 'register', size: close(74 * k), letter: 'B' }, { to: 12.5 * k, across: 70 * k }, { to: 18 * k, across: [58 * k, opening.min] }, { to: 29 * k, id: 'opening', size: opening }, { to: 40 * k, across: [opening.min, 48 * k] }],
+      scroll: { inside: 33 * k, low: 7 * k, size: [8 * k, 12 * k], wall: 3.5 * k }, controls: [...square('register'), ...placed('inlet', 0.4), ...toControls(withModifier(callout, change), 'opening')],
+    }),
+    need: { type: 'keeps-gap', turns: { part: 'rotor', feature: 'wheel', play: 0 }, through: [{ part: 'body', from: 'bore', to: 'spigot' }, { part: 'cover', from: 'register', to: 'opening' }], from: room.min, to: room.max },
+  }
+}
+
 /** The rod or the plate with a boss on a page, and the round feature on it. */
 export function roundPart({ round: { part, size }, callout }: PlugExample, change: { modifier?: 'M' | 'L' | undefined } = {}): { part: Part; feature: string } {
   const controls = toControls(withModifier(callout, change), part === 'boss' ? 'boss' : 'outside')
@@ -140,6 +173,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
     : 'halves' in example ? { part: splitHalf(example), feature: CRADLE }
     : 'row' in example ? { part: rowBlock(example), feature: 'face' }
     : 'lowered' in example ? { part: loweredParts(example).flange, feature: 'threads' }
+    : 'gap' in example ? { part: pumpParts(example).cover, feature: 'opening' }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

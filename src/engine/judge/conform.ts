@@ -54,6 +54,16 @@ export function bendAllowed(feature: CylinderPattern, controls: readonly Checked
   return Math.min(most, ...straight.filter((c) => c.surface).map((c) => c.segment.value))
 }
 
+/** How far the axis of one hole is outside the zone that its datums hold in place, at the end where that is most. Below zero it is inside, and without such a zone there is nothing to miss. */
+export function axisMiss(feature: CylinderPattern, controls: readonly CheckedControl[], state: CylinderState | undefined): number {
+  if (!state) return -Infinity
+  return Math.max(-Infinity, ...controls.flatMap(({ characteristic, segment, fixed, project, from }) => {
+    if (characteristic !== 'position' || !fixed || project) return []
+    const middle = from && (isEach(from) ? from[0] : from)
+    return state.ends.map(([x, y], k) => Math.hypot(x - (middle?.[k]?.[0] ?? 0), y - (middle?.[k]?.[1] ?? 0)) - zoneDiameter(feature, segment, state.size) / 2)
+  }))
+}
+
 /** Would inspection accept this manufactured pattern? `slack` is only there for rounding. */
 export function conforms(
   feature: CylinderPattern,

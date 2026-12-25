@@ -120,6 +120,16 @@ const loweredExample = z.strictObject({
   slide: z.literal('head'),
   try: sentence,
 })
+/** A live wheel in the opening around it, with one rule for the size of that. Both are as far off as the drawings let them be. */
+const gapExample = z.strictObject({
+  /** `opening` is what the callout is on. `runout` is how much the wheel may move in one turn, and `room` how narrow and how wide the gap may get. */
+  gap: z.strictObject({ wheel: z.number().positive(), opening: range, runout: z.number().positive(), room: range }),
+  callout: answer,
+  slide: z.literal('size'),
+  modifiers: z.boolean().default(false),
+  try: sentence,
+})
+export type GapExample = z.output<typeof gapExample>
 export type LoweredExample = z.output<typeof loweredExample>
 export type RowExample = z.output<typeof rowExample>
 export type HalvesExample = z.output<typeof halvesExample>
@@ -147,7 +157,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample, loweredExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample, loweredExample, gapExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

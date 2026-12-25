@@ -1,0 +1,25 @@
+id: gap-through-parts
+title: Following a gap
+order: 26
+symbol: { text: "O o" }
+short: Where the gap around a wheel comes from
+says: >-
+  No part holds a gap by itself. Start at the axis that the wheel turns about, and go from part to part, each time from
+  what centers it to what it centers, until you are at the other side. Whatever is off makes the gap narrower on one
+  side and just as much wider on the other. Half of each zone and half of each runout counts there.
+example:
+  gap: { wheel: 40, opening: [41, 41.4], runout: 0.1, room: [0.3, 0.9] }
+  callout: { position: { value: 0.2, datums: [A, B] } }
+  slide: size
+  modifiers: true
+  try: Pick Ⓜ, then slide the opening to its largest.
+use:
+  - Write down all that lies between. That is every size, the play in the bearings, the room where one part sits on the next, and every zone.
+  - On each part, measure from what centers it. If a frame measures from something else, whatever that is off counts too.
+  - Take off what you can't change. Share out the rest, and give the most to what is hard to make.
+mixed_up:
+  - with: "Bonus tolerance"
+    but: It is free where parts only have to go together. Where a gap may not get too wide either, the largest opening is the worst one to let go further off.
+  - with: "Adding up a row"
+    but: There a thickness counts in full. Around an axis, half of each diameter is on one side.
+see: [adding-up-a-row, bore-as-datum, bonus]

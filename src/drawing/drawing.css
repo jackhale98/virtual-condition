@@ -1,6 +1,9 @@
 .drawing { overflow: visible; }
 .drawing { display: block; font-family: var(--drawn); color: var(--ink); fill: currentColor; user-select: none; -webkit-user-select: none; }
 .drawing .view { fill: #e2e6de; stroke: var(--ink); stroke-width: 2; }
+.drawing .cut-edge { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.drawing .cut { fill: #e2e6de; }
+.drawing .cut-open { fill: var(--paper); }
 .drawing .hole { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .drawing .thin, .drawing .frame, .drawing .basic, .drawing .around { fill: none; stroke: currentColor; stroke-width: 1.25; }
 .drawing .frame, .drawing .basic { fill: var(--paper); }

@@ -31,6 +31,9 @@ export type SteppedLayout = {
   axis: number
   /** Every length of the shaft, from left to right. */
   steps: Box[]
+  /** The same as outlines, for those that are solid, and each wheel: its outline and the edges of its blades. */
+  solid: Vec2[][]
+  wheels: { outline: Vec2[]; blades: Vec2[][] }[]
   /** The player's surfaces, which are above the shaft, and then the two journals below it. */
   sizes: SteppedSize[]
   datums: PlacedDatum[]
@@ -49,6 +52,20 @@ const ABOVE = EDGE + NAMED + 2 * ROW + 8 + 22
 const BELOW = 24 + PLAIN + 2 + ROW + DATUM_SIZE + 8
 /** Between a dimension line and its words, and between two callouts. */
 const [BESIDE, APART] = [13, 14] as const
+
+type Turned = { from: number; to: number; r: readonly [number, number] }
+/**
+ * What the blades of a wheel look like from the side: each goes once from end to end and winds a little around the hub on
+ * the way, so that those near the edge are seen closer together.
+ */
+export function bladesOf(list: readonly Turned[], count = 9, winds = 0.75): Vec2[][] {
+  const [start, end] = [list[0]?.from ?? 0, list.at(-1)?.to ?? 0]
+  const out = (u: number) => { const on = list.find((l) => u <= l.to + 1e-9); return on ? on.r[0] + ((on.r[1] - on.r[0]) * (u - on.from)) / (on.to - on.from) : 0 }
+  return Array.from({ length: count }, (_, i) => {
+    const angle = -Math.PI / 2 + (Math.PI * (i + 0.3)) / count
+    return Array.from({ length: 13 }, (_p, n): Vec2 => { const t = n / 12; const u = start + (end - start) * t; return [u, out(u) * Math.sin(Math.min(Math.PI / 2, angle + winds * (t - 0.5) ** 2 * 4 * (t < 0.5 ? 0.25 : 1)))] })
+  })
+}
 
 /** Places the view of a shaft with any number of lengths, and all its callouts, on a sheet of this size. */
 export function layoutStepped(part: Part, width: number, height: number): SteppedLayout {
@@ -76,6 +93,13 @@ function layoutAt(part: Part, width: number, height: number): SteppedLayout | un
   const axis = (top + foot) / 2
   let x = left
   const steps = body.steps.map(({ across, long: l }): Box => { const box = { x, y: axis - (across * scale) / 2, width: l * scale, height: across * scale }; x += box.width; return box })
+
+  const round = body.steps.map(({ across, taper = [across, across] }, i): Turned => { const { x: from, width: w } = steps[i] as Box; return { from, to: from + w, r: [(taper[0] * scale) / 2, (taper[1] * scale) / 2] } })
+  const outline = (list: readonly Turned[]): Vec2[] => [...list.flatMap(({ from, to, r: [a, b] }): Vec2[] => [[from, axis - a], [to, axis - b]]), ...[...list].reverse().flatMap(({ from, to, r: [a, b] }): Vec2[] => [[to, axis + b], [from, axis + a]])]
+  // Blades that go on from one length into the next are one wheel.
+  const wheels = body.steps.reduce<Turned[][]>((all, s, i) => (!s.blades ? all : body.steps[i - 1]?.blades ? [...all.slice(0, -1), [...all.at(-1) ?? [], round[i] as Turned]] : [...all, [round[i] as Turned]]), [])
+    .map((list) => ({ outline: outline(list), blades: bladesOf(list).map((b) => b.map(([u, y]): Vec2 => [u, axis + y])) }))
+  const solid = round.flatMap((r, i) => (body.steps[i]?.blades ? [] : [outline([r])]))
 
   const boxes: Record<string, Box> = Object.fromEntries(steps.map((s, i) => [`step ${i + 1}`, s]))
   const datums: PlacedDatum[] = []
@@ -131,24 +155,31 @@ function layoutAt(part: Part, width: number, height: number): SteppedLayout | un
     }
   }
 
+  // What hangs over past the journals is wide, so their callouts go under that, and the note above it.
+  const [first, last] = [LEFT, RIGHT].map((id) => body.steps.findIndex((s) => s.feature === id)) as [number, number]
+  const over = first > 0 || last < body.steps.length - 1
   const named = body.steps.flatMap((s, i) => (s.feature && s.feature !== LEFT && s.feature !== RIGHT ? [i] : []))
   const sizes: SteppedSize[] = []
-  for (const [index, over, toLeft] of [...named.map((i) => [i, true, false] as const), [0, false, false] as const, [body.steps.length - 1, false, true] as const]) {
-    // The note goes between the two journals, so it has to have been found room for before the second of them.
-    const made = place(index, over, toLeft)
+  for (const [index, above, toLeft] of [...named.map((i) => [i, true, false] as const), [first, false, over] as const, [last, false, !over] as const]) {
+    const made = place(index, above, toLeft)
     if (!made) return undefined
     sizes.push(made)
   }
   const remark = generalNote(generalProfile(body.general, part.seating[0] ?? ''), TEXT, 'narrow')
-  const [first, last] = sizes.slice(-2) as [SteppedSize, SteppedSize]
-  const from = Math.max(first.at[0] + textWidth(first.words, TEXT + 1), ...first.onSize.map((f) => f.x + f.shape.width))
-  const to = Math.min(last.at[0], ...last.onSize.map((f) => f.x))
+  const [one, other] = sizes.slice(-2) as [SteppedSize, SteppedSize]
+  // The note goes between the callouts of the two journals, or into the corner that the player's surfaces leave free.
+  const [from, to] = over
+    ? [EDGE - APART, Math.min(...sizes.slice(0, -2).map((s) => Math.min(s.line.at(-1)?.[0] ?? width, s.name?.at[0] ?? width)))]
+    : [Math.max(one.at[0] + textWidth(one.words, TEXT + 1), ...one.onSize.map((f) => f.x + f.shape.width)), Math.min(other.at[0], ...other.onSize.map((f) => f.x))]
   if (to - from < remark.width + 2 * APART) return undefined
-  const { note, box: noteBox } = remark.at((from + to - remark.width) / 2, foot + 20)
+  // Above what hangs over on the left, and off it.
+  const beneath = Math.min(height, ...steps.filter((s) => s.x < EDGE + remark.width + APART).map((s) => s.y))
+  if (over && beneath - EDGE < remark.height) return undefined
+  const { note, box: noteBox } = over ? remark.at(EDGE, Math.max(EDGE / 2, Math.min(top - ABOVE + EDGE, beneath - remark.height - 10))) : remark.at((from + to - remark.width) / 2, foot + 20)
   boxes.note = { ...noteBox, height: 2 * note.row + 4 }
   if (note.frame) boxes[note.frame.control.id] = { x: note.frame.x, y: note.frame.y, width: note.frame.shape.width, height: note.frame.shape.height - 1 }
   if (noteBox.y + noteBox.height > height - 2) return undefined
 
   const leads = Object.fromEntries(sizes.flatMap((s) => [[`size ${s.feature}`, s.line] as const, ...(s.leader ? [[`surface ${s.feature}`, s.leader] as const] : [])]))
-  return { width, height, text: TEXT, scale, axis, steps, sizes, datums, note, leads, boxes }
+  return { width, height, text: TEXT, scale, axis, steps, solid, wheels, sizes, datums, note, leads, boxes }
 }

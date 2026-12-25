@@ -1,6 +1,6 @@
 id: comparing-callouts
 title: Comparing two callouts
-order: 32
+order: 33
 symbol: { text: "< >" }
 short: Why the smaller number is not always the tighter drawing
 says: >-

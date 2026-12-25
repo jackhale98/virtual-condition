@@ -1,0 +1,12 @@
+# Only the project owner changes the status to approved.
+status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "Ⓛ on the spigot is as safe as the reference: the smallest spigot is the loosest in the cover, and that one gets no bonus. It takes up to 4 more parts in 1000. The puzzle accepts it, but shows the frame without it as the best answer. Is that right for a player, or should Ⓛ be the best one?"
+  - "The gap counts at its narrowest and its widest place anywhere around the wheel, 0.1 to 0.9. For boost it is more the average that counts. Is a limit on the widest place believable?"
+  - "The runout is measured on the tips of the blades, as on a ground wheel. Would you measure it there, or on the bore or the hub of the wheel?"
+  - "On the spigot and the throat only position, perpendicularity and concentricity are offered, and no runout. Many shops would write runout there. Should it be allowed as well?"
+  - "The shaft has 0.1 of play at the wheel, taken from service data. Is it clear to a player that this counts half on each side, like everything else that goes straight across?"
+  - "The shops hold 0.08 on the wheel, 0.22 on the spigot and 0.12 on the throat. These are made up. Do they fit what grinding, turning and boring to a second datum can do?"
+  - "C first or C after A gives the same answer here, because everything is judged in one plane at the tips of the blades. Is that fair, or should A|C and C|A differ?"
+  - "The cover is held by a spigot that goes into a register. Real covers often use a clamp or a snap ring as well. Is the drawing clear enough about what centers what?"

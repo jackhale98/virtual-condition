@@ -1,0 +1,187 @@
+id: p18-turbocharger
+title: Turbocharger
+standard: ASME-Y14.5-2018
+teaches: [gap-through-parts, bore-as-datum, circular-runout]
+brief: Three parts decide how close the blades run to the cover. Too close, and they touch. Too far, and there is no boost. Put a control on each of them.
+
+# Everything is turned about one axis. The turbine is on the left and the compressor on the right.
+parts:
+  rotor:
+    use: stepped-shaft
+    profile: 0.2
+    journals: { size: [9.99, 10], long: 10, runout: 0.005 }
+    steps:
+      - { across: 9, long: 18 }
+    beyond:
+      left:
+        - { across: 46, long: 8, blades: true }
+        - { across: [46, 60], long: 8, blades: true }
+        - { across: 60, long: 3 }
+        - { across: 17, long: 16 }
+      right:
+        - { across: 9, long: 16 }
+        - { across: 70, long: 3 }
+        - { across: [70, 52], long: 8, blades: true }
+        - { called: wheel, size: [51.95, 52.05], long: 12, blades: true }
+        - { across: 14, long: 8 }
+  housing:
+    use: round-housing
+    profile: 0.8
+    from: -6
+    length: [53.95, 54.05]
+    # The compressor cover seats on this one. It is square to the axis that the shaft turns about.
+    seat: { square: 0.02, to: C }
+    outside:
+      # The turbine housing goes over this.
+      - { to: 0, called: pilot, size: [63.95, 64], datum: B, controls: { perpendicularity: { value: 0.02, datums: [A] } } }
+      - { to: 10, across: 84 }
+      - { to: 44, across: 56 }
+      - { to: 54, across: 104 }
+      - { to: 60, called: spigot, size: [89.92, 89.96] }
+    inside:
+      - { to: 8, across: 18 }
+      # It is straight and square, but may be a good way off to one side.
+      - { to: 60, called: bearing-bore, size: [16, 16.02], datum: C, controls: { position: { value: 0.3, datums: [A, B] }, perpendicularity: { value: 0.01, datums: [A] } } }
+  cover:
+    use: round-housing
+    profile: 0.8
+    length: [45.9, 46.1]
+    outside:
+      - { to: 5, across: 104 }
+      - { to: 14, across: 96 }
+      - { to: 34, across: [84, 66] }
+      # The hose from the air filter goes over this, so it matters little where it is.
+      - { to: 46, called: inlet, size: [64.9, 65.1], datum: C, controls: { position: { value: 0.4, datums: [A, B] } } }
+    inside:
+      - { to: 7, called: register, size: [90, 90.02], datum: B, controls: { perpendicularity: { value: 0.02, datums: [A] } } }
+      - { to: 14.5, across: 86 }
+      - { to: 20, across: [72, 53] }
+      - { to: 33, called: throat, size: [52.95, 53.05] }
+      - { to: 46, across: [53, 60] }
+    scroll: { inside: 40, low: 8, size: [9, 13], wall: 3.5 }
+
+# One feature on each of the three.
+player:
+  - { part: rotor, feature: wheel, tools: [circular-runout, total-runout] }
+  - { part: housing, feature: spigot, tools: [position, perpendicularity, concentricity] }
+  - { part: cover, feature: throat, tools: [position, perpendicularity, concentricity] }
+
+must_hold:
+  # The bearings are in the housing, its spigot centers the cover, and the throat of that is around the wheel.
+  - keeps_gap:
+      turns: { part: rotor, feature: wheel, play: 0.1 }
+      through:
+        - { part: housing, from: bearing-bore, to: spigot }
+        - { part: cover, from: register, to: throat }
+      from: 0.1
+      to: 0.9
+machine: { use: turbocharger, holds: { wheel: 0.08, spigot: 0.22, throat: 0.12 } }
+
+# Simulated turbochargers used for the score, each with a rotor, a housing and a cover of its own.
+# An assumption for the game, not real process data. Spreads are one standard deviation, in mm.
+# Ⓛ on the spigot is as safe as the reference, and takes up to 4 more in 1000, depending on the seed. With this one they tie.
+batch:
+  wheel: { kind: turned, seed: 21, count: 1000, size: [51.96, 52.04], eccentric_spread: 0.013, taper_spread: 0.002 }
+  spigot: { kind: cylinders, seed: 52, count: 1000, size: [89.925, 89.955], location_spread: 0.036, tilt_spread: 0.001, after: { feature: bearing-bore, size: [16.002, 16.018], location_spread: 0.04, tilt_spread: 0.001 } }
+  throat: { kind: cylinders, seed: 23, count: 1000, size: [52.96, 53.04], location_spread: 0.0195, tilt_spread: 0.001, beside: { feature: inlet, size: [64.95, 65.05], location_spread: 0.06 } }
+
+reference:
+  wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+  spigot: { position: { value: 0.25, datums: [C] } }
+  throat: { position: { value: 0.15, datums: [A, B] } }
+
+# margin is how much of the gap is left over, on one side of the wheel. Negative means that the blades touch, or that there is no boost.
+expect:
+  # The usual datums. But the shaft turns in the bearing bore, and that may be off by itself.
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, datums: [A, B] } }
+      throat: { position: { value: 0.15, datums: [A, B] } }
+    outcome: jams
+    margin: -0.15
+  # C again, as on the housing. On the cover that is only where the hose goes on.
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, datums: [C] } }
+      throat: { position: { value: 0.15, datums: [A, C] } }
+    outcome: jams
+    margin: -0.2
+  # What is left for three, given to each of them.
+  - answer:
+      wheel: { circular-runout: { value: 0.5, datums: [A-B] } }
+      spigot: { position: { value: 0.5, datums: [C] } }
+      throat: { position: { value: 0.5, datums: [A, B] } }
+    outcome: jams
+    margin: -0.5
+  # Shared out, but without the play in the bearings and the room around the spigot.
+  - answer:
+      wheel: { circular-runout: { value: 0.14, datums: [A-B] } }
+      spigot: { position: { value: 0.35, datums: [C] } }
+      throat: { position: { value: 0.21, datums: [A, B] } }
+    outcome: jams
+    margin: -0.1
+  # A wide throat never touches the blades. But it is the widest one that leaks the most, and the bonus lets that one be further off.
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, datums: [C] } }
+      throat: { position: { value: 0.15, modifier: M, datums: [A, B] } }
+    outcome: jams
+    margin: -0.05
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, modifier: M, datums: [C] } }
+      throat: { position: { value: 0.15, datums: [A, B] } }
+    outcome: jams
+    margin: -0.02
+  # The smallest spigot is the loosest one, and that gets no bonus here. What a larger one may be further off, it is tighter by.
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, modifier: L, datums: [C] } }
+      throat: { position: { value: 0.15, datums: [A, B] } }
+    outcome: solved
+    margin: 0
+  # The same for all three. It works, but the shop that makes the housings can't hold that.
+  - answer:
+      wheel: { circular-runout: { value: 0.166, datums: [A-B] } }
+      spigot: { position: { value: 0.166, datums: [C] } }
+      throat: { position: { value: 0.166, datums: [A, B] } }
+    outcome: wasteful
+    margin: 0.001
+  # What the shops hold today, and nothing more.
+  - answer:
+      wheel: { circular-runout: { value: 0.08, datums: [A-B] } }
+      spigot: { position: { value: 0.22, datums: [C] } }
+      throat: { position: { value: 0.12, datums: [A, B] } }
+    outcome: solved
+    margin: 0.04
+  - answer:
+      wheel: { total-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, datums: [C, A] } }
+      throat: { position: { value: 0.15, datums: [B] } }
+    outcome: solved
+    margin: 0
+  # B is square to A already, so naming only that changes nothing here.
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { position: { value: 0.25, datums: [C] } }
+      throat: { position: { value: 0.15, datums: [B] } }
+    outcome: solved
+    margin: 0
+  # Square to the face, but it could be anywhere.
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { perpendicularity: { value: 0.05, datums: [A] } }
+      throat: { position: { value: 0.15, datums: [A, B] } }
+    outcome: sent-back
+    rule: uncontrolled
+  - answer:
+      wheel: { circular-runout: { value: 0.1, datums: [A-B] } }
+      spigot: { concentricity: { value: 0.25, datums: [C] } }
+      throat: { position: { value: 0.15, datums: [A, B] } }
+    outcome: sent-back
+    rule: removed-in-2018
+
+hints:
+  - Follow the parts from the blades back to the cover. The shaft turns in the housing, and what holds the cover in place on that?
+  - On each part, measure from what centers it to what it carries. The letters are not the same on every drawing.
+  - Everything that is off counts half on one side of the wheel. Take the play in the bearings and the room around the spigot off first, then share out what is left.

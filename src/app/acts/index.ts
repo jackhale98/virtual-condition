@@ -17,6 +17,7 @@ import { screwsAct } from './screws'
 import { shaftAct } from './shaft'
 import { shellsAct } from './shells'
 import { slabAct } from './slab'
+import { turboAct } from './turbo'
 import type { Act } from './types'
 
 /** The act for the kind of feature this puzzle is about. */
@@ -28,6 +29,7 @@ export function actFor(puzzle: Puzzle): Act {
   if (puzzle.problem.requirements.some((r) => r.type === 'aims-at')) return aimAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'leaves-room')) return rowAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'seats-in')) return lowerAct(puzzle)
+  if (puzzle.problem.requirements.some((r) => r.type === 'keeps-gap')) return turboAct(puzzle)
   if (railOf(reference)) return railAct(puzzle)
   if (steppedOf(reference)) return rotorAct(puzzle)
   if (isBuilt(reference) && kind === 'cylinders') return builtAct(puzzle)

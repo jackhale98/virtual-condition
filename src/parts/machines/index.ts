@@ -21,4 +21,5 @@ export { engineKit } from './engine'
 export { feedPumpKit } from './feed-pump'
 export { reactorKit } from './reactor'
 export { reactorVesselKit, type VesselFit, vesselScale } from './reactor-vessel'
+export { turbochargerKit, type TurbochargerSpec } from './turbocharger'
 export type { Kit }

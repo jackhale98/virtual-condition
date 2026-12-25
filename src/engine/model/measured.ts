@@ -13,14 +13,18 @@ const single = (part: Part, id: string): CylinderPattern | undefined => {
   return feature?.kind === 'cylinders' && feature.centers.length === 1 ? feature : undefined
 }
 
-/** Another hole or round outside that is a datum of this one, somewhere else on the part. A pattern can be all around it. */
+/**
+ * Another hole or round outside that is a datum of this one. It is somewhere else on the part, or on the same axis, and a
+ * pattern can be all around it. What the part seats on only counts here where the two share an axis: it is
+ * then the same whether the face comes first or not.
+ */
 function otherHole(part: Part, featureId: string, letter: string): CylinderPattern | undefined {
   const datum = part.datumFeatures.find((d) => d.letter === letter && d.attach === 'size')
   const own = findFeature(part, featureId)
-  const other = datum && !part.seating.includes(letter) ? single(part, datum.feature) : undefined
+  const other = datum && single(part, datum.feature)
   if (own?.kind !== 'cylinders' || !other || own === other) return undefined
-  if (own.centers.length > 1) return other
-  return own.centers.join() === other.centers.join() ? undefined : other
+  const coaxial = own.centers.length === 1 && own.centers.join() === other.centers.join()
+  return coaxial || !part.seating.includes(letter) ? other : undefined
 }
 
 /** `clock` is where the hole is that says which way round a pattern goes, seen from the middle of what it is measured from. */

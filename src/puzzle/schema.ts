@@ -57,6 +57,20 @@ const layer = z.union([
   z.strictObject({ round: place, radius: z.number().positive(), ...heights }),
 ])
 const single = z.string().regex(/^[A-H]$/, 'One letter, such as A')
+/** What a surface is called, in small letters. */
+const called = z.string().regex(/^[a-z]+(-[a-z]+)*$/, 'A name in small letters, such as seal-seat')
+/** A diameter, or two for a cone, from its left end to its right. */
+const tapered = z.union([z.number().positive(), z.tuple([z.number().positive(), z.number().positive()])])
+/** One length of a shaft. With `blades` it is a wheel and not solid. */
+const shaftStep = z.union([
+  z.strictObject({ called, size: range, long: z.number().positive(), blades: z.literal(true).optional(), controls: controls.optional() }),
+  z.strictObject({ across: tapered, long: z.number().positive(), blades: z.literal(true).optional() }),
+])
+/** One length of a housing, up to `to` along its axis. One that is `called` something is a surface with size limits. */
+const casingStep = z.union([
+  z.strictObject({ to: z.number(), called, size: range, datum: z.string().regex(/^[B-H]$/, 'A letter after A').optional(), controls: controls.optional() }),
+  z.strictObject({ to: z.number(), across: tapered }),
+])
 const part = z.discriminatedUnion('use', [
   /**
    * A flat part of any shape, on face A with sides B and C against stops. See `src/parts/built.ts`. `letters` gives them
@@ -137,15 +151,26 @@ const part = z.discriminatedUnion('use', [
   /**
    * A shaft that turns in two bearings, with any number of lengths between its two journals. See `src/parts/shafts.ts`. The
    * axis of both journals is A-B, and `runout` holds each of them to it. A length that is `called` something is a surface with
-   * size limits. The others are only drawn. `profile` is for every surface without a frame of its own.
+   * size limits. The others are only drawn. `beyond` is what hangs over past the journals, such as the wheels of a
+   * turbocharger, from left to right on each side. `profile` is for every surface without a frame of its own.
    */
   z.strictObject({
     use: z.literal('stepped-shaft'), profile: z.number().positive(),
     journals: z.strictObject({ size: range, long: z.number().positive(), runout: z.number().positive() }),
-    steps: z.array(z.union([
-      z.strictObject({ called: z.string().regex(/^[a-z]+(-[a-z]+)*$/, 'A name in small letters, such as seal-seat'), size: range, long: z.number().positive(), controls: controls.optional() }),
-      z.strictObject({ across: z.number().positive(), long: z.number().positive() }),
-    ])).min(1),
+    steps: z.array(shaftStep).min(1),
+    beyond: z.strictObject({ left: z.array(shaftStep).min(1).optional(), right: z.array(shaftStep).min(1).optional() }).optional(),
+  }),
+  /**
+   * A housing that is turned about one axis, drawn cut in half along it. See `src/parts/housings.ts`. It lies on its side:
+   * datum A is a flat face at 0 that looks to the left, B is something round that centers it there, and `length` is from A to the
+   * flat face at the other end, which the next part can seat on. `outside` and `inside` each start at `from` and run to the
+   * right. `scroll` is a channel that winds around the axis and grows. `profile` is for every surface without a frame of its own.
+   */
+  z.strictObject({
+    use: z.literal('round-housing'), profile: z.number().positive(), from: z.number().nonpositive().optional(), length: range,
+    seat: z.strictObject({ square: z.number().positive(), to: single }).optional(),
+    outside: z.array(casingStep).min(1), inside: z.array(casingStep).min(1),
+    scroll: z.strictObject({ inside: z.number().positive(), low: z.number(), size: z.tuple([z.number().positive(), z.number().positive()]), wall: z.number().positive() }).optional(),
   }),
   z.strictObject({ use: z.literal('shaft-in-bearings'), roller: z.strictObject({ size: range, controls: controls.optional() }) }),
 ])
@@ -153,6 +178,7 @@ const part = z.discriminatedUnion('use', [
 const pair = z.tuple([z.string(), z.string()])
 const limit = z.number().positive()
 const over = z.strictObject({ parts: pair, studs: z.strictObject({ size: limit, stands: range }) })
+const carries = z.strictObject({ part: z.string(), from: z.string(), to: z.string() })
 const reaches = z.strictObject({ part: z.string(), from: z.string(), to: z.string(), times: count.default(1) })
 /** What the part works in, with a sheet of its own. What it needs is in `must_hold`. */
 const machine = z.discriminatedUnion('use', [
@@ -180,6 +206,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('battery-module'), cells_vary: z.number().positive() }),
   /** For `lowers_over` and `seats_in` with two `round-flange` parts: a vessel and its head, which hangs from a crane. */
   z.strictObject({ use: z.literal('reactor-vessel') }),
+  /** For `keeps_gap` with a `stepped-shaft` that has a wheel beyond each journal, in two `round-housing` parts. `holds` is what the shops hold now on each of the player's features, as it would stand in a frame. */
+  z.strictObject({ use: z.literal('turbocharger'), holds: z.record(z.string(), z.number().positive()) }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
@@ -218,6 +246,12 @@ const requirement = z.union([
    * hole. What is left in the end has to be at least `from` and at most `to`.
    */
   z.strictObject({ leaves_room: z.strictObject({ between: reaches, less: z.array(z.union([reaches, z.strictObject({ part: z.string(), across: z.string(), times: count.default(1) })])).min(1), from: z.number().nonnegative(), to: limit }).refine((r) => r.from < r.to, 'The least room comes first') }),
+  /**
+   * A wheel turns inside the last of several parts that center each other, and the gap around it has to stay between `from` and
+   * `to`, all the way round. `play` is how much room its shaft has in the bearings, straight across, at the wheel. Each part of
+   * `through` is centered by its feature `from` and carries `to`. The first of them has the bearings, and the last one is around the wheel.
+   */
+  z.strictObject({ keeps_gap: z.strictObject({ turns: z.strictObject({ part: z.string(), feature: z.string(), play: z.number().nonnegative() }), through: z.array(carries).min(1), from: z.number().nonnegative(), to: limit }).refine((r) => r.from < r.to, 'The least gap comes first') }),
   z.strictObject({
     max_step: z.strictObject({
       part: z.string(), against: z.string(), feature: z.string(),

@@ -45,7 +45,7 @@ it('finds the heights that the plane through the middle goes through', () => {
 it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(8) })
 
 describe.each(kits)('the pieces of %s', (_name, kit) => {
-  const groups = new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.flats ?? [])].map((p) => p.moves))
+  const groups = new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.cased ?? []), ...(kit.flats ?? [])].map((p) => p.moves))
 
   it('are solid, convex and counterclockwise, so that they can be drawn and cut open', () => {
     for (const { shape, from, to, moves, holes = [] } of kit.pieces) {
@@ -127,7 +127,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
 
   it('have a sheet that points at the right things', () => {
     const { sheet } = kit
-    const cut = [...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(sheet.also ?? [])].flatMap(sections)
+    const cut = [...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.cased ?? []), ...(sheet.also ?? [])].flatMap(sections)
     const on = (at: Vec2, list: readonly { u: Vec2; z: Vec2 }[]) => list.some(({ u, z }) => at[0] >= u[0] - 1e-6 && at[0] <= u[1] + 1e-6 && at[1] >= z[0] - 1e-6 && at[1] <= z[1] + 1e-6)
     for (const { text, at, mine, above } of sheet.names) {
       if (above) {

@@ -1,9 +1,10 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, loweredParts, roundPart, rowBlock, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
-import type { BoreExample, BoresExample, EdgeExample, HalvesExample, HolesExample, LoweredExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, loweredParts, pumpParts, roundPart, rowBlock, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, GapExample, HalvesExample, HolesExample, LoweredExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { CRADLE } from '../../parts/halves'
+import { turboOf } from '../../parts/turbo'
 import { edgeMiddle, edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
 import { axisFrames, leanRoom } from '../../stage/example'
@@ -37,6 +38,8 @@ import { closing, shapeFor, USUAL_SHELLS } from './shells-live'
 import { shellsExampleWords } from './shells-words'
 import { slabPlan, slabShapeFor, slabSliders, usualSlab } from './slab'
 import { slabExampleWords } from './slab-words'
+import { heldAt, offKey, readTurbo, sizeKey, TOGETHER, turboFactor, turboPlan, usualTurbo } from './turbo-live'
+import { gapWords } from './turbo-words'
 import type { EdgePlan, HolesPlan, PinScene, Scene, ScrewPlan, Slider } from './types'
 
 type Modifier = 'M' | 'L' | undefined
@@ -52,7 +55,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : 'lowered' in example ? loweredOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'gap' in example ? gapOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : 'lowered' in example ? loweredOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -218,6 +221,31 @@ function rowOn({ row: { size, count, room }, ...example }: RowExample): Example 
         part, words: rowExampleWords(row, 'block', plan.room),
         slider: { kind: 'part', key: 'size', label: 'Every block, as made', value, ...size, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: value.toFixed(2) },
         scene: { kind: 'row', plan: { row: plan }, mode: 'live', part, feature: 'face', made: { size: value }, view: 'row', shape, row, loose: false },
+      }
+    },
+  }
+}
+
+function gapOn(example: GapExample): Example {
+  const { gap: { opening }, callout, modifiers } = example
+  const on = (modifier: Modifier) => { const { rotor, body, cover, need } = pumpParts(example, { modifier }); return { cover, need, parts: [rotor, body, cover] } }
+  const { need, parts: whole } = on(callout.position?.modifier)
+  const fit = turboOf(need, (id) => whole.find((p) => p.id === id))
+  if (!fit) throw new Error('These parts do not make a pump')
+  const plan = { ...turboPlan(fit, whole), alone: true as const }
+  // The bonus must not change the scale.
+  const { parts: most } = on('M')
+  const factor = turboFactor(plan, most, TOGETHER, most)
+  return {
+    feature: 'opening', modifiers, start: { value: (opening.min + opening.max) / 2, modifier: callout.position?.modifier },
+    show(value, modifier) {
+      const { cover, parts } = on(modifier)
+      const made = { ...usualTurbo(plan), ...Object.fromEntries([fit.spigot.id, ...Object.values(plan.others)].map((id) => [offKey(id), 0])), [offKey(fit.wheel.id)]: 1, [offKey(fit.throat.id)]: 1, [sizeKey(fit.throat.id)]: value }
+      const { gap = { narrow: 0, wide: 0 } } = readTurbo(parts, plan, made, TOGETHER, factor, 0)
+      return {
+        part: cover, words: gapWords(value, heldAt(cover, fit.throat.id)?.reach(value) ?? 0, gap, need),
+        slider: { kind: 'part', key: 'size', label: 'Size of the opening, as made', value, ...opening, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: `⌀${formatMm(value)}` },
+        scene: { kind: 'turbo', plan, parts, factor, mode: 'live', part: cover, feature: 'opening', made, view: TOGETHER },
       }
     },
   }

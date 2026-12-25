@@ -77,9 +77,10 @@ export function Sheet({ own, parts = [], quotes = [], mate, machine, features, a
       {title(called.replaceAll('-', ' '))}{note && <> <small>{note}</small></>}
     </button>
   )
+  const names = (quotes.length || Math.max(1, parts.length)) + (mate ? 1 : 0) + (machine ? 1 : 0)
   return (
     <div className="page">
-      <div className={`page-top${(mate && machine) || quotes.length || parts.length > 1 ? ' three' : ''}${mate && machine && parts.length > 1 ? ' four' : ''}`}>
+      <div className={`page-top${(mate && machine) || quotes.length || parts.length > 1 ? ' three' : ''}${names > 3 ? ' four' : ''}`}>
         <div className="tabs" role="tablist" aria-label="Drawings">
           {quotes.length ? quotes.map((shop) => tab(`quote-${shop}`, shop)) : parts.length > 1 ? parts.map((id) => tab(`part-${id}`, id, 'yours')) : tab('own', own.id, 'yours')}
           {mate && tab('mate', mate.id, 'locked')}

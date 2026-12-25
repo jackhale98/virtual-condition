@@ -5,10 +5,10 @@ import { RIGHT } from '../stage/view'
 
 /**
  * What the lens shows, drawn like the stage. Everything is in mm on the stage. It is seen from straight above and
- * turns with the bench, so that whatever moves to the right there does so here. Only a ring is seen along its axis,
- * and an edge or a hole with `front` from the front. A close-up is the bench itself, drawn larger.
+ * turns with the bench, so that whatever moves to the right there does so here. Only a ring and a round opening are seen
+ * along their axis, and an edge or a hole with `front` from the front. A close-up is the bench itself, drawn larger.
  */
-export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | MarkView | PairView | { kind: 'close' })
+export type LensView = { center: Vec2; caption: string; bad?: boolean; /** How far around its center the lens sees, in mm on the stage. */ reach?: number } & (HoleView | EdgeView | RingView | PlugView | MarkView | PairView | RoundView | { kind: 'close' })
 
 type HoleView = {
   kind: 'hole'
@@ -66,6 +66,18 @@ type PairView = {
   /** Where the two touch what lies between them while they are still apart, or the room around it when that is too much. */
   touches?: readonly Vec2[]
   room?: readonly Vec2[]
+}
+
+/** A round opening in the metal of a housing, seen along its axis, with where that axis has to be, or with a wheel that turns in it. */
+type RoundView = {
+  kind: 'round'
+  opening: Circle
+  /** Where the axis of another surface has to be, and where it is. */
+  zone?: Circle | undefined
+  axis?: Vec2
+  wheel?: Circle
+  /** The two circles that the edge of the wheel has to stay between, around the middle of the opening. */
+  between?: Vec2 | undefined
 }
 
 /** A mark that a beam has to hit: a ring around the middle of the glass, and where the beam lands. */
@@ -200,6 +212,25 @@ function PairGlass({ center: [cx, cy], own, mate, round: between, zones = [], pr
   )
 }
 
+function RoundGlass({ center: [cx, cy], opening, zone, axis, wheel, between, bad, reach = REACH }: LensView & RoundView) {
+  const [inner, outer] = between ?? [0, 0]
+  const past = wheel && between && bad ? crescent(wheel, { at: opening.at, radius: outer }) : []
+  return (
+    <>
+      <rect x={cx - 3 * reach} y={-cy - 3 * reach} width={6 * reach} height={6 * reach} className="metal" />
+      <circle cx={opening.at[0]} cy={-opening.at[1]} r={opening.radius} className="wall" />
+      {between && <path d={round(opening.at, outer) + round(opening.at, inner)} fillRule="evenodd" className="zone" />}
+      {between && bad && <path d={round(opening.at, inner)} className="clash" />}
+      {wheel && <path d={round(wheel.at, wheel.radius)} className="dowel" />}
+      {between && <path d={round(opening.at, outer) + round(opening.at, inner)} fillRule="evenodd" className="zone" />}
+      {past.length > 0 && <path d={outline(past)} className="clash" />}
+      {zone && <circle cx={zone.at[0]} cy={-zone.at[1]} r={zone.radius} className="zone" />}
+      <path d={`M${cx - reach * 0.16},${-cy}h${reach * 0.32}M${cx},${-cy - reach * 0.16}v${reach * 0.32}`} className="cross" />
+      {axis && <circle cx={axis[0]} cy={-axis[1]} r={reach * 0.042} className="axis" />}
+    </>
+  )
+}
+
 function PlugGlass({ center: [cx, cy], body, far, opening, zone, envelope, short }: LensView & PlugView) {
   return (
     <>
@@ -265,7 +296,7 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
               {/* The bench turns this one itself, after every picture. */}
               <g key={above ? 'above' : 'front'} ref={above ? turning : undefined} transform={above ? AT_HOME : undefined}>
                 <g transform={`translate(${-cx},${cy})`}>
-                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'mark' ? <MarkGlass {...view} /> : view.kind === 'pair' ? <PairGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : null}
+                  {view.kind === 'hole' ? <HoleGlass {...view} /> : view.kind === 'edge' ? <EdgeGlass {...view} /> : view.kind === 'plug' ? <PlugGlass {...view} /> : view.kind === 'mark' ? <MarkGlass {...view} /> : view.kind === 'pair' ? <PairGlass {...view} /> : view.kind === 'ring' ? <RingGlass {...view} /> : view.kind === 'round' ? <RoundGlass {...view} /> : null}
                 </g>
               </g>
             </g>

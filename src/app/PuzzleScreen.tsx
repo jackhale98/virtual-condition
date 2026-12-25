@@ -244,7 +244,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const editor = (
     <div className="panel">
       {arrangement !== 'wide' && help}
-      {several && <div className="which" role="group" aria-label="What to work on">
+      {several && <div className={`which${parts.length === features.length ? ' as-sheets' : ''}`} role="group" aria-label="What to work on">
         {features.map((f) => (
           <button key={f} type="button" aria-pressed={f === feature} onClick={() => { setPlacing({}); setSheet('own'); if (!film) setShop(DESK); workOn(f) }}>
             {capital(calledIn(puzzle, f))} <small>{!toolsOf(f).length ? drawn[f]?.size ? 'limits set' : 'limits to set' : toolsOf(f).some((t) => drawn[f]?.[t]) ? 'has a frame' : 'no frame yet'}</small>

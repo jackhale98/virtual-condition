@@ -89,6 +89,10 @@ export type ReleaseStep =
   | { kind: 'stand' }
   /** The others go in between them, one after the other. The last one stays out if there is no room. Then it is closed, and used, and cut open. */
   | ({ kind: 'fill' | 'shut-lid' | 'shut-lid-section' } & RoomResult)
+  /** Parts that center each other go together, one after the other. */
+  | { kind: 'nest' }
+  /** What is in the middle of them turns, faster and faster. It touches what is around it, or leaves too much room, or neither. Then all of it is cut open. */
+  | ({ kind: 'spin-up' | 'spin-up-section' } & GapAround)
   /** What the part belongs to runs, or fails to. */
   | { kind: 'work'; margin: number; needs?: readonly { feature: string; margin: number }[] }
   /** A part that works, but that this drawing rejects. `made` is all of it, where the player controls several features. */
@@ -100,6 +104,8 @@ export type ReleaseStep =
 export type LowerResult = { off: number; stops?: number; margin: number }
 /** `room` is what is left over in the row. Less than nothing means that they overlap by that much. */
 export type RoomResult = { why: 'tight' | 'loose'; room: number; from: number; to: number; margin: number }
+/** `narrow` and `wide` are the gap at its narrowest and at its widest. It has to stay between `from` and `to`. */
+export type GapAround = { why: 'tight' | 'loose'; narrow: number; wide: number; from: number; to: number; margin: number }
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
 /** `needs` is the smallest perfect opening that this one goes into. */
 export type EntryResult = { needs: number; opening: number; margin: number }
@@ -130,7 +136,7 @@ export type TurnResult = FimLimit & { movement: number; margin: number }
 export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict): ReleaseStep[] {
   const { outcome, margin, worst, rejected } = verdict
   if (outcome === 'sent-back' || margin === undefined || !worst) return []
-  const scrap: ReleaseStep[] = rejected ? [{ kind: 'scrap', state: rejected, ...(worst.type === 'leaves-room' && verdict.rejectedPart && { made: verdict.rejectedPart.made }) }] : []
+  const scrap: ReleaseStep[] = rejected ? [{ kind: 'scrap', state: rejected, ...((worst.type === 'leaves-room' || worst.type === 'keeps-gap') && verdict.rejectedPart && { made: verdict.rejectedPart.made }) }] : []
   switch (worst.type) {
     case 'bolts-through':
     case 'assembles': return [...fitSteps(drawing, featureId, outcome === 'jams', margin, worst), ...scrap]
@@ -177,6 +183,10 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
       const { why, room, from, to } = worst
       return [{ kind: 'stand' }, { kind: 'fill', why, room, from, to, margin }, ...twice('shut-lid', { why, room, from, to, margin }), ...scrap]
     }
+    case 'keeps-gap': {
+      const { why, narrow, wide, from, to } = worst
+      return [{ kind: 'nest' }, ...twice('spin-up', { why, narrow, wide, from, to, margin }), ...scrap]
+    }
     case 'max-fim': return [...seats(drawing), ...turnSteps(drawing, featureId, worst, margin), ...scrap]
   }
 }
@@ -187,7 +197,7 @@ const pattern = (drawing: Part, id: string) => { const f = findFeature(drawing, 
 const seats = (drawing: Part, order?: readonly string[]) => seatingSteps(drawing, order).map(({ datum, left }): ReleaseStep => ({ kind: 'seat', datum, left }))
 
 /** Seen whole, then cut open. */
-function twice<K extends 'aim' | 'shut' | 'shut-lid' | 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep' | 'close', R extends object>(kind: K, result: R) {
+function twice<K extends 'spin-up' | 'aim' | 'shut' | 'shut-lid' | 'enter' | 'play' | 'offset' | 'wall' | 'gap' | 'sweep' | 'close', R extends object>(kind: K, result: R) {
   return [{ kind, ...result }, { kind: `${kind}-section` as const, ...result }] as const
 }
 

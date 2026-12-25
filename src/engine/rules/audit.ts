@@ -161,5 +161,5 @@ function looseLooks({ looks, ...part }: Part): Loose[] {
   const held = stoppedBy(part, part.datumFeatures.map((d) => d.letter))
   // The ends of a round part are round themselves, but what stands on one side of it must not turn about its axis.
   if (held.has('x') && held.has('y') && (!('rail' in looks) || held.has('w'))) return []
-  return [{ feature: 'rail' in looks ? 'outlets' : 'holes' in looks ? 'holes' : 'steps' in looks ? 'steps' : 'behind' in looks ? looks.behind.kind : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
+  return [{ feature: 'rail' in looks ? 'outlets' : 'holes' in looks ? 'holes' : 'steps' in looks ? 'steps' : 'behind' in looks ? looks.behind.kind : 'casing' in looks ? 'casing' : 'ends', detail: 'Nothing on the drawing controls where they are.' }]
 }

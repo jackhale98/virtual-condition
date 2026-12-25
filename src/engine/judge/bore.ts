@@ -36,9 +36,9 @@ const [SIZES, WAYS] = [5, 12]
 
 const ALL_WAYS = Array.from({ length: WAYS }, (_, w) => Math.PI / 4 + (w / WAYS) * 2 * Math.PI)
 
-/** How far inspection lets the whole axis of a hole of this size go this way. It knows nothing of the formulas above. */
-export function pushed({ feature, frames }: LocatedBore, size: number, way: number, slack?: number): Vec2 {
-  const at = (offset: number): Vec2 => [offset * Math.cos(way), offset * Math.sin(way)]
+/** How far inspection lets the whole axis of a hole of this size go this way, from the middle of its zone. It knows nothing of the formulas above. */
+export function pushed({ feature, frames }: LocatedBore, size: number, way: number, slack?: number, [x, y]: Vec2 = [0, 0]): Vec2 {
+  const at = (offset: number): Vec2 => [x + offset * Math.cos(way), y + offset * Math.sin(way)]
   const passes = (offset: number) => conforms(feature, frames, [{ size, ends: [at(offset), at(offset)] }], slack)
   let [low, high] = [0, 1]
   while (passes(high)) high *= 2

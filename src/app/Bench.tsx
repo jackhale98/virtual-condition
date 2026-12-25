@@ -17,6 +17,7 @@ import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import { shellsDirector } from './acts/shells-bench'
 import { slabDirector } from './acts/slab-bench'
+import { turboDirector } from './acts/turbo-bench'
 import type { Scene } from './acts/types'
 import { useDrift, useSize } from './hooks'
 import { Lens, type LensView, turnedTo } from './Lens'
@@ -54,6 +55,7 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
     case 'slab': return <BenchView key="slab" scene={scene} director={slabDirector} {...rest} />
     case 'screws': return <BenchView key="screws" scene={scene} director={screwDirector} {...rest} />
     case 'shells': return <BenchView key="shells" scene={scene} director={shellsDirector} {...rest} />
+    case 'turbo': return <BenchView key="turbo" scene={scene} director={turboDirector} {...rest} />
     case 'shaft': return <BenchView key="shaft" scene={scene} director={shaftDirector} {...rest} />
   }
 }

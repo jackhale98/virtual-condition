@@ -1,5 +1,6 @@
 export * from './model/types'
 export { controlsOn, firstSegment, requireFeature } from './model/lookup'
+export { type CarrierShare, gapAround, type GapShares, gapShares, type PutOn, type WorstGap } from './judge/around'
 export { type MadeLink, type RoomShare, roomShares, type WorstRoom } from './judge/chain'
 export { type Axis, axesOf, type Reseated, type Side, type Sides, sidesOf, behindOf } from './model/sides'
 export { type From, type Measured, measuredFrom, patternShift, zoneShift } from './model/measured'
@@ -32,4 +33,4 @@ export { axisControls, inspect, runoutFrames, slabFrames, threadDepth } from './
 export { lowering, type WorstCase } from './judge/requirements'
 export { createTrial, type Fault, shows, type Trial } from './judge/trial'
 export { createJudge, JudgeDisagreement, requireAgreement, type Outcome, type Verdict } from './judge/judge'
-export { type LowerResult, type AimResult, type EntryResult, type GapResult, type IndicatorReading, type OffsetResult, type PlayResult, releaseEach, releaseSteps, type DistanceResult, type ReleaseStep, type RoomResult, type RowResult, seatingSteps, type SeatingStep, sectionLine, type SectionLine, type StepResult, type SweepResult, type TurnResult, type WallResult } from './motion/motion'
+export { type GapAround, type LowerResult, type AimResult, type EntryResult, type GapResult, type IndicatorReading, type OffsetResult, type PlayResult, releaseEach, releaseSteps, type DistanceResult, type ReleaseStep, type RoomResult, type RowResult, seatingSteps, type SeatingStep, sectionLine, type SectionLine, type StepResult, type SweepResult, type TurnResult, type WallResult } from './motion/motion'
