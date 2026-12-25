@@ -98,7 +98,7 @@ export function rotorVerdict(verdict: Verdict, drawing: Part, { part }: Names, {
     title: machine.says.works?.title ?? '', tone: 'good',
     lines: [
       `On the worst ${part} you allow, ${listed(needs.map((n) => `the ${called(n.feature)} moves ${mm(indicatorMovement(n.sections, n.over))}`))}.`,
-      margin < 5e-4 ? `That is no more than each can take, and no good ${part} is wasted.` : `That leaves ${mm(margin)} to spare.`,
+      margin < 5e-4 ? `That is no more than ${needs.length > 1 ? 'each can take' : 'it may'}, and no good ${part} is wasted.` : `That leaves ${mm(margin)} to spare.`,
     ],
   }
 }

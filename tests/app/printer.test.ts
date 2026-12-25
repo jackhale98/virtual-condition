@@ -141,7 +141,13 @@ describe('what the shop writes about a drum', () => {
     const bands = release(total(0.2)).note
     expect([bands.title, bands.lines[1]]).toEqual(['A band at every turn', 'The drum moves 0.2 against the developer roller, which allows 0.04.'])
     expect(release(total(0.05)).note.lines[1]).toBe('The drum turns about its own axis, but its radius changes by 0.05 from end to end. The developer roller allows 0.04.')
-    expect(release(total(0.04)).note.title).toBe('Every page is clean')
+    const { title, lines } = release(total(0.04)).note
+    expect([title, lines[1]]).toEqual(['Every page is clean', 'That is no more than it may, and no good drum unit is wasted.'])
+  })
+
+  it('shows under the lens how much thinner that end is, where nothing moves', () => {
+    const { film, sceneAt } = release(total(0.04))
+    expect(lookAt(sceneAt(film.duration - 0.05)).lens(1)?.caption).toBe('0.040 lower')
   })
 
   it('says why a good drum was scrapped', () => {

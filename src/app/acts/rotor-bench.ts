@@ -118,12 +118,16 @@ function releaseMoment({ timeline, time, shape, plan, needs, scrapping }: Extrac
       const own = sectionAt(sections, share)
       const { inner, edge, high } = shape.against(surface, sections)
       const missing = high - surface.limit - extremes([own]).low
+      const moves = 2 * Math.hypot(...own.offset)
+      const lower = high - extremes([own]).low
       // The judge has the last word. This only says at which ring it goes wrong.
       const bad = pose.clash > 0.5 && fateOf(needs.filter((n) => n.feature === surface.feature), machine) !== 'works' && missing > 1e-6
       return {
         kind: 'ring', center: [0, 0], reach: reachOf((plan.scale * surface.largest) / 2), body: { at: body.center, radius: body.radius }, short: bad, bad,
         ...(shown && { zone: { inner, outer: edge, center: [0, 0] } }),
-        caption: bad ? `${missing.toFixed(3)} too far away` : scrapping ? 'would run, but scrapped' : `moves ${(2 * Math.hypot(...own.offset)).toFixed(3)}`,
+        caption: bad ? `${missing.toFixed(3)} too far away` : scrapping ? 'would run, but scrapped'
+          // A ring on the axis does not move, but the surface can still be thinner there than elsewhere.
+          : moves < 5e-4 && lower > 5e-4 ? `${lower.toFixed(3)} lower` : `moves ${moves.toFixed(3)}`,
       }
     },
     tie: () => undefined,
