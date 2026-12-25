@@ -88,7 +88,7 @@ export function lowerVerdict(verdict: Verdict, drawing: Part, feature: string, {
     const off = Math.hypot(...worst.shift)
     return {
       title, tone: 'bad',
-      lines: [off > 5e-4 ? `We made this ${part} to your drawing. Its outside ${letters.outside ?? ''} is ${fine(off)} off from the bore, and the studs went with it.` : `We made this ${part} to your drawing. A stud is up to ${fine(tip)} off.`, `${line} It misses by ${fine(-margin)}.`],
+      lines: [off > 5e-4 ? `We made this ${part} to your drawing. Its outside ${letters.outside ?? ''} is ${fine(off)} off from the bore, and the studs went with it.` : `We made this ${part} to your drawing. A stud is up to ${fine(tip)} off.`, `${line} With holes ${fine(-margin)} larger, it would go in.`],
     }
   }
   if (outcome === 'wasteful') {
@@ -115,7 +115,8 @@ export function lowerStepWords(step: ReleaseStep, { part, mate }: Names, { lower
     case 'seat-in': return step.margin < -5e-4 ? `To get over the studs, the ${mate} had to move to one side. Now its lip stands on the edge of the bore.`
       : `Its lip goes into the bore. From here on the ${mate} can’t move over, and it doesn’t have to.`
     case 'work': return machine?.says.works?.line ?? `The ${mate} is on.`
-    case 'section': return step.margin < -5e-4 ? `Cut open where it stopped. The overlap is ${fine(-step.margin)} on diameter.`
+    case 'section': return step.rim ? `Cut open where it stopped. The holes would have to be ${fine(-step.margin)} larger to let the lip in.`
+      : step.margin < -5e-4 ? `Cut open where it stopped. The overlap is ${fine(-step.margin)} on diameter.`
       : `Cut open. It was tightest where the tips went in, with ${step.margin < 5e-4 ? 'nothing' : fine(step.margin)} to spare.`
     case 'scrap': return `This ${part} works too, but it does not meet your drawing, so it is scrapped.`
     default: throw new Error(`There are no words for "${step.kind}" on a head`)

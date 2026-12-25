@@ -49,8 +49,8 @@ export type ReleaseStep =
   | { kind: 'assemble'; loose?: boolean }
   /** The worst legal parts meet. `overlap` is on diameter. */
   | { kind: 'clash'; overlap: number }
-  /** A cut through the place that decides the margin. */
-  | { kind: 'section'; margin: number; contacts: Contact[] }
+  /** A cut through the place that decides the margin. `rim` when that is not where it stopped, because its lip met the rim of the bore first. */
+  | { kind: 'section'; margin: number; contacts: Contact[]; rim?: true }
   /** The loosest legal pair, slid from side to side. */
   | ({ kind: 'play' | 'play-section' } & PlayResult)
   /** The worst legal pin, rod or boss, against the opening it has to go into. */
@@ -145,7 +145,7 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
       // The first step works in every assembly that gets to the second.
       const [over, seated] = ['lowers-over', 'seats-in'].map((type) => verdict.needs?.find((n) => n.worst.type === type)?.margin)
       const down = (kind: 'lower' | 'seat-in', at: 'lowers-over' | 'seats-in', own: number | undefined): ReleaseStep[] => (own === undefined ? [] : [{ kind, off, margin: own, ...(jams && worst.type === at && { stops: worst.at }) }])
-      return [{ kind: 'studs' }, ...down('lower', 'lowers-over', over), ...down('seat-in', 'seats-in', seated), ...(jams ? [] : [{ kind: 'work' as const, margin }]), { kind: 'section', margin, contacts: worst.contacts }, ...scrap]
+      return [{ kind: 'studs' }, ...down('lower', 'lowers-over', over), ...down('seat-in', 'seats-in', seated), ...(jams ? [] : [{ kind: 'work' as const, margin }]), { kind: 'section', margin, contacts: worst.contacts, ...(jams && worst.type === 'seats-in' && { rim: true as const }) }, ...scrap]
     }
     // A pin by itself is held by the hole it goes into, so there is nothing for it to come to rest on first.
     case 'max-clearance': return [...(pattern(drawing, featureId) ? seats(drawing).slice(0, 1) : []), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]

@@ -215,6 +215,13 @@ describe.each(releases)('the release of %s', (_name, answer, outcome, title) => 
       expect(words).not.toMatch(/undefined|NaN|\s\s/)
     }
     expect(note.title).toBe(title)
+    // The red part of the picture is the lip on the edge there, which is not what the judge measures.
+    const cut = timeline.stops.map((s) => s.step).find((s) => s.kind === 'section')
+    const said = [cut ? lowerStepWords(cut, names, plan) : '', ...note.lines].join(' ')
+    if (title === 'It doesn’t reach its seat') {
+      expect(said.match(/2\.8 larger/g)).toHaveLength(2)
+      expect(said).not.toMatch(/overlap|misses by/)
+    } else if (outcome === 'jams') expect(said).toMatch(/The overlap is .* It misses by /)
   })
 })
 
