@@ -24,6 +24,8 @@ test.describe('at every size of screen', () => {
       const broken: string[] = []
       page.on('pageerror', (e) => broken.push(e.message))
       await page.goto(`#/${id}`)
+      // Another machine can draw the same letters a little wider, and then everything here still has to fit.
+      await page.addStyleTag({ content: '.puzzle * { letter-spacing: 0.2px }' })
       for (const [width, height] of tight) {
         await page.setViewportSize({ width, height })
         // For a moment it still stands as it did at the size before, and that would pass.
@@ -34,12 +36,6 @@ test.describe('at every size of screen', () => {
         await expect.poll(() => roomFor(page), `${width} × ${height}`).toEqual([true, true, true])
         expect([width, height, broken]).toEqual([width, height, []])
       }
-      // Another machine can draw the same letters a little wider, and a small phone has the least room for that.
-      await page.setViewportSize({ width: 360, height: 640 })
-      const wider = await page.addStyleTag({ content: '.puzzle * { letter-spacing: 0.2px }' })
-      await page.waitForTimeout(150)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'with wider letters').toBe(0)
-      await wider.evaluate((style) => { (style as Element).remove() })
       // Every view on the bench where its sliders are at their shortest.
       await page.setViewportSize({ width: 744, height: 1133 })
       const views = page.getByRole('group', { name: /as made$/ }).getByRole('button')

@@ -44,7 +44,7 @@ export function lowerSliders(view: LowerView, part: Part, made: LowerMade, { fea
   const limits = vesselLimits(part)
   const name = (short: string) => (small ? short : `${short}, as made`)
   const height: Slider = {
-    key: 'head', label: small ? 'Head' : 'Head, on its way down', value: made.head, min: 0, max: stands + OVER, step: 2, ends: [small ? 'seated' : 'in its seat', small ? 'above' : 'above the studs'],
+    key: 'head', label: small ? 'Head' : 'Head, on its way down', value: made.head, min: 0, max: stands + OVER, step: 2, ends: small ? ['down', 'up'] : ['in its seat', 'above the studs'],
     spoken: `${formatMm(made.head)} millimetres above its seat`, readout: made.head > 0 ? `${formatMm(made.head)} up` : 'seated',
   }
   const most = small ? 'most' : 'most allowed'

@@ -2,7 +2,7 @@ id: p10-vessel-head
 title: Reactor vessel head
 standard: ASME-Y14.5-2018
 teaches: [projected-zone, going-on-in-steps, fixed-fastener, pattern-count, datum-reference-frame]
-brief: "A crane lowers the reactor's head over twelve studs and into its seat. Last time it got stuck. Place the threads so that every head comes all the way down."
+brief: "A crane lowers the reactor's head over twelve studs and into its seat. The last one got stuck. Place the threads so that every head gets there."
 
 parts:
   vessel:

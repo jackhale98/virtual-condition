@@ -71,8 +71,9 @@ a { color: inherit; }
 .enlarge path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .thickness path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .page-top .help { margin-left: auto; }
-/* With three drawings there is no room for the tip beside their names, so it goes under them. */
-.wide .page-top.three { flex-wrap: wrap; gap: 4px 8px; }
+/* With three drawings there is no room for the tip beside their names, so it goes under them. The button stays where it is, however long the names are. */
+.wide .page-top.three { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.wide .page-top.three .help { grid-column: 1 / -1; }
 .page-top.three .help { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; padding-left: 14px; }
 /* Nor is there on narrow paper, where a long tip would become a column of single words and push the drawing out. */
 @media (max-width: 1239px) {
@@ -85,6 +86,7 @@ a { color: inherit; }
   .wide .page:has(.frame-editor) .page-top.three .help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .page-top.three .tabs button { padding: 0 11px; }
+@media (max-width: 1150px) { .wide .page-top.three .tabs button { padding: 0 8px; } }
 .phone .page-top.three, .tall .page-top.three { gap: 2px; padding-inline: 8px; }
 .phone .three .tabs, .tall .three .tabs { gap: 0; }
 .phone .three .tabs button, .tall .three .tabs button { padding: 0 8px; font-size: 1rem; }

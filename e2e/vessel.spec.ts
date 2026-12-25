@@ -39,6 +39,8 @@ test.describe('puzzle 10, a head that comes down over its studs', () => {
   test('the drawing keeps its place on a low screen, with every box of the frame filled', async ({ page }) => {
     await open(page)
     await drawPosition(page, right)
+    // Letters are a little wider on some machines.
+    await page.addStyleTag({ content: '.puzzle * { letter-spacing: 0.2px }' })
     for (const [width, height] of [[960, 600], [1024, 640], [1280, 600]] as const) {
       await page.setViewportSize({ width, height })
       await page.waitForTimeout(150)
