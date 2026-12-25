@@ -4,7 +4,7 @@ import { measuredFrom, patternShift, zoneShift } from '../model/measured'
 import { behindOf } from '../model/sides'
 import type { Control, CylinderPattern, CylinderState, FeatureState, Part, Vec2 } from '../model/types'
 import { axisMiss, type CheckedControl, conforms } from './conform'
-import { inspectEdge } from './edge'
+import { edgeMiss, inspectEdge } from './edge'
 import { inspectSlab, sizeMiss, type SlabFrame, slabMiss } from './slab'
 import { inspectTurned, type TurnedFrame, turnedMiss } from './turned'
 
@@ -108,6 +108,11 @@ export function clearestReject(part: Part, featureId: string, states: readonly F
     const miss = (state: FeatureState) => (state.kind === 'cylinders' ? axisMiss(feature, placeFrom(own, state.others, state.sides), state.cylinders[0]) : -Infinity)
     const clearest = states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
     return miss(clearest) > 0 ? clearest : first
+  }
+  if (first?.kind === 'edge') {
+    const frame = onlySegment(part, featureId, 'profile-of-a-surface')
+    const miss = (state: FeatureState) => (state.kind === 'edge' ? edgeMiss(frame, state.offsets) : -Infinity)
+    return states.reduce((best, state) => (miss(state) > miss(best) ? state : best), first)
   }
   if (first?.kind !== 'turned') return first
   const frames = turnedFrames(part, featureId)

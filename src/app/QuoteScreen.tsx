@@ -1,7 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Verdict } from '../engine'
 import { formatMm } from '../drawing/format'
-import { isKit } from '../parts/machines'
+import { calledSheet } from '../parts/machines'
 import { answerToPart, type Quote } from '../puzzle/load'
 import { actFor } from './acts'
 import type { Chosen } from './acts/types'
@@ -42,7 +42,7 @@ export function QuoteScreen({ entry, quotes }: { entry: Entry; quotes: readonly 
   const [large, setLarge] = useState(false)
   const quote = quotes.find((q) => q.from === from) ?? quotes[0]
   const own = useMemo(() => answerToPart(puzzle, quote.answer), [puzzle, quote])
-  const machine = useMemo(() => puzzle.machine && { name: isKit(puzzle.machine) ? puzzle.machine.name : names.mate, runs: puzzle.machine }, [puzzle, names])
+  const machine = useMemo(() => puzzle.machine && { name: calledSheet(puzzle.machine, names.mate), runs: puzzle.machine }, [puzzle, names])
   const mate = problem.parts.find((p) => p.id !== problem.player.part)
   const open = (name: SheetName) => {
     setSheet(name)

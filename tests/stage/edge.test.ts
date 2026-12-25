@@ -7,8 +7,8 @@ import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import { EDGE_HEIGHTS, makeEdgeFilm } from '../../src/stage/edge-film'
 import { edgeFactor, edgeShape, offsetAt, traceEdge } from '../../src/stage/edge-shape'
 
-const load = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${id}/puzzle.yaml`), 'utf8'))
-const flush = load('p13-flush-edge')
+const load = (id: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../fixtures/${id}.yaml`), 'utf8'))
+const flush = load('flush-edge')
 const edge = requireFeature(flush.problem.reference, 'edge', 'edge')
 const near = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -83,7 +83,7 @@ function play(id: string, profile: { value: number; unequal?: number }) {
   return { film, verdict, poses: Array.from({ length: 1001 }, (_, i) => film.poseAt((i / 1000) * film.duration)) }
 }
 
-const films = [['solved', 'p13-flush-edge', { value: 0.4 }], ['too large', 'p13-flush-edge', { value: 0.6 }], ['too large by the smallest step there is', 'p13-flush-edge', { value: 0.401 }], ['wasteful', 'p13-flush-edge', { value: 0.2 }], ['one-sided', 'p14-never-proud', { value: 0.4, unequal: 0 }], ['wasteful, one-sided', 'p14-never-proud', { value: 0.2, unequal: 0 }]] as const
+const films = [['solved', 'flush-edge', { value: 0.4 }], ['too large', 'flush-edge', { value: 0.6 }], ['too large by the smallest step there is', 'flush-edge', { value: 0.401 }], ['wasteful', 'flush-edge', { value: 0.2 }], ['one-sided', 'never-proud', { value: 0.4, unequal: 0 }], ['wasteful, one-sided', 'never-proud', { value: 0.2, unequal: 0 }]] as const
 
 describe.each(films)('film of a step: %s', (_name, id, profile) => {
   const { film, poses, verdict } = play(id, profile)

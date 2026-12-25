@@ -1,5 +1,0 @@
-# Only the project owner changes the status to approved.
-status: draft
-# What the author would like the reviewer to decide.
-questions:
-  - "The drawing marks the ends of the curved edge as D and E, and writes D ↔ E under the frame. Is that how you would show where the profile starts and stops?"

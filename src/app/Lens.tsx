@@ -153,7 +153,7 @@ function HoleGlass({ center: [cx, cy], hole, far, pin, gauge, under, zone, clear
 }
 
 /** The bench shows as paper, so that both parts stand out against it. */
-function EdgeGlass({ center: [cx, cy], cover, housing, profile, zone, beyond }: LensView & EdgeView) {
+function EdgeGlass({ center: [cx, cy], cover, housing, profile, zone, beyond, front }: LensView & EdgeView) {
   return (
     <>
       <rect x={cx - 40} y={-cy - 40} width={80} height={80} className="bare" />
@@ -161,7 +161,8 @@ function EdgeGlass({ center: [cx, cy], cover, housing, profile, zone, beyond }: 
       <path d={outline(cover)} className="plate" />
       {zone && <path d={outline(zone)} className="zone" />}
       {beyond && <path d={outline(beyond)} className="clash" />}
-      {housing && <path d={outline(housing)} className="housing-line" />}
+      {/* Seen from above, the part underneath is out of sight. */}
+      {housing && <path d={outline(housing)} className={front ? 'housing-line seen' : 'housing-line'} />}
       {!housing && <path d={path(profile)} className="profile" />}
     </>
   )

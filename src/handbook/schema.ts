@@ -129,6 +129,17 @@ const gapExample = z.strictObject({
   modifiers: z.boolean().default(false),
   try: sentence,
 })
+/** A live panel with one curved skin, held in two stretches that meet at a letter. The rule moves that letter along the skin. */
+const skinExample = z.strictObject({
+  /** `long` is along the curve and `wide` across it. `crest` is where the curve is highest, and `meets` where the two stretches do. */
+  skin: z.strictObject({ long: z.number().min(100).max(200), wide: range, radius: z.number().positive(), crest: point, meets: z.number().positive() }),
+  /** The callout on the first stretch, and the one on the next. */
+  callout: answer,
+  next: answer,
+  slide: z.literal('meets'),
+  try: sentence,
+})
+export type SkinExample = z.output<typeof skinExample>
 export type GapExample = z.output<typeof gapExample>
 export type LoweredExample = z.output<typeof loweredExample>
 export type RowExample = z.output<typeof rowExample>
@@ -157,7 +168,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample, loweredExample, gapExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample, loweredExample, gapExample, skinExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

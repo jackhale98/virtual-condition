@@ -9,10 +9,11 @@ import { roundHousing } from '../parts/housings'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings, steppedShaft } from '../parts/shafts'
+import { FRONT, REAR, wingPanel } from '../parts/skins'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type BoresExample, type EdgeExample, type GapExample, type HalvesExample, type HolesExample, type LoweredExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type GapExample, type HalvesExample, type HolesExample, type LoweredExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SkinExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -124,6 +125,11 @@ export function pumpParts({ gap: { wheel, opening, runout, room }, callout }: Ga
   }
 }
 
+/** The panel on a page whose skin has two stretches, which meet where the callouts say or somewhere else. */
+export const skinPanel = ({ skin: { long, wide, radius, crest, meets }, callout, next }: SkinExample, at = meets): Part => wingPanel({
+  id: 'panel', shape: { long, radius, crest, meets: at, holes: { size: 6, at: [] } }, wide, general: 0.6, controls: [...toControls(callout, FRONT), ...toControls(next, REAR)],
+})
+
 /** The rod or the plate with a boss on a page, and the round feature on it. */
 export function roundPart({ round: { part, size }, callout }: PlugExample, change: { modifier?: 'M' | 'L' | undefined } = {}): { part: Part; feature: string } {
   const controls = toControls(withModifier(callout, change), part === 'boss' ? 'boss' : 'outside')
@@ -174,6 +180,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
     : 'row' in example ? { part: rowBlock(example), feature: 'face' }
     : 'lowered' in example ? { part: loweredParts(example).flange, feature: 'threads' }
     : 'gap' in example ? { part: pumpParts(example).cover, feature: 'opening' }
+    : 'skin' in example ? { part: skinPanel(example), feature: FRONT }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

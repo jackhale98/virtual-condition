@@ -15,6 +15,7 @@ import { rowDirector } from '../../src/app/acts/row-bench'
 import { screwDirector } from '../../src/app/acts/screws-bench'
 import { shaftDirector } from '../../src/app/acts/shaft-bench'
 import { shellsDirector } from '../../src/app/acts/shells-bench'
+import { skinDirector } from '../../src/app/acts/skin-bench'
 import { slabDirector } from '../../src/app/acts/slab-bench'
 import { turboDirector } from '../../src/app/acts/turbo-bench'
 import type { Scene } from '../../src/app/acts/types'
@@ -23,7 +24,7 @@ import { entries } from '../../src/app/puzzles'
 import { answerToParts } from '../../src/puzzle/load'
 import { RIGHT } from '../../src/stage/view'
 
-const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, lower: lowerDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, rotor: rotorDirector, row: rowDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector, turbo: turboDirector }
+const DIRECTORS = { aim: aimDirector, holes: holesDirector, edge: edgeDirector, bore: boreDirector, built: builtDirector, lower: lowerDirector, mount: mountDirector, plug: plugDirector, rail: railDirector, rotor: rotorDirector, row: rowDirector, skin: skinDirector, slab: slabDirector, screws: screwDirector, shaft: shaftDirector, shells: shellsDirector, turbo: turboDirector }
 const momentOf = (scene: Scene): Moment<unknown> => (DIRECTORS[scene.kind] as unknown as Director<Scene, unknown>).moment(scene, 0)
 
 const views = entries.flatMap(({ puzzle }) => {

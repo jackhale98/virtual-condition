@@ -1,0 +1,24 @@
+id: profile-between-points
+title: Between two points
+order: 24
+symbol: { text: ↔ }
+short: What J ↔ K under a profile frame does
+says: >-
+  Two letters under a profile frame say where on the surface it starts and where it stops. The rest of that surface needs a
+  frame of its own. So one smooth surface can be held closely on one stretch and loosely on the next.
+example:
+  skin: { long: 160, wide: [110, 110.4], radius: 520, crest: [70, 17], meets: 60 }
+  callout: { profile-of-a-surface: { value: 0.3, datums: [A, B, C] } }
+  next: { profile-of-a-surface: { value: 1.2, datums: [A, B, C] } }
+  slide: meets
+  try: Slide K along the part. The narrow zone of J ↔ K gets longer, and the wide one of K ↔ L shorter.
+use:
+  - Use it when one end of a surface has another job than the other end.
+  - Put the letters on the drawing, with a basic dimension to every one that is not at an end of the surface.
+  - Each stretch has its own zone, and with Ⓤ each of them can also be moved its own way.
+mixed_up:
+  - with: One frame on the whole surface
+    but: That is one zone from end to end, as narrow as the closest stretch needs.
+  - with: Two surfaces with a step
+    but: It is still one surface. Where the two stretches meet, it has to be in both zones.
+see: [profile-of-a-surface, unequally-disposed]

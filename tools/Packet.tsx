@@ -102,6 +102,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   : 'screws' in example ? `two ${example.screws.thread} threads, with a part up to ${formatMm(example.screws.through)} thick on top whose holes leave ⌀${formatMm(example.screws.opening)} open`
   : 'lowered' in example ? `${example.lowered.thread} studs that stand ${formatMm(example.lowered.stands)} out of a flange, under a cover whose holes leave ⌀${formatMm(example.lowered.opening)} open and that has a lip up to ${formatMm(example.lowered.lip)} high`
   : 'gap' in example ? `a ⌀${formatMm(example.gap.wheel)} wheel that turns within ${formatMm(example.gap.runout)}, in an opening of ⌀${formatMm(example.gap.opening.min)} to ⌀${formatMm(example.gap.opening.max)}, with a gap of ${formatMm(example.gap.room.min)} to ${formatMm(example.gap.room.max)} allowed`
+  : 'skin' in example ? `J ↔ K of a ${formatMm(example.skin.long)} long panel with an R${formatMm(example.skin.radius)} skin and K at ${formatMm(example.skin.meets)}, with ${describeAnswer(example.next, false)} on K ↔ L`
   : 'flat' in example ? `a ${example.flat.part}, ${formatMm(example.flat.size.min)} to ${formatMm(example.flat.size.max)} thick`
   : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes${example.bolt ? `, with M${formatMm(example.bolt)} bolts through two of these plates` : ''}`)
 

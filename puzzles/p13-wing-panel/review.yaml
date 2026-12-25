@@ -1,0 +1,12 @@
+# Only the project owner changes the status to approved.
+status: draft
+# What the author would like the reviewer to decide.
+questions:
+  - "The two limits, 0.4 for a step that the air runs into and 0.8 for one it drops off, are rounded from a maker's smoothness limits for a propeller airliner: 0.38 and 0.76. I only saw those in a search excerpt, not in the document itself. Are they believable, and would you want a better source first?"
+  - "On a laminar wing the rule is the other way round: a step down is worse there. The sheet says that the air is turbulent here. Is that enough, or does it need a word in the handbook?"
+  - "The panel sits against the front and the side of its opening, without a gap there. A real panel has a small gap all round, and its screws decide where it is. Is the simpler way fair here?"
+  - "The underside of the panel is flat under a curved skin, so that datum A is one plane. Would you expect that on a machined panel?"
+  - "The eight screw holes have a basic size and place, and only the general profile note holds them. Is that enough?"
+  - "The steps along the two sides are not judged, because the air runs along those. Any drawing that works at the front and the rear keeps them within 0.8. Should the sheet of the air say more about them?"
+  - "Leaving out datum C is accepted, because the skin is the same all along the wing. Do you agree?"
+  - "Where the two stretches meet, at K, one zone ends 0.3 up and the other 0.7 up. The surface has to be in both there. Is J ↔ K and K ↔ L how you would draw this, or would you give each edge a strip of its own?"

@@ -3,7 +3,7 @@ import { type Part, requireFeature, type Verdict } from '../engine'
 import { formatMm } from '../drawing/format'
 import type { AttachPoint } from '../drawing/PartDrawing'
 import { SymbolIcon } from '../drawing/symbols'
-import { isKit } from '../parts/machines'
+import { calledSheet } from '../parts/machines'
 import { featuresOf } from '../puzzle/answers'
 import { answerToParts, ofThickness } from '../puzzle/load'
 import { actFor } from './acts'
@@ -69,7 +69,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const own = drawings.find((d) => d.id === mine?.part) ?? drawings[0]
   const here = useMemo(() => puzzle.own.flatMap((o) => (o.part === own.id ? [o.feature] : [])), [puzzle, own.id])
   const mate = problem.parts.find((p) => !parts.includes(p.id))
-  const machine = useMemo(() => puzzle.machine && { name: isKit(puzzle.machine) ? puzzle.machine.name : puzzle.names.mate, runs: puzzle.machine }, [puzzle])
+  const machine = useMemo(() => puzzle.machine && { name: calledSheet(puzzle.machine, puzzle.names.mate), runs: puzzle.machine }, [puzzle])
 
   useEffect(() => { storeProgress(puzzle, { draft: drawn, tries: [...tries], solved }) }, [puzzle, drawn, tries, solved])
 

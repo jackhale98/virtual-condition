@@ -48,6 +48,8 @@ function canJudge(part: Part, control: Control, { anyOrder = false, anySide = fa
       if (characteristic === 'flatness') return target.attach === 'surface' || segment.modifier !== 'L'
       return characteristic === 'parallelism' && target.attach === 'surface' && feature.from !== undefined && letters.join() === part.seating[0]
     case 'edge':
+      // Datums that the part seats on later may be left out here too, for an edge that is the same all along what those stop.
+      return target.attach === 'surface' && characteristic === 'profile-of-a-surface' && plain && letters.join() === part.seating.slice(0, letters.length).join()
     case 'cradle':
       return target.attach === 'surface' && characteristic === 'profile-of-a-surface' && seated && plain
     case 'turned':

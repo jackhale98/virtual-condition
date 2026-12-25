@@ -1,8 +1,9 @@
 import { featureBounds } from '../bounds/bounds'
-import { controlsOn, findFeature, firstSegment } from '../model/lookup'
+import { profileZone } from '../bounds/profile'
+import { controlsOn, findFeature, firstSegment, onlySegment } from '../model/lookup'
 import type { FeatureState, FimLimit, Made, Part, StepLimit, Vec2 } from '../model/types'
 import type { Verdict } from '../judge/judge'
-import type { WorstStep } from '../judge/edge'
+import { stepsOf, type WorstStep } from '../judge/edge'
 import { turnedFrames } from '../judge/inspect'
 import { indicatorMovement, readingFor, type TurnedFrame, type WorstFim } from '../judge/turned'
 import type { WorstPair } from '../judge/worst'
@@ -73,6 +74,10 @@ export type ReleaseStep =
   | ({ kind: 'wall' | 'wall-section' } & WallResult)
   /** The worst legal edges, side by side. `step` is how far the part stands proud, or sits back when negative. */
   | ({ kind: 'step' | 'step-section' } & StepResult)
+  /** Inspection measures several edges of one part where each of them meets something else. */
+  | { kind: 'measure'; readings: readonly EdgeReading[] }
+  /** The steps at several edges of one part, cut open. The margin is the smallest of theirs. */
+  | { kind: 'step-each'; needs: readonly (StepResult & { feature: string })[]; margin: number }
   /** An indicator checks the surface against one frame on the player's drawing. */
   | ({ kind: 'indicate' } & IndicatorReading)
   /** The worst legal surface turns against what touches it. */
@@ -106,6 +111,8 @@ export type LowerResult = { off: number; stops?: number; margin: number }
 export type RoomResult = { why: 'tight' | 'loose'; room: number; from: number; to: number; margin: number }
 /** `narrow` and `wide` are the gap at its narrowest and at its widest. It has to stay between `from` and `to`. */
 export type GapAround = { why: 'tight' | 'loose'; narrow: number; wide: number; from: number; to: number; margin: number }
+/** How far an edge is out of its true profile, or in when negative, and how far its zone lets it be. */
+export type EdgeReading = { feature: string; offset: number; outside: number; inside: number }
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
 /** `needs` is the smallest perfect opening that this one goes into. */
 export type EntryResult = { needs: number; opening: number; margin: number }
@@ -216,6 +223,17 @@ const indicated = (drawing: Part, featureId: string, { sections }: WorstFim) => 
 /** What the stage plays where the player controls several surfaces of one shaft. Each is checked by itself, on one part that is the worst in every way at once. */
 export function releaseEach(drawing: Part, { outcome, margin, needs = [], rejected, rejectedPart }: Verdict): ReleaseStep[] {
   if (outcome === 'sent-back' || margin === undefined) return []
+  const scrap: ReleaseStep[] = rejected && rejectedPart ? [{ kind: 'scrap', state: rejected, made: rejectedPart.made }] : []
+  const edges = needs.flatMap(({ feature, margin: own, worst }) => (worst.type === 'max-step' ? [{ feature, own, worst }] : []))
+  if (edges.length === needs.length) {
+    return [
+      ...seats(drawing),
+      { kind: 'measure', readings: edges.map(({ feature, worst }) => ({ feature, offset: worst.part.at(worst.at === 'end' ? -1 : 0) ?? 0, ...profileZone(onlySegment(drawing, feature, 'profile-of-a-surface')) })) },
+      { kind: 'mount' }, { kind: 'work', margin },
+      { kind: 'step-each', needs: edges.map(({ feature, own, worst }) => ({ feature, step: furthestStep(worst), allowed: worst.allowed, margin: own })), margin },
+      ...scrap,
+    ]
+  }
   const surfaces = needs.map(({ feature, margin: own, worst }) => {
     if (worst.type !== 'max-fim') throw new Error(`Several features at once cannot be shown for "${worst.type}" yet`)
     return { feature, own, worst }
@@ -224,13 +242,18 @@ export function releaseEach(drawing: Part, { outcome, margin, needs = [], reject
     ...seats(drawing),
     ...surfaces.flatMap(({ feature, worst }) => indicated(drawing, feature, worst).map((step) => ({ ...step, feature }))),
     { kind: 'turn-each', needs: surfaces.map(({ feature, own, worst }) => ({ feature, ...turnResult(worst, own) })), margin },
-    ...(rejected && rejectedPart ? [{ kind: 'scrap' as const, state: rejected, made: rejectedPart.made }] : []),
+    ...scrap,
   ]
 }
 
-function edgeSteps({ part, against, allowed }: WorstStep, margin: number): ReleaseStep[] {
+/** The step that leaves the least. */
+function furthestStep({ part, against, allowed, at }: WorstStep): number {
   const left = (step: number) => Math.min(allowed.proud - step, allowed.recessed + step)
-  const step = part.map((d, i) => d - (against[i] as number)).reduce((a, b) => (left(b) < left(a) ? b : a))
+  return stepsOf(part, against, at).reduce((a, b) => (left(b) < left(a) ? b : a))
+}
+
+function edgeSteps(worst: WorstStep, margin: number): ReleaseStep[] {
+  const [step, { allowed }] = [furthestStep(worst), worst]
   return [{ kind: 'step', step, allowed, margin }, { kind: 'step-section', step, allowed, margin }]
 }
 

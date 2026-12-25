@@ -127,6 +127,19 @@ const part = z.discriminatedUnion('use', [
   }),
   z.strictObject({ use: z.literal('plate-with-curved-edge'), layout: curved.default({ size: [100, 80], radius: 50 }), edge: z.strictObject({ controls: controls.optional() }) }),
   /**
+   * A panel that comes off a wing, in two stretches of skin called `front` and `rear`, or with `opening` the skin around
+   * where it goes. See `src/parts/skins.ts`. Both are given by the same section along the wing, with the air from the left:
+   * an arc of this `radius` that is highest at `crest`, measured from the front edge of the panel and from the flat landing
+   * it lies on. `wide` is across the wing, of the panel or of the opening, and `profile` is for every surface without a frame of its own.
+   */
+  z.strictObject({
+    use: z.literal('wing-skin'), long: z.number().positive(), wide: range, radius: z.number().positive(), crest: place, meets: z.number().positive(), profile: z.number().positive(),
+    holes: z.strictObject({ size: z.number().positive(), at: z.array(place) }),
+    /** How much longer the opening is than the panel, and how much skin there is ahead of it and behind it. */
+    opening: z.strictObject({ gap: z.number().positive(), around: z.number().positive() }).optional(),
+    front: z.strictObject({ controls: controls.optional() }).default({}), rear: z.strictObject({ controls: controls.optional() }).default({}),
+  }),
+  /**
    * One half of a housing that closes around something round, called after its groove: `cradle`. See `src/parts/halves.ts`.
    * It is drawn looking at its open face, datum A. The two holes in that are B and C, in this order. `grip` runs from the
    * underside of the barrel, counterclockwise, and back to it. `profile` is for every surface without a frame of its own.
@@ -202,6 +215,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('feed-pump') }),
   /** For a `stepped-shaft` with a journal, a flange, the drum, another flange and the other journal, and `max_fim` for all of the drum. `roller` is how far the developer roller moves by itself. */
   z.strictObject({ use: z.literal('laser-printer'), roller: z.number().positive() }),
+  /** For two `wing-skin` parts, the panel and its opening, with `max_step` for both edges of the panel. The air comes from the left. */
+  z.strictObject({ use: z.literal('wing-in-air') }),
   /** For a `molded-half` with `closes_on`. Two of them close around the motor of a drill, and it drives a screw. */
   z.strictObject({ use: z.literal('cordless-drill') }),
   /** For `leaves_room` with a `built` base that has two bores, two `built` end plates and any number of `built` cells. `cells_vary` is how much their thickness differs as they come off the line. */
@@ -258,6 +273,8 @@ const requirement = z.union([
     max_step: z.strictObject({
       part: z.string(), against: z.string(), feature: z.string(),
       proud: z.number().nonnegative(), recessed: z.number().nonnegative(),
+      /** Which end of the part's own edge the other one meets, if there is only a step there. */
+      at: z.enum(['start', 'end']).optional(),
     }),
   }),
   z.strictObject({

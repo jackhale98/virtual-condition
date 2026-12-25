@@ -1,6 +1,6 @@
 id: total-runout
 title: Total runout
-order: 29
+order: 30
 symbol: { characteristic: total-runout }
 short: How far a whole surface may wobble as it turns
 says: >-

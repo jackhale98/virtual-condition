@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 18 can be played as drafts, with 35 draft handbook pages, and wait for the owner's review.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7, 9 to 13 and 15 to 18 can be played as drafts, with 36 draft handbook pages, and wait for the owner's review.
 
 ## 1. Decisions already made
 
@@ -387,6 +387,7 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 | `feed-pump` | Two surfaces of a shaft | The needle climbs to its mark, and the seal stays dry | Steam blows out past the lip, the drum grinds and smokes in its bushing, or both |
 | `laser-printer` | One long surface of a shaft | The page comes out in one even gray | The page has a dark band at every turn of the drum, or gets paler toward one side |
 | `reactor-vessel` | A flange with standing studs, and the head that comes down over them | The nuts go on and the pressure climbs | The head hangs on the tips of the studs, or its lip stands on the rim of the bore |
+| `wing-in-air` | A panel in the skin of a wing | Yarn on the skin lies flat in the wind | The yarn behind a step stands up and whips about. This one has its own files too, because the air and the yarn need more than pieces |
 | `turbocharger` | A rotor, a housing and a cover | Both wheels spin up and the needle climbs into the green | The blades scrape along the cover and spark, or the air slips back over them and the needle hardly moves |
 | `gear-pair` | Two bores | The gripper holds its egg | The gears bind or rattle. This one is older and has its own files, because teeth need more than pieces |
 
@@ -400,7 +401,7 @@ Machines work with the acts for pins and rods, for discs and seating faces, for 
 
 | Kind | In the file | State |
 |---|---|---|
-| Correct a colleague's drawing | `starts_from`, an answer like any other | Built with the cylinder head. `puzzle:check` refuses a start that already works, or that the player could not draw. It can be put back from the list of tries, and taking its frame off is saved like any other change |
+| Correct a colleague's drawing | `starts_from`, an answer like any other | Built with the cylinder head, and used again for the wing access panel. `puzzle:check` refuses a start that already works, or that the player could not draw. It can be put back from the list of tries, and taking its frame off is saved like any other change |
 | Only the datums can be changed | `only: datums` under `player`, with a `starts_from` | Built with the aileron hinge. Everything else in the frame is locked. Picking a letter that is already there swaps the two. The loader refuses a file whose answers differ in anything but datums |
 | Choose between three drawings | `quotes`, each with the name of a shop and an answer | Built with the fuel rail. The player draws nothing. They make a part with the sliders and stamp each quote: order here, lets bad ones through, or scraps good ones. The part on the bench at that moment is the proof of the last two, and only the right shop with two good proofs solves it. `puzzle:check` wants one quote that is the reference, one that lets a bad part through and one that is wasteful, and that a part can show each of them |
 | Empty the reject pallet | `rejects`, how far each part is off, with a `starts_from` that turned them all down | Built with the cordless drill. The pallet shows which ones the drawing takes back while the player edits, but only the release says how many really work. The loader refuses a pallet that the first drawing would accept, that the reference sorts wrongly, or where all are good or all bad |
@@ -417,7 +418,8 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 |---|---|---|
 | Bolt circles of 6 and 12, five holes at uneven places, two holes in a row | Works | Not yet: the file can only ask for four holes in a rectangle |
 | One cover that must fit two other parts | Works, one pair at a time | Not yet |
-| A curved edge between two points | Works | Works since puzzles 13 and 14 |
+| A curved edge between two points | Works | Works in the handbook. The first drafts 13 and 14 are tests now |
+| One curved surface in several stretches, each with its own frame, that meets another part at one end of each | Works, with a separate limit for a step up and a step down | Works since the wing access panel, for a skin with the same section all along the wing and two stretches |
 | Shafts in two bearings | Works, with any number of surfaces between two journals | Works since the feed pump, with a size for every surface that has a job. The general note holds the rest |
 | One bore, held by datums | Works | Works, in a rectangular housing or through a boss (both in the handbook), or along a rail with feet and outlets (puzzle 12) |
 | Two bores, one of them a datum, and the distance between them | Works, with D before or after the face. A, then B, then D is refused | Works since the robot wrist, in a housing of any outline |
@@ -488,7 +490,7 @@ Each page fits one screen on a desktop, which `e2e/desk.spec.ts` measures: the s
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control, comparing-callouts and concentricity. The real parts added flatness, straightness, parallelism, refinement, virtual-condition, datum-order, space-between-parts, adding-up-a-row, gap-through-parts, going-on-in-steps and cylindricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
+Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control, comparing-callouts and concentricity. The real parts added flatness, straightness, parallelism, refinement, virtual-condition, datum-order, space-between-parts, adding-up-a-row, profile-between-points, gap-through-parts, going-on-in-steps and cylindricity. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
 ### Package 1: sixteen real parts (agreed 24 December 2026)
 
@@ -521,7 +523,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 | 6 | Dowel cover | It doesn't drop on | Unchanged, approved as puzzle 8 | Puzzle 8 |
 | 7 | Aileron hinge: three brackets on a wing and one long pin | The pin doesn't go in, although every bracket passed inspection | *Only the datums can be changed*, and their order must be the order the bracket seats in. **Built**, as a draft in the place of puzzle 4 until the set is numbered | New |
 | 8 | Laser printer drum | A dark band at every turn, or a page that gets paler toward one side | Two faults to tell apart on the page. Which control stops both: one section at a time, the shape alone, or the whole surface. **Built**, as a draft in the place of puzzle 15 until the set is numbered | Draft 15 |
-| 9 | Wing access panel | It stands up into the airflow | *Correct a colleague's drawing.* Move the zone, don't shrink it | Drafts 13 and 14 |
+| 9 | Wing access panel | It stands up into the airflow | *Correct a colleague's drawing.* The air may drop off a step of 0.8 but run into one of only 0.4. The width of the zones is right, and they are in the wrong place, in opposite ways at the two ends. Shrinking them is safe and wasteful. **Built** as draft 13 until the set is numbered | Drafts 13 and 14 |
 
 **Apply**
 
@@ -558,7 +560,7 @@ After steps 1 and 2 the drafts can be moved to their new parts in groups of thre
 
 ### The first drafts, as built
 
-They stay on the drafts page until their replacement is there. Rows 1 to 7, 10 to 12 and 15 to 18 already show the real parts. Only puzzle 8 is approved.
+Only row 9 is still a first draft, and it moves to a later package. Only puzzle 8 is approved.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -574,8 +576,7 @@ They stay on the drafts page until their replacement is there. Rows 1 to 7, 10 t
 | 10 | A crane lowers the head of a reactor vessel over twelve M64 studs that stand 240 out, and its lip goes into the bore | 12X, position ⌀2 projected 240, to A, B, C | A zone only as high as the head is thick, which the tips are above; D, the outside, as the datum, where the head gets over the studs and then stands on the rim |
 | 11 | The two halves of a drill meet around any motor of ⌀35.95 to 36, and leave it 0.45 of room at most | Profile 0.2 Ⓤ 0.05 to A, B, C, in place of the colleague's 0.1 split evenly | A wider zone that grows toward the motor too; the share after Ⓤ on the wrong side |
 | 12 | A ⌀10.0–10.3 bore along a ⌀27.9–28.1 fuel rail leaves a wall of at least 8.5 | The quote with position ⌀0.6 at LMC to A | The numbers put the three in exactly the wrong order: ⌀0.4 at MMC bursts, and ⌀0.5 without a modifier scraps a quarter of the good rails |
-| 13 | A cover's curved edge matches the housing within 0.3, in or out | Profile of a surface 0.4 to A, B, C | Reading the value as plus-or-minus; leaving out datums |
-| 14 | A cover edge stands proud by at most 0.1, but may sit back 0.5 | Profile 0.4 U 0 to A, B, C | An equal zone stands proud by 0.3 |
+| 13 | At its front edge an access panel in a wing stands at most 0.4 above the skin and lies at most 0.8 below it, and at its rear edge the other way round. The skin of the wing uses 0.1 of each | Profile 1 Ⓤ 0.3 from J to K and 1 Ⓤ 0.7 from K to L, both to A, B, C | Narrower zones in place of moved ones, which scrap more than half of the good panels; the same Ⓤ at both ends, as if the air came from both sides |
 | 15 | The gap over the ⌀29.9–30.0 drum of a laser printer may change by 0.05, and the developer roller uses 0.01 of that | Total runout 0.04 to A-B | Circular runout stops the bands and leaves the pale side, because the radius may still taper by 0.05. Cylindricity stops the pale side and leaves the drum off its axis. The whole 0.05, with nothing left for the other roller |
 | 16 | On the shaft of a boiler feed pump, a seal lip runs on one ring that may move 0.05, and the drum may move 0.08 over all of its length | Circular runout 0.05 on the seal seat and total runout 0.08 on the drum, both to A-B | The same control on both. Circular runout lets the drum taper by another 0.05, and total runout on the seal seat scraps shafts with a harmless taper |
 | 17 | Twelve cells and two end plates share 337 ±0.1 between the holes of a cooling plate, with 0 to 2 of room left over | Cells 25.95–26.05 thick, and position ⌀0.3 to A, D, C on the hole of the end plate | The hole measured from the outside of the plate, so that its depth counts twice; limits that look tight for one cell and add up to more than all the room |
@@ -597,7 +598,7 @@ Notes on them:
 - **Puzzle 6** measures from a perfect plane at face A, as a surface plate would give, although the disc's own face A may be 0.01 out of flat. The holes are only drawn, and nothing is judged about them. Their general profile goes to A and to B, the outside of the disc, and the audit reports drawn holes that no datum places.
 - **Puzzle 7** is the first of the real parts. Its first draft, one bore in a plain housing, is now only a test file (`tests/fixtures/gear-center.yaml`). It assumes that the bearings center themselves in the bores at any size, and that the shape of the housing is basic by a general note. A frame that names A, then B, then D is sent back as not judged yet.
 - **Puzzle 8** makes the hole pattern datum B and locates the plate outline from it with a locked profile frame. Without that, the pattern would not be tied to the rest of the part. The owner finds edges as datums B and C more common, which they are. The pattern stays for now, because the dowels locate this cover and its edges touch nothing. It does mean that a pattern as a datum is seen here before package 3 explains it.
-- **Puzzles 13 and 14** assume both parts touch the same stops with no gap, and give the housing edge a profile of 0.2.
+- **Puzzle 13** takes its limits from one aircraft maker's smoothness specification, 0.38 mm for a step that faces the air and 0.76 for one that faces away, rounded to 0.4 and 0.8. We have only seen an excerpt of it in a search result, not the document, so the owner is asked. For wings with laminar flow the rule is the other way round. The panel and the wing sit against the same stops with no gap, and the skin is the same all along the wing, so datum C holds nothing that matters and A, B is accepted too. The seal, the rivets and how far the panel bends in flight are left out. The numbers of the first drafts 13 and 14 live on in two test files (`tests/fixtures/flush-edge.yaml` and `never-proud.yaml`), because the handbook still shows a plate with a curved edge. There is no puzzle 14 any more.
 - **Puzzles 15 and 16** give each bearing journal a locked total runout of 0.01 to A-B.
 
 ### Later packages and the engine work each needs
@@ -687,7 +688,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts one by one. Fourteen are built: the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head, the turbocharger and the laser printer drum. Row 9, the wing access panel, is left.
+**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. All 16 are built: the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head, the turbocharger, the laser printer drum, the wing access panel and the dowel cover, which was approved before. What is left is the owner's review, and then to number them in the order of section 8.
 *Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
@@ -743,7 +744,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head, the turbocharger and the laser printer drum: ___. Go on with the wing access panel, row 9.
+> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module, the reactor vessel head, the turbocharger, the laser printer drum and the wing access panel: ___. Then number the set in the order of section 8.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

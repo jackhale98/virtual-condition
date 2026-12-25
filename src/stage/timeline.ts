@@ -47,6 +47,8 @@ const LABELS: Record<Exclude<ReleaseStep['kind'], 'seat'>, string> = {
   offset: 'Check the axis',
   wall: 'Check the wall',
   step: 'The step',
+  measure: 'Measure it',
+  'step-each': 'Cut through',
   section: 'Cut through',
   'play-section': 'Cut through',
   'enter-section': 'Cut through',

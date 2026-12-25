@@ -1,0 +1,139 @@
+id: p13-wing-panel
+title: Wing access panel
+standard: ASME-Y14.5-2018
+teaches: [profile-between-points, unequally-disposed, profile-of-a-surface]
+brief: On a test flight, the yarn behind this wing panel fluttered. A colleague drew the panel. Put the drawing right without scrapping good panels.
+
+# x runs back from the front edge of the panel, y up from the landing it lies on, and z along the wing.
+parts:
+  wing:
+    use: wing-skin
+    long: 200
+    wide: [150.4, 150.8]
+    radius: 800
+    crest: [80, 14]
+    meets: 100
+    profile: 0.6
+    holes: &holes { size: 6, at: [[10, 10], [10, 75], [10, 140], [100, 10], [100, 140], [190, 10], [190, 75], [190, 140]] }
+    opening: { gap: 1, around: 60 }
+    front: { controls: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } } }
+    rear: { controls: { profile-of-a-surface: { value: 0.2, datums: [A, B, C] } } }
+  panel:
+    use: wing-skin
+    long: 200
+    wide: [149.6, 150]
+    radius: 800
+    crest: [80, 14]
+    meets: 100
+    profile: 0.6
+    holes: *holes
+
+player:
+  part: panel
+  feature: [front, rear]
+  tools: [profile-of-a-surface]
+
+# The air may drop off a step of 0.8, but it may run into one of only 0.4. At its front edge the panel is what the air runs
+# into, when it stands up. At its rear edge that is the skin behind it, when the panel lies low.
+must_hold:
+  - max_step: { part: panel, against: wing, feature: front, at: start, proud: 0.4, recessed: 0.8 }
+  - max_step: { part: panel, against: wing, feature: rear, at: end, proud: 0.8, recessed: 0.4 }
+machine: { use: wing-in-air }
+
+# Simulated panels used for the score. They come off the tool a little too curved, so both edges lean the way the air likes.
+# An assumption for the game, not real process data. One standard deviation, in mm.
+batch:
+  front: { kind: edge, seed: 13, offset_mean: -0.15, offset_spread: 0.25, waviness: 0.03 }
+  rear: { kind: edge, seed: 14, offset_mean: 0.15, offset_spread: 0.25, waviness: 0.03 }
+
+# A colleague gave both stretches the same zone, split evenly. The width is right, but both zones are in the wrong place.
+starts_from:
+  front: { profile-of-a-surface: { value: 1, datums: [A, B, C] } }
+  rear: { profile-of-a-surface: { value: 1, datums: [A, B, C] } }
+
+reference:
+  front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+  rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B, C] } }
+
+# margin is the smallest distance left before one of the two steps reaches its limit.
+expect:
+  - answer:
+      front: { profile-of-a-surface: { value: 1, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.2
+  # Only one edge put right.
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.2
+  # The same shift at both ends, as if the air came from both sides.
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.4
+  # Both the wrong way.
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.4
+  # The limits on the sheet of the air, without anything left for the skin of the wing.
+  - answer:
+      front: { profile-of-a-surface: { value: 1.2, unequal: 0.4, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1.2, unequal: 0.8, datums: [A, B, C] } }
+    outcome: jams
+    margin: -0.1
+  # Narrower is safe, but it throws away the side that the air doesn't mind.
+  - answer:
+      front: { profile-of-a-surface: { value: 0.6, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 0.6, datums: [A, B, C] } }
+    outcome: wasteful
+    margin: 0
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 0.6, datums: [A, B, C] } }
+    outcome: wasteful
+    margin: 0
+  # The skin is the same all along the wing, so the side of the panel holds nothing that matters here.
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B] } }
+    outcome: solved
+    margin: 0
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B, C] } }
+    outcome: solved
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B] } }
+    outcome: solved
+  # Without the front edge, the curve can slide along the wing's chord.
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B, C] } }
+    outcome: sent-back
+    rule: uncontrolled
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [] } }
+    outcome: sent-back
+    rule: uncontrolled
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 0.3, datums: [A, B, C] } }
+      rear: {}
+    outcome: sent-back
+    rule: uncontrolled
+  - answer:
+      front: { profile-of-a-surface: { value: 1, unequal: 1.3, datums: [A, B, C] } }
+      rear: { profile-of-a-surface: { value: 1, unequal: 0.7, datums: [A, B, C] } }
+    outcome: sent-back
+    rule: unequal-within-total
+
+hints:
+  - Follow the air on its sheet. Which edges does it run into when the panel stands up, and which when the panel lies low?
+  - The skin of the wing can be 0.1 up or down before the panel is even made. How much does that leave at each edge?
+  - The width of the zone is fine. It is only in the wrong place, and not in the same way at both ends.

@@ -1,6 +1,6 @@
 import { checkFolder, handbookPages, pick } from '../files'
 
-/** npm run puzzle:check, or with names: npm run puzzle:check -- p08 p13 */
+/** npm run puzzle:check, or with names: npm run puzzle:check -- p08 p12 */
 export default function check(names: string[]): number {
   let wrong = 0
   for (const folder of pick(names)) {

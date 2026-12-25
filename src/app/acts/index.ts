@@ -2,6 +2,7 @@ import type { Puzzle } from '../../puzzle/load'
 import { isBuilt } from '../../parts/built'
 import { railOf } from '../../parts/rails'
 import { steppedOf } from '../../parts/shafts'
+import { skinOf } from '../../parts/skins'
 import { aimAct } from './aim'
 import { boreAct } from './bore'
 import { builtAct } from './built'
@@ -16,6 +17,7 @@ import { rowAct } from './row'
 import { screwsAct } from './screws'
 import { shaftAct } from './shaft'
 import { shellsAct } from './shells'
+import { skinAct } from './skin'
 import { slabAct } from './slab'
 import { turboAct } from './turbo'
 import type { Act } from './types'
@@ -32,6 +34,7 @@ export function actFor(puzzle: Puzzle): Act {
   if (puzzle.problem.requirements.some((r) => r.type === 'keeps-gap')) return turboAct(puzzle)
   if (railOf(reference)) return railAct(puzzle)
   if (steppedOf(reference)) return rotorAct(puzzle)
+  if (skinOf(reference)) return skinAct(puzzle)
   if (isBuilt(reference) && kind === 'cylinders') return builtAct(puzzle)
   switch (kind) {
     // Screws go into tapped holes. One hole is measured from the rest of its part. A pattern only has to fit whatever goes through it.

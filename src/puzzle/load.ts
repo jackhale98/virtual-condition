@@ -5,13 +5,14 @@ import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
 import { roundHousing } from '../parts/housings'
-import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, laserPrinterKit, type Machine, moduleKit, reactorKit, reactorVesselKit, turbochargerKit } from '../parts/machines'
+import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, inAir, isKit, laserPrinterKit, type Machine, moduleKit, reactorKit, reactorVesselKit, turbochargerKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
 import { roundFlange, vesselOf } from '../parts/flanges'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { pressureRail, railOf } from '../parts/rails'
 import { plateWithBoss, roundRod } from '../parts/rods'
 import { shaftInBearings, steppedOf, steppedShaft } from '../parts/shafts'
+import { FRONT, REAR, skinOf, wingOpening, wingPanel } from '../parts/skins'
 import { turboOf } from '../parts/turbo'
 import { drawnOn, featuresOf } from './answers'
 import { type Answer, type Drawn, framesOf, type Own, type PuzzleFile, readFile } from './schema'
@@ -126,6 +127,11 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
     case 'pressure-rail': {
       const { outside, length, profile, feet, outlets, bore } = spec
       return pressureRail({ id, outside, length, profile, feet, outlets, bore: bore.size, controls: toControls(bore.controls ?? {}, 'bore') })
+    }
+    case 'wing-skin': {
+      const { wide, profile, opening, front, rear, long, radius, crest, meets, holes } = spec
+      const recipe = { id, wide, general: profile, shape: { long, radius, crest, meets, holes }, controls: [...toControls(front.controls ?? {}, FRONT), ...toControls(rear.controls ?? {}, REAR)] }
+      return opening ? wingOpening({ ...recipe, ...opening }) : wingPanel(recipe)
     }
     case 'stepped-shaft': {
       const { profile, journals, steps, beyond: { left = [], right = [] } = {} } = spec
@@ -305,6 +311,17 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
       const body = part && halfOf(part)
       if (!shut || !body) throw new Error('A cordless drill needs closes_on for the groove in a molded-half')
       return { use: spec.use, motor: shut.size, play: shut.play, body }
+    }
+    case 'wing-in-air': {
+      const steps = needs.flatMap((r) => ('max_step' in r ? [r.max_step] : []))
+      const [front, rear] = [FRONT, REAR].map((id) => steps.find((s) => s.feature === id))
+      const [panel, around] = [front?.part, front?.against].map((id) => { const part = parts.find((p) => p.id === id); return part && skinOf(part) })
+      if (!front || !rear || panel?.kind !== 'panel' || around?.kind !== 'opening' || front.at !== 'start' || rear.at !== 'end') throw new Error('A wing in the air needs max_step at the start of the front and at the end of the rear of a wing-skin, against one with an opening')
+      if (JSON.stringify(panel.shape) !== JSON.stringify(around.shape)) throw new Error('The panel and the opening it goes into have to be drawn to the same section')
+      const limits = ({ proud, recessed }: typeof front) => ({ proud, recessed })
+      const both = { front: limits(front), rear: limits(rear) }
+      inAir(both)
+      return { use: spec.use, shape: panel.shape, wide: panel.wide, opening: around, steps: both }
     }
     case 'elevator-shaft': {
       const aim = needs.flatMap((r) => ('aims_at' in r ? [r.aims_at] : []))[0]
@@ -500,7 +517,7 @@ export function loadPuzzle(text: string): Puzzle {
   // Some parts meet nothing that has a drawing, so those go by what they work with.
   const against = must_hold.flatMap((r) => ('bolts_through' in r ? ['bolt'] : 'passes_through' in r ? r.passes_through.called ?? [] : 'max_gap' in r ? [r.max_gap.called] : 'max_variation' in r ? ['indicator'] : 'max_offset' in r ? ['axis'] : 'min_wall' in r ? ['wall'] : 'max_fim' in r ? [r.max_fim.over === 'whole-surface' ? 'blade' : 'seal'] : []))[0]
   const machine = file.machine && toMachine(file.machine, parts, must_hold)
-  const mate = (machine && !isKit(machine) ? { 'gear-pair': 'gears', 'cordless-drill': 'motor' }[machine.use] : undefined) ?? pin ?? other ?? against ?? 'pin'
+  const mate = (machine && !isKit(machine) ? { 'gear-pair': 'gears', 'cordless-drill': 'motor', 'wing-in-air': undefined }[machine.use] : undefined) ?? pin ?? other ?? against ?? 'pin'
   const { reference, expect } = whole
   return {
     id, title, teaches, brief, hints, player: whole.player, own: own.map(({ part: on, feature, tools: with_, sets_size: size }) => ({ part: on, feature, tools: with_, sets_size: size })), reference, expect,

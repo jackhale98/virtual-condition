@@ -476,8 +476,9 @@ export function explain(problem: Problem, ...drawings: Part[]): Calculation[] {
         const [own, other] = [need.part, need.against].map((id) => profileZone(frameOn(part(id), need.feature, 'profile-of-a-surface')))
         if (!own || !other) throw new Error('A step needs two edges')
         const [proud, back] = [own.outside + other.inside, own.inside + other.outside]
+        const which = need.at === undefined ? `The ${need.part}` : `At its ${need.feature} edge, the ${need.part}`
         return {
-          asks: `The ${need.part} may stand proud of the ${need.against} by ${mm(need.proud)}, or sit back from it by ${mm(need.recessed)}.`,
+          asks: `${which} may stand proud of the ${need.against} by ${mm(need.proud)}, or sit back from it by ${mm(need.recessed)}.`,
           steps: [
             { says: `Furthest proud: the ${need.part} is as far out as its zone allows, and the ${need.against} as far in.`, sum: sum(own.outside, '+', other.inside) },
             { says: `Left of the ${mm(need.proud)} allowed.`, sum: sum(need.proud, '−', proud) },

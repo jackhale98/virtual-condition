@@ -244,17 +244,17 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
       }
     }
     case 'max-step': {
-      const { feature: id } = requirement
+      const { feature: id, at, proud, recessed } = requirement
       const stations = requireFeature(part(requirement.part), id, 'edge').stations.length
       const frame = onlySegment(part(requirement.part), id, 'profile-of-a-surface')
       const against = onlySegment(part(requirement.against), id, 'profile-of-a-surface')
       const zone = profileZone(against)
       return {
         closedForm: () => stepClosedForm(frame, against, requirement),
-        search: () => ({ type: 'max-step', ...searchStep(frame, against, requirement, stations) }),
+        search: () => ({ type: 'max-step', ...searchStep(frame, against, { proud, recessed }, stations, at) }),
         works: (state) => state.kind === 'edge'
           ? [zone.outside, -zone.inside].every((edge) =>
-              stepMargin(state.offsets, state.offsets.map(() => edge), requirement) >= -EPSILON)
+              stepMargin(state.offsets, state.offsets.map(() => edge), requirement, at) >= -EPSILON)
           : wrongState(state),
       }
     }

@@ -20,6 +20,7 @@
 .drawing .piece-mine { fill: rgb(31 63 168 / 0.1); stroke: var(--blue); stroke-width: 2; stroke-dasharray: 7 4; }
 .drawing .hatch { stroke: var(--ink); stroke-width: 0.8; opacity: 0.42; }
 .drawing .working-on { fill: rgb(31 63 168 / 0.1); stroke: none; }
+.drawing .working-line { fill: none; stroke: rgb(31 63 168 / 0.16); stroke-width: 20; }
 .drawing .step-name { letter-spacing: 0.06em; }
 .drawing .break-gap { fill: none; stroke: var(--paper); stroke-width: 7; }
 .drawing .chain { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 9 3 3 3; }

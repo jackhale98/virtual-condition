@@ -5,6 +5,7 @@ import { halfOf } from '../parts/halves'
 import { housingOf } from '../parts/housings'
 import { railOf } from '../parts/rails'
 import { steppedOf } from '../parts/shafts'
+import { skinOf } from '../parts/skins'
 import { BoreDrawing } from './BoreDrawing'
 import { BuiltDrawing } from './BuiltDrawing'
 import { EdgeDrawing } from './EdgeDrawing'
@@ -19,13 +20,14 @@ import { RailDrawing } from './RailDrawing'
 import { loneRod } from './rod-layout'
 import { RodDrawing } from './RodDrawing'
 import { ShaftDrawing } from './ShaftDrawing'
+import { SkinDrawing } from './SkinDrawing'
 import { SteppedDrawing } from './SteppedDrawing'
 import { slabOf } from './slab-layout'
 import { SlabDrawing } from './SlabDrawing'
 
 export type { AttachPoint } from './props'
 
-type Shape = 'built' | 'half' | 'housing' | 'flange' | 'rail' | 'faced' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'stepped' | 'slab'
+type Shape = 'built' | 'half' | 'housing' | 'flange' | 'rail' | 'faced' | 'bore' | 'boss' | 'rod' | 'holes' | 'edge' | 'shaft' | 'stepped' | 'skin' | 'slab'
 
 /** Which drawing fits a part, or none if this version cannot draw it. */
 export function shapeOf(part: Part): Shape | undefined {
@@ -39,6 +41,7 @@ export function shapeOf(part: Part): Shape | undefined {
   if (housingOf(part)) return 'housing'
   if (flangeOf(part)) return 'flange'
   if (steppedOf(part)) return 'stepped'
+  if (skinOf(part)) return 'skin'
   if (slabOf(part)) return 'slab'
   if (loneRod(part)) return 'rod'
   if (round.some((f) => f.material === 'internal' && f.centers.length === 1)) return 'bore'
@@ -64,6 +67,7 @@ export function PartDrawing(props: DrawingProps) {
     case 'rod': return <RodDrawing {...props} />
     case 'holes': return <PlateDrawing {...props} />
     case 'edge': return <EdgeDrawing {...props} />
+    case 'skin': return <SkinDrawing {...props} />
     case 'slab': return <SlabDrawing {...props} />
     case 'shaft': return <ShaftDrawing {...props} />
     case 'stepped': return <SteppedDrawing {...props} />

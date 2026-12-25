@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { edgeAct } from '../../src/app/acts/edge'
 import { edgeDirector } from '../../src/app/acts/edge-bench'
 import type { EdgeScene } from '../../src/app/acts/types'
-import { entries } from '../../src/app/puzzles'
 import type { Vec2 } from '../../src/engine'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import { PAST } from '../../src/stage/edge-scenery'
 import type { Answer } from '../../src/puzzle/schema'
 
@@ -13,7 +14,7 @@ const answers: [string, Answer][] = [
   ['no frame yet', {}], ['no datums', profile(0.4, '')], ['only A', profile(0.4, 'A')], ['A and B', profile(0.4, 'AB')], ['A and C', profile(0.4, 'AC')],
   ['all three', profile(0.4, 'ABC')], ['a wide zone', profile(1.5, 'A')],
 ]
-const puzzles = entries.filter(({ puzzle }) => /^p1[34]/.test(puzzle.id)).map(({ puzzle }) => puzzle)
+const puzzles = ['flush-edge', 'never-proud'].map((name) => loadPuzzle(readFileSync(join(import.meta.dirname, `../fixtures/${name}.yaml`), 'utf8')))
 
 describe('a cover against its stops, as drawn', () => {
   it.each(puzzles.flatMap((puzzle) => answers.map(([name, answer]) => [`${puzzle.title}, ${name}`, puzzle, answer] as const)))('never goes into a stop, however the edge wanders: %s', (_name, puzzle, answer) => {

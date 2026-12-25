@@ -58,26 +58,26 @@ describe('release sequence for puzzle 8', () => {
 })
 
 const step = (file: string, profile: { value: number; unequal?: number }) => {
-  const own = loadPuzzle(readFileSync(join(import.meta.dirname, `../../puzzles/${file}/puzzle.yaml`), 'utf8'))
+  const own = loadPuzzle(readFileSync(join(import.meta.dirname, `../fixtures/${file}.yaml`), 'utf8'))
   const drawing = answerToPart(own, { 'profile-of-a-surface': { datums: ['A', 'B', 'C'].map((letter) => ({ letter })), ...profile } })
   return releaseSteps(drawing, 'edge', createJudge(own.problem)(drawing))
 }
 
 describe('release sequence for a step between two edges', () => {
   it('seats on each datum in turn, checks the step, then cuts through it', () => {
-    const steps = step('p13-flush-edge', { value: 0.4 })
+    const steps = step('flush-edge', { value: 0.4 })
     expect(steps.map((s) => s.kind)).toEqual(['seat', 'seat', 'seat', 'step', 'step-section'])
     expect(steps.slice(0, 3)).toMatchObject([{ datum: 'A', left: 3 }, { datum: 'B', left: 1 }, { datum: 'C', left: 0 }])
     expect(steps[3]).toMatchObject({ step: expect.closeTo(0.3, 4) as number, allowed: { proud: 0.3, recessed: 0.3 } })
   })
 
   it('gives the direction that fails: proud is positive, set back is negative', () => {
-    expect(step('p14-never-proud', { value: 0.4 })[3]).toMatchObject({ step: expect.closeTo(0.3, 4) as number, margin: expect.closeTo(-0.2, 6) as number })
-    expect(step('p14-never-proud', { value: 0.8, unequal: 0 })[3]).toMatchObject({ step: expect.closeTo(-0.9, 4) as number, margin: expect.closeTo(-0.4, 6) as number })
+    expect(step('never-proud', { value: 0.4 })[3]).toMatchObject({ step: expect.closeTo(0.3, 4) as number, margin: expect.closeTo(-0.2, 6) as number })
+    expect(step('never-proud', { value: 0.8, unequal: 0 })[3]).toMatchObject({ step: expect.closeTo(-0.9, 4) as number, margin: expect.closeTo(-0.4, 6) as number })
   })
 
   it('shows a good part being scrapped when the drawing is wasteful', () => {
-    const last = step('p13-flush-edge', { value: 0.2 }).at(-1)
+    const last = step('flush-edge', { value: 0.2 }).at(-1)
     expect(last).toMatchObject({ kind: 'scrap', state: { kind: 'edge' } })
   })
 })

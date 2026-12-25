@@ -20,4 +20,4 @@ mixed_up:
     but: With no Ⓤ, the zone is split into equal halves.
   - with: A plus and a minus amount
     but: The two numbers are not added. 0.5 Ⓤ 0.15 means 0.15 out and 0.35 in, which is 0.5 in all.
-see: [profile-of-a-surface]
+see: [profile-of-a-surface, profile-between-points]

@@ -152,11 +152,22 @@ export type Rail = {
 export type Behind = { kind: 'shell' | 'dome'; across: number; inside?: number | undefined }
 
 /**
+ * A piece of skin with the same section all the way across: an arc of this `radius`, highest at `crest`. Everything is
+ * measured from the front edge of a panel that is this `long`, and up from what that lies on. Its two stretches meet at
+ * `meets`, and screws go down through its `holes`, which are given along it and across it.
+ */
+export type SkinShape = { long: number; radius: number; crest: Vec2; meets: number; holes: { size: number; at: readonly Vec2[] } }
+
+/** The panel itself, or the skin around the opening for it: how much longer that is than the panel, and how much there is of it on both sides. */
+export type Skin = { shape: SkinShape } & ({ kind: 'panel' } | { kind: 'opening'; gap: number; around: number })
+
+/**
  * What a part looks like where its features do not say, for the drawing and the bench. `ends` are steps at the two
  * ends of a round part, and `holes` go through a flat one. `general` is the profile tolerance on all of that.
  */
 export type Looks =
   | { general: number; half: Half }
+  | { general: number; skin: Skin }
   | { general: number; rail: Rail }
   | { general: number; behind: Behind }
   | { general: number; casing: RoundCasing }
@@ -217,6 +228,8 @@ export type Features = readonly [string, ...string[]]
 
 /** How far one edge may stand proud of another, or sit back from it. */
 export type StepLimit = { proud: number; recessed: number }
+/** One end of an edge, in the order of its stations. */
+export type EdgeEnd = 'start' | 'end'
 
 /** Full indicator movement allowed as the part turns: at any one section, or as the indicator travels. */
 export type FimLimit = { over: 'any-one-section' | 'whole-surface'; limit: number }
@@ -261,7 +274,8 @@ export type Requirement =
   | { type: 'closes-on'; part: string; feature: string; size: SizeLimits; play: number }
   /** The thinnest wall allowed between a hole and the outside surface around it. */
   | { type: 'min-wall'; part: string; outer: string; feature: string; limit: number }
-  | ({ type: 'max-step'; part: string; against: string; feature: string } & StepLimit)
+  /** With `at`, the two only meet at one end of the player's edge, and that is the only place where there is a step. */
+  | ({ type: 'max-step'; part: string; against: string; feature: string; at?: EdgeEnd | undefined } & StepLimit)
   | ({ type: 'max-fim'; part: string; feature: string } & FimLimit)
   /** The widest gap under a face that sits evenly on a perfectly flat one. */
   | { type: 'max-gap'; part: string; feature: string; limit: number }

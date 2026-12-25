@@ -16,6 +16,7 @@ import { rowDirector } from './acts/row-bench'
 import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import { shellsDirector } from './acts/shells-bench'
+import { skinDirector } from './acts/skin-bench'
 import { slabDirector } from './acts/slab-bench'
 import { turboDirector } from './acts/turbo-bench'
 import type { Scene } from './acts/types'
@@ -52,6 +53,7 @@ export default function Bench({ scene, ...rest }: Props<Scene>) {
     case 'rail': return <BenchView key="rail" scene={scene} director={railDirector} {...rest} />
     case 'rotor': return <BenchView key="rotor" scene={scene} director={rotorDirector} {...rest} />
     case 'row': return <BenchView key="row" scene={scene} director={rowDirector} {...rest} />
+    case 'skin': return <BenchView key="skin" scene={scene} director={skinDirector} {...rest} />
     case 'slab': return <BenchView key="slab" scene={scene} director={slabDirector} {...rest} />
     case 'screws': return <BenchView key="screws" scene={scene} director={screwDirector} {...rest} />
     case 'shells': return <BenchView key="shells" scene={scene} director={shellsDirector} {...rest} />

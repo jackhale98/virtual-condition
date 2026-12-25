@@ -1,9 +1,10 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, loweredParts, pumpParts, roundPart, rowBlock, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
-import type { BoreExample, BoresExample, EdgeExample, GapExample, HalvesExample, HolesExample, LoweredExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, loweredParts, pumpParts, roundPart, rowBlock, skinPanel, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, GapExample, HalvesExample, HolesExample, LoweredExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SkinExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { CRADLE } from '../../parts/halves'
+import { FRONT, REAR } from '../../parts/skins'
 import { turboOf } from '../../parts/turbo'
 import { edgeMiddle, edgeZone } from '../../stage/edge-example'
 import { edgeFactor, edgeShape } from '../../stage/edge-shape'
@@ -36,6 +37,9 @@ import { lettersOnShaft, liveFactor, shaftSliders, usualShaft } from './shaft'
 import { shellsPlan, shellsSliders } from './shells'
 import { closing, shapeFor, USUAL_SHELLS } from './shells-live'
 import { shellsExampleWords } from './shells-words'
+import { panelPlan } from './skin'
+import { usualSkin } from './skin-live'
+import { skinExampleWords } from './skin-words'
 import { slabPlan, slabShapeFor, slabSliders, usualSlab } from './slab'
 import { slabExampleWords } from './slab-words'
 import { heldAt, offKey, readTurbo, sizeKey, TOGETHER, turboFactor, turboPlan, usualTurbo } from './turbo-live'
@@ -48,6 +52,8 @@ type Modifier = 'M' | 'L' | undefined
 export type Shown = { part: Part; scene: Scene | PinScene; slider: Slider & { kind: 'drawing' | 'part' }; words: string }
 export type Example = {
   feature: string
+  /** Another feature whose callout is shown next to it. */
+  next?: string
   start: { value: number; modifier: Modifier }
   /** Whether the reader can change the material condition modifier. */
   modifiers: boolean
@@ -55,7 +61,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'gap' in example ? gapOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : 'lowered' in example ? loweredOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'gap' in example ? gapOn(example) : 'skin' in example ? skinOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : 'lowered' in example ? loweredOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -223,6 +229,24 @@ function rowOn({ row: { size, count, room }, ...example }: RowExample): Example 
         part, words: rowExampleWords(row, 'block', plan.room),
         slider: { kind: 'part', key: 'size', label: 'Every block, as made', value, ...size, step: 0.01, spoken: `${formatMm(value)} millimetres`, readout: value.toFixed(2) },
         scene: { kind: 'row', plan: { row: plan }, mode: 'live', part, feature: 'face', made: { size: value }, view: 'row', shape, row, loose: false },
+      }
+    },
+  }
+}
+
+function skinOn(example: SkinExample): Example {
+  const { long, meets } = example.skin
+  // One end high and the other low, so that each stretch is seen to have a zone of its own.
+  const made = { ...usualSkin(panelPlan(skinPanel(example))), 'edge front': 1, 'edge rear': 0.7 }
+  return {
+    feature: FRONT, next: REAR, modifiers: false, start: { value: meets, modifier: undefined },
+    show(value) {
+      const part = skinPanel(example, value)
+      const plan = panelPlan(part)
+      return {
+        part, words: skinExampleWords(part, plan),
+        slider: { kind: 'drawing', key: 'meets', label: `Where ${plan.stretches[0]?.between[1] ?? ''} is on the drawing`, value, min: long * 0.25, max: long * 0.75, step: 5, spoken: `${formatMm(value)} millimetres from the end`, readout: formatMm(value) },
+        scene: { kind: 'skin', plan, mode: 'live', part, feature: FRONT, made, view: FRONT },
       }
     },
   }

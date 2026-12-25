@@ -7,9 +7,9 @@ import { edgeNotes, edgeStepWords, edgeVerdict } from '../../src/app/acts/edge-w
 import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 
-const load = (folder: string) => loadPuzzle(readFileSync(join(import.meta.dirname, '../../puzzles', folder, 'puzzle.yaml'), 'utf8'))
-const flush = load('p13-flush-edge')
-const proud = load('p14-never-proud')
+const load = (name: string) => loadPuzzle(readFileSync(join(import.meta.dirname, `../fixtures/${name}.yaml`), 'utf8'))
+const flush = load('flush-edge')
+const proud = load('never-proud')
 const profile = (value: number, letters = 'ABC', unequal?: number): Answer =>
   ({ 'profile-of-a-surface': { value, datums: [...letters].map((letter) => ({ letter })), ...(unequal !== undefined && { unequal }) } })
 

@@ -1,6 +1,6 @@
 id: going-on-in-steps
 title: Going on in steps
-order: 27
+order: 28
 symbol: { text: "1 2" }
 short: What can still move at each step, and what can’t any more
 says: >-

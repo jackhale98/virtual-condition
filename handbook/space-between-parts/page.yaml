@@ -1,6 +1,6 @@
 id: space-between-parts
 title: Space between two parts
-order: 24
+order: 25
 symbol: { text: "( )" }
 short: Why an error in both halves counts twice
 says: >-

@@ -1,6 +1,6 @@
 id: cylindricity
 title: Cylindricity
-order: 30
+order: 31
 symbol: { characteristic: cylindricity }
 short: How far a whole surface may be from a perfect cylinder
 says: >-

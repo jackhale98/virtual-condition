@@ -20,6 +20,7 @@ import { rowDirector } from './acts/row-bench'
 import { screwDirector } from './acts/screws-bench'
 import { shaftDirector } from './acts/shaft-bench'
 import { shellsDirector } from './acts/shells-bench'
+import { skinDirector } from './acts/skin-bench'
 import { slabDirector } from './acts/slab-bench'
 import { turboDirector } from './acts/turbo-bench'
 import type { PinScene, Scene } from './acts/types'
@@ -39,7 +40,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
   return (
     <div className="example">
       <div className="example-callout">
-        <CalloutPicture part={part} feature={example.feature} />
+        {[example.feature, ...(example.next ? [example.next] : [])].map((feature) => <CalloutPicture key={feature} part={part} feature={feature} between={example.next !== undefined} />)}
         {example.modifiers && (
           <div className="modifier-choice" role="group" aria-label="Modifier on the tolerance">
             {MODIFIERS.map(([m, name]) => (
@@ -61,6 +62,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         : scene.kind === 'rail' ? <Picture scene={scene} director={railDirector} calm={calm} />
         : scene.kind === 'row' ? <Picture scene={scene} director={rowDirector} calm={calm} />
         : scene.kind === 'rotor' ? <Picture scene={scene} director={rotorDirector} calm={calm} />
+        : scene.kind === 'skin' ? <Picture scene={scene} director={skinDirector} calm={calm} />
         : scene.kind === 'slab' ? <Picture scene={scene} director={slabDirector} calm={calm} />
         : scene.kind === 'screws' ? <Picture scene={scene} director={screwDirector} calm={calm} />
         : scene.kind === 'shells' ? <Picture scene={scene} director={shellsDirector} calm={calm} />

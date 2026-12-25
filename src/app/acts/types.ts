@@ -30,6 +30,8 @@ import type { PlugShape } from '../../stage/plug-shape'
 import type { ShaftPose } from '../../stage/shaft-film'
 import type { ScrewPose } from '../../stage/screw-film'
 import type { ScrewBody, ScrewShape } from '../../stage/screw-shape'
+import type { SkinPose } from '../../stage/skin-film'
+import type { SkinPlan, Skins } from '../../stage/skin-shape'
 import type { SlabPose } from '../../stage/slab-film'
 import type { SlabShape } from '../../stage/slab-shape'
 import type { ShaftPlan, ShaftShape } from '../../stage/shaft-shape'
@@ -199,7 +201,13 @@ export type TurboLetters = { face: string; middle: string; other: string }
 /** `parts` are the drawings of all three. In the live view, `view` names one of the player's surfaces, all of them together, or one of the other views. */
 export type TurboScene = { kind: 'turbo'; plan: TurboPlan; parts: readonly Part[] } & ((Live & { /** How much larger errors are drawn. */ factor: number }) | (Release<TurboPose> & { by: number; worst: WorstGap }))
 
-export type Scene = TurboScene | LowerScene | RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/**
+ * A panel of a wing whose skin the player controls in two stretches. In the live view, `view` names one of the two, or one of
+ * the other views. `made` and `scrap` are how far the skin of a panel is off, and `around` how far that of the wing is.
+ */
+export type SkinScene = { kind: 'skin'; plan: SkinPlan } & (Live | (Release<SkinPose> & { factor: number; made: Skins; scrap?: Skins | undefined; around: Skins; needs: Extract<ReleaseStep, { kind: 'step-each' }>['needs'] }))
+
+export type Scene = SkinScene | TurboScene | LowerScene | RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }
