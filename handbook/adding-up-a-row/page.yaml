@@ -12,12 +12,12 @@ example:
   slide: size
   try: Slide all five blocks from the thinnest to the thickest. Each one changes by less than you could see.
 use:
-  - Write down first what is left over when every part is perfect, and how much may be left at the least and at the most.
+  - Write down first how much may be left over, at the least and at the most.
   - Follow the faces that really touch. If a frame measures from another face, whatever lies between the two counts as well.
   - Give the small share to what is there most often, or to what is easy to make exactly.
 mixed_up:
   - with: Counting on chance
-    but: Parts are rarely all off the same way, so some drawings allow more and rely on statistics. That has to be agreed and marked. This game always takes the worst case.
+    but: Parts are rarely all off the same way, so some drawings allow more by statistics. This game always takes the worst case.
   - with: "A count such as 6X"
     but: That says how many holes on one part a frame is for. It does not say how many of those parts stand in a row.
-see: [size-limits, envelope-rule, space-between-parts]
+see: [envelope-rule, space-between-parts]
