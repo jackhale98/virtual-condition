@@ -1,4 +1,4 @@
-import { formatMm } from '../drawing/format'
+import { formatMm, HIGHEST } from '../drawing/format'
 import { ModifierIcon, SymbolIcon } from '../drawing/symbols'
 import { usualForm } from '../puzzle/load'
 import { type Edit, type FrameName, type FrameSpec, type Settle, swapped } from './attempt'
@@ -15,10 +15,10 @@ export const nameOf = (frame: FrameName): string => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (edit: Edit | Settle) => void; onRead: (page: string) => void; /** Whether the frame is on tapped holes, where its zone can stand above the face. */ tapped?: boolean; /** Whether everything but the datums is agreed already. */ agreed?: boolean }
+type Props = { name: FrameName; frame: FrameSpec; letters: readonly string[]; send: (edit: Edit | Settle) => void; onRead: (page: string) => void; /** Where the zone can stand above the face, because the frame is on tapped holes: how high that starts. */ heights?: { first: number } | undefined; /** Whether everything but the datums is agreed already. */ agreed?: boolean }
 
 /** The feature control frame the player is working on, large enough to use with a finger. */
-export function FrameEditor({ name, frame, letters, send, onRead, tapped = false, agreed = false }: Props) {
+export function FrameEditor({ name, frame, letters, send, onRead, heights, agreed = false }: Props) {
   // A frame from a puzzle file says nothing of the ⌀ where it is as usual.
   const { value, modifier, datums, diameter = usualForm(name).diameter, unequal, projected } = frame
   const moved = unequal !== undefined
@@ -45,8 +45,8 @@ export function FrameEditor({ name, frame, letters, send, onRead, tapped = false
       </Choice>
       {name.startsWith('profile') && <button type="button" className={`cell${moved ? '' : ' off'}`} aria-pressed={moved} aria-label="Unequally disposed" title="Unequally disposed" onClick={() => { set({ unequal: moved ? undefined : value / 2 }) }}><ModifierIcon letter="U" /></button>}
       {moved && <MmEntry className="cell value" label="How much of the tolerance is outside the true profile, in mm" value={unequal} onChange={(v) => { set({ unequal: v }, 'type-unequal') }} />}
-      {name === 'position' && (tapped || raised) && <button type="button" className={`cell${raised ? '' : ' off'}`} aria-pressed={raised} aria-label="Projected tolerance zone" title="Projected tolerance zone" onClick={() => { set({ projected: raised ? undefined : 5 }) }}><ModifierIcon letter="P" /></button>}
-      {raised && <MmEntry className="cell value" label="How far the zone stands above the face, in mm" value={projected} onChange={(v) => { set({ projected: v }, 'type-projected') }} />}
+      {name === 'position' && (heights || raised) && <button type="button" className={`cell${raised ? '' : ' off'}`} aria-pressed={raised} aria-label="Projected tolerance zone" title="Projected tolerance zone" onClick={() => { set({ projected: raised ? undefined : heights?.first }) }}><ModifierIcon letter="P" /></button>}
+      {raised && <MmEntry className="cell value" most={HIGHEST} label="How far the zone stands above the face, in mm" value={projected} onChange={(v) => { set({ projected: v }, 'type-projected') }} />}
       </>}
       {/* They go on to a second row together. */}
       <span className="datums">

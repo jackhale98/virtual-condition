@@ -1,17 +1,18 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { screwPlan, screwsAct, screwShapeFor, screwSliders, usualScrews } from '../../src/app/acts/screws'
 import { mostOff, readScrewLive, type ScrewMade, zoneSpan } from '../../src/app/acts/screws-live'
 import { screwNotes, screwStepWords, screwVerdict } from '../../src/app/acts/screws-words'
-import { entries } from '../../src/app/puzzles'
 import { controlsOn, createJudge, firstSegment, releaseSteps } from '../../src/engine'
-import { answerToPart } from '../../src/puzzle/load'
+import { answerToPart, loadPuzzle } from '../../src/puzzle/load'
 import type { Answer } from '../../src/puzzle/schema'
 import type { ScrewPose } from '../../src/stage/screw-film'
 import { SCREW } from '../../src/stage/screw-shape'
 
-const puzzle = entries.find((e) => e.puzzle.id === 'p10-tapped-base')?.puzzle
-if (!puzzle) throw new Error('No puzzle 10')
+/** No puzzle has screws like these any more, but two pages of the handbook do. */
+const puzzle = loadPuzzle(readFileSync(join(import.meta.dirname, '../fixtures/tapped-base.yaml'), 'utf8'))
 const cover = puzzle.problem.parts.find((p) => p.id === 'cover')
 const plan = screwPlan(puzzle.problem.reference, 'threads', cover)
 

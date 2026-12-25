@@ -4,7 +4,7 @@ A free, open-source puzzle game that teaches GD&T. The player puts controls on a
 
 This plan is written for a Claude Code agent to build from, and for the project owner to review. Numbers marked *measured* came from the engine and its tests, or from planning experiments.
 
-**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 17 can be played as drafts, with 32 draft handbook pages, and wait for the owner's review.
+**Status:** M0 to M3 are done. The owner approved puzzle 8 on 23 December 2026. M4 is under way: puzzles 1 to 7 and 9 to 17 can be played as drafts, with 33 draft handbook pages, and wait for the owner's review.
 
 ## 1. Decisions already made
 
@@ -203,7 +203,7 @@ Each puzzle names one or more functional requirements. Each requirement type is 
 
 | Built | Still to build for package 1 |
 |---|---|
-| `assembles`, `bolts_through`, `screws_through`, `passes_through`, `lines_up`, `aims_at`, `closes_on`, `max_clearance`, `max_offset`, `center_distance`, `min_wall`, `thickness_within`, `max_variation`, `max_gap`, `max_step`, `max_fim`, `leaves_room` | Assembly in a stated order (the reactor vessel head and the turbocharger) |
+| `assembles`, `bolts_through`, `screws_through`, `passes_through`, `lines_up`, `aims_at`, `closes_on`, `max_clearance`, `max_offset`, `center_distance`, `min_wall`, `thickness_within`, `max_variation`, `max_gap`, `max_step`, `max_fim`, `leaves_room`, `lowers_over`, `seats_in` | None. The turbocharger needs a chain of parts that turn |
 
 Every requirement is checked two ways:
 
@@ -255,7 +255,9 @@ These are safe for the current puzzles, but the reviewer should know them:
 - A cover or a spacer is judged from its heights at five even places across, as in puzzles 3 and 6. What it rests on is perfectly flat, and so is a datum face, whatever flatness that face is allowed. A cover is taken as free, before any screw pulls it flat.
 - A pin shorter than its bushing is judged over its own length. Rule #1 keeps each pin inside its largest size, so none can be too bent.
 - A single bore is judged when the datums hold it, as in puzzles 7 and 12. It is then measured from them, not from wherever it fits best.
-- A screw goes where its thread points, exactly, as in puzzle 10. A real one has a little play in its thread. It is judged against the thickest cover, in the thinnest base, since a short thread lets it lean the most.
+- A screw goes where its thread points, exactly, as in the handbook. A real one has a little play in its thread. It is judged against the thickest cover, in the thinnest base, since a short thread lets it lean the most.
+- A head that comes down over studs, as in puzzle 10, stays level all the way. A stud is straight, and stands exactly where its thread points. While the head hangs it can move over and turn, to wherever its holes clear the studs best. Once its lip is in the bore, it can only do that by as much as the lip has room. A few heights decide: the tips of the studs, the last height where the head goes all around them, the lip at the rim, and the seat. `judge/lowering.ts` has the reasons, and a test compares them with every height in between.
+- In a puzzle with a stated order (`in_order`), the requirements are judged in the order in which they are written, and the first one that fails is what the shop writes back about, even if a later one would miss by more.
 - Loose bolts stand square, each in the best place for both plates. A bolt that leans could pass a little more, so the game is on the safe side.
 - Three brackets in a row are judged with their sides as flat but out of square, as in puzzle 4. The face is taken as flat, since what it does to the hole is much smaller. It is enough to look at the two worst brackets and a pin that stands square to them: `judge/row.ts` has the proof. The score asks a little more, that each hole leaves the pin its room where the pin belongs.
 - A row of parts, as in the battery module, is counted from hole to hole along the faces that touch: `judge/chain.ts`. Every part is at its worst in the same direction, never spread by statistics. The pins are taken to fill their holes, so each end plate sits right over the hole under it. Parts that are pushed together may turn a little until they lie flat on each other, but parts that are bent the same way are not counted on to nest.
@@ -340,7 +342,7 @@ This is shortened. The complete files are in `puzzles/`.
 | `src/app/acts/edge-bench.ts` | Where the lens looks and what the strings point at |
 | `src/stage/edge-scenery.ts` | The solids and zones, built from the pose it is given |
 
-Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses (`plug`), covers and spacers (`slab`), brackets that are measured one way and used another (`mount`), bores with a beam along them (`aim`), halves (`shells`), rails (`rail`), shafts with several surfaces (`rotor`) and parts that share the room in a row (`row`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness, the dial indicator, and the open bearings and zones around anything that turns (`src/stage/turning.ts`).
+Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses (`plug`), covers and spacers (`slab`), brackets that are measured one way and used another (`mount`), bores with a beam along them (`aim`), halves (`shells`), rails (`rail`), shafts with several surfaces (`rotor`), parts that share the room in a row (`row`) and a head that is lowered over studs (`lower`) have the same files. A new kind took about 1,000 lines, tests aside, so look for a shared piece before writing a new one. Shared so far: the frame editor, bench, lens, rules, release bar, ink, solids, tracks for the animation, plate thickness, the dial indicator, and the open bearings and zones around anything that turns (`src/stage/turning.ts`).
 
 **Several features for the player.** `feature:` under `player` takes a list, and then every answer, need and simulated batch is written by the name of the feature. Each one is judged by itself, on one part that is the worst in every way at once, and the weakest one decides. The panel has a switch between them, the sheet marks the one being worked on, and the bench turns to it. The act for shafts with steps (`rotor`) does this for turned surfaces of one part.
 
@@ -361,6 +363,7 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 | A part of any shape with a seating face to hold, on another engine | One `puzzle.yaml`, no code. Copy `p03-cylinder-head` |
 | Two bores in a housing of any outline, for a gear pair with other teeth | One `puzzle.yaml`, no code. A second housing is tested on the drawing, and has not been played as a puzzle yet |
 | A shaft with other lengths and sizes, and any number of surfaces to control | One `puzzle.yaml` with `use: stepped-shaft`. It needs a machine whose `runsIn` says what each surface runs in |
+| A round flange with a circle of threads or holes, a bore or a lip, an index hole, and a shell or a dome behind it | One `puzzle.yaml` with `use: round-flange` for each half, and `in_order` with `lowers_over` and `seats_in`. The handbook page about going on in steps shows a second, smaller pair |
 | Another machine around it, such as a belt or a crane | One description in `src/parts/machines/`, as below |
 | Another kind of piece that is toleranced, such as a bolt circle or a slot | The feature in `built.ts`, how it is drawn, and how it is cut from the solid |
 
@@ -379,13 +382,14 @@ Holes, turned surfaces (`shaft`), located bores (`bore`), pins, rods and bosses 
 | `elevator-shaft` | A bore with a beam along it | The beam lands inside its ring and the car goes up to the last floor | The rails follow the beam, and the car runs into a sill |
 | `battery-module` | A row of cells and two end plates | The lid closes and the lamps light one by one | The last cell stands on top and the lid hits it, or the cells knock against the plates |
 | `feed-pump` | Two surfaces of a shaft | The needle climbs to its mark, and the seal stays dry | Steam blows out past the lip, the drum grinds and smokes in its bushing, or both |
+| `reactor-vessel` | A flange with standing studs, and the head that comes down over them | The nuts go on and the pressure climbs | The head hangs on the tips of the studs, or its lip stands on the rim of the bore |
 | `gear-pair` | Two bores | The gripper holds its egg | The gears bind or rattle. This one is older and has its own files, because teeth need more than pieces |
 
 A machine never decides anything. The judge's result picks how it runs. `tests/parts/kits.test.ts` checks the pieces and motion of every machine, and `tests/app/machines.test.ts` plays every expected answer of every puzzle that has one, so a new machine puzzle is covered as soon as its folder is there.
 
 A piece can have several holes, and a machine can have `flats`: shapes that face the viewer, such as a flame. They are never cut in two, and those in front of the cut go with it. For a part that lies along the view it can also have `lying` pieces: rounds, tubes and any other section, from one place along the part to another. They are cut open along the axis, can turn about it, and can come down with the part. `runsIn` says what each of the player's surfaces runs in there, and how the machine fails when that one is wrong.
 
-Machines work with the acts for pins and rods, for discs and seating faces, for brackets, for rails, for shafts with steps and for rows. The acts for holes, edges, bores and plain shafts take one when a puzzle needs it.
+Machines work with the acts for pins and rods, for discs and seating faces, for brackets, for rails, for shafts with steps, for rows and for a head that is lowered over studs. The acts for holes, edges, bores and plain shafts take one when a puzzle needs it.
 
 **Kinds of puzzle.** The player doesn't always start with an empty drawing.
 
@@ -395,6 +399,7 @@ Machines work with the acts for pins and rods, for discs and seating faces, for 
 | Only the datums can be changed | `only: datums` under `player`, with a `starts_from` | Built with the aileron hinge. Everything else in the frame is locked. Picking a letter that is already there swaps the two. The loader refuses a file whose answers differ in anything but datums |
 | Choose between three drawings | `quotes`, each with the name of a shop and an answer | Built with the fuel rail. The player draws nothing. They make a part with the sliders and stamp each quote: order here, lets bad ones through, or scraps good ones. The part on the bench at that moment is the proof of the last two, and only the right shop with two good proofs solves it. `puzzle:check` wants one quote that is the reference, one that lets a bad part through and one that is wasteful, and that a part can show each of them |
 | Empty the reject pallet | `rejects`, how far each part is off, with a `starts_from` that turned them all down | Built with the cordless drill. The pallet shows which ones the drawing takes back while the player edits, but only the release says how many really work. The loader refuses a pallet that the first drawing would accept, that the reference sorts wrongly, or where all are good or all bad |
+| Put it together in a stated order | `in_order: true`, with the needs under `must_hold` in the order in which they happen | Built with the reactor vessel head. The film and the shop's note stop at the first need that fails, and say what happened before it |
 | Read an inspection report and decide which parts to ship | | An idea for a later package |
 
 ### Shapes and assemblies
@@ -411,7 +416,8 @@ The engine does not judge solid models. It judges features (faces, hole and pin 
 | Shafts in two bearings | Works, with any number of surfaces between two journals | Works since the feed pump, with a size for every surface that has a job. The general note holds the rest |
 | One bore, held by datums | Works | Works, in a rectangular housing or through a boss (both in the handbook), or along a rail with feet and outlets (puzzle 12) |
 | Two bores, one of them a datum, and the distance between them | Works, with D before or after the face. A, then B, then D is refused | Works since the robot wrist, in a housing of any outline |
-| Tapped holes, and screws through another part into them | Works, when the datums hold the pattern | Works since puzzle 10, with a projected zone |
+| Tapped holes, and screws through another part into them | Works, when the datums hold the pattern | Works, with a projected zone. No puzzle uses it since the reactor vessel head replaced draft 10, but the handbook does |
+| A part that comes down over standing studs, and then goes into a bore | Works, with the studs measured from the bore or from the outside, and all around the bore | Works since the reactor vessel head, for round flanges with an index hole |
 | A bore that has to point at something far away | Works | Works since the survey laser, in one bore of any outline |
 | Two halves that close around something round | Works, with both halves made to one drawing | Works since the cordless drill, for a groove along a barrel with a grip or a foot under it |
 | A single pin, rod or boss, in or under something round | Works | Works for pins and rods since puzzles 1 and 2. The boss of the first draft 5 is a test now |
@@ -476,7 +482,7 @@ Each page fits one screen on a desktop, which `e2e/desk.spec.ts` measures: the s
 - **Our own words and figures**, and no clause numbers until the owner has confirmed them.
 - Pages are reviewed and approved in the same way as puzzles. `review/handbook.html` has them all in one packet, since some, such as Rule #1, belong to no puzzle.
 
-Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control, comparing-callouts and concentricity. The real parts added flatness, straightness, parallelism, refinement, virtual-condition, datum-order and space-between-parts. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
+Written so far, all drafts, in the order of the book: position, pattern-count, mmc, bonus, rfs, lmc, zero-at-mmc, floating-fastener, fixed-fastener, projected-zone, size-limits, envelope-rule (Rule #1, which the owner asked for), perpendicularity, datum-reference-frame, bore-as-datum, profile-of-a-surface, unequally-disposed, circular-runout, total-runout, common-datum-axis, taper, choosing-the-looser-control, comparing-callouts and concentricity. The real parts added flatness, straightness, parallelism, refinement, virtual-condition, datum-order, space-between-parts, adding-up-a-row and going-on-in-steps. An example can be a plate with holes, two plates with bolts, a plate with tapped holes and screws, a part with a bore, a part with two bores, a plate with a curved edge, a shaft in two bearings, or a pin by itself.
 
 ### Package 1: sixteen real parts (agreed 24 December 2026)
 
@@ -517,7 +523,7 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 |---|---|---|---|---|
 | 10 | Diesel fuel rail | The thin side bursts | *Choose between three quotes*, and show with a rail which one bursts and which one wastes parts. **Built**, as a draft in the place of puzzle 12 until the set is numbered | Draft 12 |
 | 11 | Cordless drill: two molded halves around a motor | It won't shut, or the motor rattles | *Empty the reject pallet:* two parts form the space for a third, and good halves must not be scrapped | New, in place of draft 11. **Built** |
-| 12 | Reactor vessel head on its studs | It hangs up on leaning studs | A projected zone, and its height, read from the head's drawing | Draft 10 |
+| 12 | Reactor vessel head on its studs | It hangs up on leaning studs, or gets past them and doesn't reach its seat | *It goes on in a stated order.* The height of a projected zone, which is how far the studs stand out and not how thick the head is, and the datum that centers the head in the end. **Built**, as a draft in the place of puzzle 10 until the set is numbered | Draft 10 |
 | 13 | Gearbox in a robot's wrist | The gears bind, or the gripper twitches and drops its egg | Which datum. Measured from the edges, no value is small enough. It has to be the other bore, and with that one first the zone leans along with it. **Built**, as a draft in the place of puzzle 7 until the set is numbered | Draft 7 |
 | 14 | Boiler feed pump shaft | The seal leaks, or the balance drum rubs | Two surfaces with different needs on one shaft, so the control that is right for one is wrong for the other. **Built**, as a draft in the place of puzzle 16 until the set is numbered | Draft 16 |
 | 15 | Battery module | The lid doesn't close, or the cells rattle | Share one overall length between twelve cells and two plates, and place the holes from the side that the cells touch. **Built** as draft 17 until the set is numbered | New |
@@ -540,13 +546,13 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 | 3 | **Kinds of puzzle.** A drawing to start from (**built** with the cylinder head), boxes that can't be changed (**built** with the aileron hinge), a reject pallet (**built** with the cordless drill), a choice between drawings (**built** with the fuel rail) | 3, 7, 9, 10, 11 |
 | 4 | **Several features for the player**, on one part or on several. Answers, made parts and simulated batches are kept per feature. **Built on 24 December 2026** for several turned surfaces of one part, and proved on the feed pump shaft, and for several parts, proved on the battery module | 14, 16, and a harder 12 |
 | 5 | **Sums along a chain of parts.** A formula, a search that must agree, and each part's share for the player to see. **Built on 24 December 2026**, and proved on the battery module | 15, 16 |
-| 6 | **Assembly in a stated order**, which stops at whatever fails | 12, 15, 16 |
+| 6 | **Assembly in a stated order**, which stops at whatever fails. **Built on 25 December 2026**, and proved on the reactor vessel head | 12, 16 |
 
 After steps 1 and 2 the drafts can be moved to their new parts in groups of three. Steps 1 and 4 replace the first limit of one act for one surface on one part. Without them each new part costs about another thousand lines.
 
 ### The first drafts, as built
 
-They stay on the drafts page until their replacement is there. Rows 1 to 7, 11, 12, 16 and 17 already show the real parts. Only puzzle 8 is approved.
+They stay on the drafts page until their replacement is there. Rows 1 to 7, 10 to 12, 16 and 17 already show the real parts. Only puzzle 8 is approved.
 
 | # | Function | Reference answer | Main trap |
 |---|---|---|---|
@@ -559,7 +565,7 @@ They stay on the drafts page until their replacement is there. Rows 1 to 7, 11, 
 | 7 | Two gears in a robot's wrist run at 40 ±0.05 between their bores | Position ⌀0.1 to D, A, B, where D is the other bore | Measured from the edges, both bores are off at once |
 | 8 | A cover drops over four Ø9.8–10.0 dowels | 4X, position ⌀0.2 at MMC to A | RFS works but scraps good covers; no 4X covers one hole |
 | 9 | M8 bolts pass through Ø8.5 minimum holes in two plates | Position ⌀0.5 at MMC on each plate | Splitting the tolerance as if the bolts were fixed |
-| 10 | M8 screws in tapped holes pass a 12 mm cover with Ø8.6 minimum holes held to ⌀0.3 | Position ⌀0.3 with a 12 mm projected zone | Without projection, it misses by 0.45 |
+| 10 | A crane lowers the head of a reactor vessel over twelve M64 studs that stand 240 out, and its lip goes into the bore | 12X, position ⌀2 projected 240, to A, B, C | A zone only as high as the head is thick, which the tips are above; D, the outside, as the datum, where the head gets over the studs and then stands on the rim |
 | 11 | The two halves of a drill meet around any motor of ⌀35.95 to 36, and leave it 0.45 of room at most | Profile 0.2 Ⓤ 0.05 to A, B, C, in place of the colleague's 0.1 split evenly | A wider zone that grows toward the motor too; the share after Ⓤ on the wrong side |
 | 12 | A ⌀10.0–10.3 bore along a ⌀27.9–28.1 fuel rail leaves a wall of at least 8.5 | The quote with position ⌀0.6 at LMC to A | The numbers put the three in exactly the wrong order: ⌀0.4 at MMC bursts, and ⌀0.5 without a modifier scraps a quarter of the good rails |
 | 13 | A cover's curved edge matches the housing within 0.3, in or out | Profile of a surface 0.4 to A, B, C | Reading the value as plus-or-minus; leaving out datums |
@@ -571,7 +577,7 @@ They stay on the drafts page until their replacement is there. Rows 1 to 7, 11, 
 Notes on them:
 - **Puzzle 3** takes the engine as perfectly flat and held level. One that is free to rock on a bowed face can open much wider at one side. The gap is measured with the head at rest, before any bolt is tight. Its holes and chambers are drawn without sizes, and nothing is judged about them.
 - **Puzzle 4** seats on face A, then on its long side C, then against its end B. The letters are out of order on purpose, and the locked frames on the other surfaces give it away to a player who reads them. C|B without A holds the hole in every way that matters, so it is made and jams, and is not sent back. Other puzzles still send a frame back whose datums are in another order than the part seats in (`judged-yet`), because only this act can show it.
-- **Puzzle 10** assumes 16 mm thread engagement and uses the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`.
+- **Puzzle 10** judges the studs at their longest and thickest, in the shortest thread. A zone inside the vessel is judged as well, by the fixed fastener formula without a projected zone, `H = F + T1 + T2(1 + 2P/D)`, with P up to the tips. The numbers are ours, on the scale of a real one, not those of any reactor. The two index holes are measured from, and no pin goes through them, so the head may turn as far as its holes let it. The first draft, four screws through a cover, is a test file now (`tests/fixtures/tapped-base.yaml`).
 - **Puzzle 12** has the outside of the rail as datum A by itself, and always judges it at its smallest. LMB on it would keep the wall and accept more good rails than the reference. The engine cannot judge that yet. Datum B, the end, and C, the feet, are there for the rest of the rail. The first draft, a nozzle with a boss, is a test now, and the handbook still shows it.
 - **Puzzle 11** starts from a drawing that works and wastes, so the player looks for what else could pass. Its simulated mold is worn and cuts the grooves a little deep. The first draft 11, where the player set the size of four holes, is a test now.
 - **Puzzle 16** judges the two surfaces apart, and takes the casing, the lip and the bushing as perfectly in line with the axis of the bearings. Only the sizes that have a job are on the drawing. The seat of the impellers and all the lengths come from the model with a general profile. The first draft, one seal on a plain shaft, is a test file now.
@@ -672,7 +678,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 **M3. Handbook and authoring tools (built, accepted by the owner).** The handbook with the pages puzzle 8 needs, part sliders for everything on the drawing, the new, check, sweep and review commands, and the drafts page.
 *Done when* a deliberately wrong puzzle is caught, and the owner has approved puzzle 8 from its packet.
 
-**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts one by one. Eleven are built: the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft and the battery module.
+**M4. Package 1.** The first drafts of 15 puzzles are built. The owner agreed to the set of real parts in section 8 on 24 December 2026, starting with the gearbox. They replace the drafts one by one. Twelve are built: the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module and the reactor vessel head.
 *Done when* all 16 are approved by the owner.
 
 **M5. Public release.** Offline use (done early, on 24 December 2026), export and import, keyboard and screen-reader checks, phone pass, contributor guide, custom domain.
@@ -728,7 +734,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 
 The working rules are in `CLAUDE.md`. Begin with:
 
-> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft and the battery module: ___. Go on with step 6 of the building order, assembly in a stated order.
+> Read PLAN.md, section 8 above all. Here is what I think of the gearbox, the bucket pin, the control rod, the brake disc, the cylinder head, the aileron hinge, the survey laser, the cordless drill, the fuel rail, the feed pump shaft, the battery module and the reactor vessel head: ___. Go on with the turbocharger, row 16.
 
 Known gaps to pick up later:
 - Slots, tabs, and holes in side faces or at an angle are in no package. Decide with the owner where they go (section 8, Shapes and assemblies).

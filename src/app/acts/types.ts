@@ -1,4 +1,4 @@
-import type { Control, Fault, FeatureState, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstOffset, WorstPlay, WorstRoom, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
+import type { Control, Fault, FeatureState, Lowered, Part, ReleaseStep, SectionLine, SizeLimits, Trial, Vec2, Verdict, WorstAim, WorstDistance, WorstEntry, WorstFim, WorstLowering, WorstOffset, WorstPlay, WorstRoom, WorstRow, WorstScrews, WorstShells, WorstSlab, WorstThickness, WorstStep, WorstWall } from '../../engine'
 import type { AimPose } from '../../stage/aim-film'
 import type { BorePose, BoreSeat } from '../../stage/bore-film'
 import type { BoreBody, BoreShape } from '../../stage/bore-shape'
@@ -14,6 +14,8 @@ import type { MountShape } from '../../stage/mount-shape'
 import type { HalfBody } from '../../parts/halves'
 import type { RailBody } from '../../parts/rails'
 import type { RailPose, RailSeat } from '../../stage/rail-film'
+import type { LowerPose } from '../../stage/lower-film'
+import type { LowerBody, LowerShape } from '../../stage/lower-shape'
 import type { RowPose } from '../../stage/row-film'
 import type { RowMade, RowPlan, RowShape } from '../../stage/row-shape'
 import type { RotorPose } from '../../stage/rotor-film'
@@ -179,7 +181,14 @@ export type RowScene = { kind: 'row'; plan: RowBenchPlan } & (
   | (Live & { solo?: undefined; shape: RowShape; row: RowMade; loose: boolean })
   | (Release<RowPose> & { shape: RowShape; worst: WorstRoom }))
 
-export type Scene = RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
+/**
+ * A vessel with studs in its flange, and the head that comes down over them. `lowered` is what the judge knows about the two
+ * of them, where the player's part is made to the reference. `opening` is the least that any hole in the head leaves open.
+ */
+export type LowerPlan = { feature: string; body: LowerBody; letters: Readonly<Record<'face' | 'middle' | 'index', string>> & { readonly outside?: string | undefined }; lowered: Lowered; opening: number; machine?: Kit | undefined }
+export type LowerScene = { kind: 'lower'; plan: LowerPlan; shape: LowerShape } & (Live | (Release<LowerPose> & { worst: WorstLowering; drawing: Part; lowered: Lowered; line: Vec2 }))
+
+export type Scene = LowerScene | RowScene | RotorScene | RailScene | ShellsScene | AimScene | HolesScene | EdgeScene | ShaftScene | BoreScene | PlugScene | SlabScene | ScrewScene | BuiltScene | MountScene
 
 /** A pin by itself, for the handbook. No puzzle has one. */
 export type PinScene = { kind: 'pin'; plan: { largest: number; factor: number }; mode: 'live'; part: Part; size: number }

@@ -61,10 +61,11 @@ export type CylinderPattern = {
    */
   statedCount: number
   /**
-   * Tapped holes only: the thread as its callout names it, such as M8×1.25-6H. It goes all the way through
-   * the part, and `size` is then the diameter of the screw that goes in.
+   * Tapped holes only: the thread as its callout names it, such as M8×1.25-6H. `size` is then the diameter of the
+   * screw that goes in. It goes all the way through the part, unless `deep` says how far.
    */
   thread?: string
+  deep?: SizeLimits
   /** External only. How far they stand out of the face. */
   height?: SizeLimits
   /** The face the axes are square to. */
@@ -134,6 +135,9 @@ export type Rail = {
   outlets: { at: readonly number[]; size: number; up: number; hole: number }
 }
 
+/** What a round flange is the end of: the wall of a vessel, or a dome. `across` is how wide that is where it starts, and `inside` how wide it is inside, if the flange has no bore. */
+export type Behind = { kind: 'shell' | 'dome'; across: number; inside?: number | undefined }
+
 /**
  * What a part looks like where its features do not say, for the drawing and the bench. `ends` are steps at the two
  * ends of a round part, and `holes` go through a flat one. `general` is the profile tolerance on all of that.
@@ -141,6 +145,7 @@ export type Rail = {
 export type Looks =
   | { general: number; half: Half }
   | { general: number; rail: Rail }
+  | { general: number; behind: Behind }
   | { layers: readonly Layer[]; openings?: readonly Opening[] }
   | { general: number; ends: { top: Turned; foot: Turned } }
   /** From one end to the other. The model also gives how long each of its features is. */
@@ -210,12 +215,19 @@ export type FimLimit = { over: 'any-one-section' | 'whole-surface'; limit: numbe
  */
 export type ChainLink = { part: string; times: number; gives: boolean } & ({ across: string } | { from: string; to: string })
 
+/** Studs that stand in tapped holes: the thickest that they can be, and how far they stand out. */
+export type Studs = { size: number; stands: SizeLimits }
+
 export type Requirement =
   | { type: 'assembles'; parts: readonly [string, string] }
   /** Loose bolts of this diameter go through both plates. Naming one part twice means both plates are made to its drawing. */
   | { type: 'bolts-through'; parts: readonly [string, string]; bolt: number }
   /** Screws in the tapped holes of the first part go through the holes of the second, which lies on it. */
   | { type: 'screws-through'; parts: readonly [string, string] }
+  /** Studs stand in the tapped holes of the first part, and the second one comes down over them. While it hangs above the first it can still be moved over. */
+  | { type: 'lowers-over'; parts: readonly [string, string]; studs: Studs }
+  /** The last of the way down for the same two. A round lip under the second goes into the bore of the first, and from there on it cannot be moved over. */
+  | { type: 'seats-in'; parts: readonly [string, string]; studs: Studs }
   /** A pin, rod or boss goes into a round opening: one that is always at least this wide, or the hole in another part. */
   | { type: 'passes-through'; part: string; feature: string; opening: number | string }
   /** The most play, on diameter, between a pin on one part and its hole in the other. */
@@ -248,8 +260,11 @@ export type Requirement =
  * Spreads are one standard deviation, in mm.
  */
 export type BatchSpec = { seed: number; count: number } & (
-  /** With `after`, another hole is made first and this one from there, so both are off by what the first one is. */
-  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number; after?: { feature: string; size: SizeLimits; locationSpread: number; tiltSpread: number }; /** A side that the hole could be measured from, and how far off that is made. */ side?: { feature: string; spread: number } }
+  /**
+   * With `after`, another hole is made first and this one from there, so both are off by what the first one is. `beside` is
+   * another round feature that this one could be measured from. It is made by itself.
+   */
+  | { kind: 'cylinders'; size: SizeLimits; locationSpread: number; tiltSpread: number; after?: { feature: string; size: SizeLimits; locationSpread: number; tiltSpread: number }; beside?: { feature: string; size: SizeLimits; locationSpread: number }; /** A side that the hole could be measured from, and how far off that is made. */ side?: { feature: string; spread: number } }
   /** One pin, rod or boss. It can be bent, and one that stands on a face can lean. */
   | { kind: 'pin'; size: SizeLimits; bendSpread: number; leanSpread: number }
   | { kind: 'edge'; offsetMean: number; offsetSpread: number; waviness: number }
@@ -269,6 +284,8 @@ export type Problem = {
   also?: readonly (Owned & { reference: Part })[]
   /** With several features, each of these is about one of them, unless it is about all the parts in a row. */
   requirements: Requirement[]
+  /** Whether those are the steps of an assembly, one after the other. It then stops at the first one that fails, and nobody finds out about the rest. */
+  inOrder?: boolean
   /** What the shop makes of each of those features. The first part has the first state of each, and so on. */
   batch: Readonly<Record<string, BatchSpec>>
   /** The player's part, completed with the reference answer. */

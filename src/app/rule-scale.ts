@@ -5,6 +5,13 @@ const RANGES = [0.6, 1.2, 3, 6, 12, 30, 60, 100]
 /** The end of the tolerance rule. It only grows when a larger value is typed. */
 export const drawingMax = (value: number): number => RANGES.find((r) => value <= r + 1e-9) ?? 100
 
+/** How high a zone can be slid above the face of a part this thick, in what steps, and how high it starts. A higher one can be typed. */
+export function heightScale(thickness: number): { max: number; step: number; first: number } {
+  const max = Number((1.5 * thickness).toPrecision(2))
+  const step = [0.5, 1, 2, 5, 10].findLast((s) => s <= max / 48) ?? 0.5
+  return { max, step, first: 10 * step }
+}
+
 export type Tick = { value: number; label?: string }
 
 /** Ticks for a rule from `min` to `max`, with a number on every fifth one. A rule that counts whole things has only those. */

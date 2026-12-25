@@ -1,4 +1,4 @@
-import { axesOf, type Axis, type CylinderPattern, enclosing, featureBounds, firstSegment, controlsOn, type Part, type Problem, profileZone, type Reseated, requireFeature, type Segment, sidesOf, skewShift, zoneDiameter } from '../src/engine'
+import { axesOf, type Axis, type CylinderPattern, enclosing, featureBounds, firstSegment, controlsOn, lowering, type Part, type Problem, profileZone, type Reseated, requireFeature, type Segment, sidesOf, skewShift, zoneDiameter } from '../src/engine'
 import { formatMm } from '../src/drawing/format'
 
 export type Step = { says: string; sum: string }
@@ -161,6 +161,34 @@ export function explain(problem: Problem, ...drawings: Part[]): Calculation[] {
           ],
           margin: inner - screw - room,
           means: 'on diameter: how much smaller every hole could be and still take its screw',
+        }
+      }
+      case 'lowers-over':
+      case 'seats-in': {
+        const [base, over] = need.parts.map(part) as [Part, Part]
+        const seated = need.type === 'seats-in'
+        const { threads, frame, depth, stud, stands, hole, holeFrame, through, lip } = lowering(base, over, need.studs, seated)
+        const inner = featureBounds(hole, holeFrame).inner
+        const tall = lip ? Math.min(stands, lip.high + through) : stands
+        const { projected } = frame
+        const [long, past] = projected === undefined ? [depth, tall] : [projected, Math.max(0, tall - projected)]
+        const room = zoneDiameter(threads, frame, stud) * (1 + (2 * past) / long)
+        const lost = lip ? Math.max(0, lip.shift - lip.play) : 0
+        const highest = seated ? `the top of the thickest ${over.id} as its lip goes in, ${mm(tall)} up` : `the tip of the longest stud, ${mm(tall)} up`
+        const from = lip && lip.shift > 0 ? `The threads are not measured from what the lip goes into, but from something that can be anywhere in a circle of ⌀${mm(lip.shift)} around it.` : undefined
+        return {
+          asks: seated ? `Then the lip of the ${over.id} must go into the ${base.id} every time, with the studs in its holes.` : `The ${over.id} must come down over every stud in the ${base.id}, every time.`,
+          steps: [
+            past > 0
+              ? { says: `${projected === undefined ? `The zone is inside the ${base.id}, over a thread that can be as short as ${mm(depth)}.` : `The zone stands ${mm(projected)} up from the face.`} A stud can cross it from one side to the other, and goes on leaning for another ${mm(past)}, to ${highest}. There it can be anywhere in a circle this wide.`, sum: `${mm(zoneDiameter(threads, frame, stud))} × (1 + 2 × ${mm(past)} ÷ ${mm(long)}) = ${mm(room)}` }
+              : { says: `The zone stands ${mm(projected ?? 0)} up from the face. That is as high as ${highest}, or higher, so the studs stay in it all the way.`, sum: mm(room) },
+            { says: `The most room a stud can take: ⌀${mm(stud)}, plus that.`, sum: sum(stud, '+', room) },
+            { says: `The least room a hole in the ${over.id} can leave. This is its ${inner.name}.`, sum: `⌀${mm(inner.diameter)}` },
+            ...(from ? [{ says: `${from} All the studs are off together by as much. The lip has ${mm(lip?.play ?? 0)} of room, so the ${over.id} can only follow by that.`, sum: sum(lip?.shift ?? 0, '−', lip?.play ?? 0) }] : []),
+            { says: 'What is left between them.', sum: lost ? `${mm(inner.diameter)} − ${mm(stud + room)} − ${mm(lost)} = ${mm(inner.diameter - stud - room - lost)}` : sum(inner.diameter, '−', stud + room) },
+          ],
+          margin: inner.diameter - stud - room - lost,
+          means: 'on diameter: how much smaller every hole could be and still go over its stud',
         }
       }
       case 'passes-through': {

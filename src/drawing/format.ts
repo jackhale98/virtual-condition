@@ -20,13 +20,16 @@ export const formatAbout = ({ min, max }: SizeLimits): string => `${formatMm((mi
 
 export type Read<T> = { value: T } | { problem: string }
 
+/** The largest tolerance, and the highest that a zone can stand above a face. */
+export const [MOST, HIGHEST] = [99.999, 999.999]
+
 /** Reads what a person types for a length. Forgiving about a comma, a missing zero, ⌀ and mm. */
-export function readMm(text: string): Read<number> {
+export function readMm(text: string, most = MOST): Read<number> {
   const plain = text.replace(/[⌀øØ\s]/g, '').replace(/mm$/i, '').replace(',', '.')
   if (plain === '') return { problem: 'Type a value in mm.' }
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(plain)) return { problem: 'That is not a number.' }
   const value = Number(plain)
-  if (value < 0 || value > 99.999) return { problem: 'Use a value from 0 to 99.999.' }
+  if (value < 0 || value > most) return { problem: `Use a value from 0 to ${most}.` }
   if ((plain.split('.')[1] ?? '').replace(/0+$/, '').length > 3) return { problem: 'The finest step is 0.001.' }
   return { value }
 }

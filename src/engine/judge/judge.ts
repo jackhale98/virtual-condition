@@ -21,7 +21,10 @@ export type Verdict = {
   margin?: number
   /** Legal parts with that margin, for the stage to replay. */
   worst?: WorstCase
-  /** Every requirement by itself, in the order of the puzzle. `worst` is that of the one with the smallest margin. */
+  /**
+   * Every requirement by itself, in the order of the puzzle. `worst` is that of the one with the smallest margin. Where they
+   * are the steps of an assembly, there is nothing after the first one that fails, and `worst` is that one's.
+   */
   needs?: readonly Need[]
   /** Working parts accepted, as a share of those the reference answer accepts. */
   score?: number
@@ -54,7 +57,7 @@ type Own = { part: string; feature: string; nth: number }
  * of each of them at once.
  */
 export function createJudge(problem: Problem): (drawing: Part, ...others: Part[]) => Verdict {
-  const { player, also = [], reference, requirements, solvedAt } = problem
+  const { player, also = [], reference, requirements, solvedAt, inOrder = false } = problem
   const parts: readonly Owned[] = [player, ...also]
   const own = parts.flatMap(({ part, features }, nth) => features.map((feature): Own => ({ part, feature, nth })))
   const twice = own.find((o, i) => own.findIndex((other) => other.feature === o.feature) !== i)
@@ -105,14 +108,18 @@ export function createJudge(problem: Problem): (drawing: Part, ...others: Part[]
   }
 
   function judge(drawings: readonly Part[]): Verdict {
-    const needs = checksFor(drawings).map(({ feature, check }): Need => {
+    const needs: Need[] = []
+    for (const { feature, check } of checksFor(drawings)) {
       const [margin, worst] = [check.closedForm(), check.search()]
       requireAgreement(margin, worst.margin)
-      return { feature, margin, worst }
-    })
+      needs.push({ feature, margin, worst })
+      // An assembly gets no further than the first step that fails.
+      if (inOrder && margin < -EPSILON) break
+    }
     const [first, ...others] = needs
     if (!first) throw new Error('The puzzle has no requirements')
-    const { margin, worst } = others.reduce((least, need) => (need.margin < least.margin ? need : least), first)
+    const stopped = inOrder ? needs.find((n) => n.margin < -EPSILON) : undefined
+    const { margin, worst } = stopped ?? others.reduce((least, need) => (need.margin < least.margin ? need : least), first)
 
     const passes = accepts(drawings)
     const score = working.filter(passes).length / good.length

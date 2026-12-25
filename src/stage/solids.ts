@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec2 } from '../engine'
 import type { ShownCylinder } from './exaggerate'
 import { RIGHT } from './view'
@@ -347,6 +348,55 @@ export function strips(from: THREE.BufferGeometry, wide: number): THREE.BufferGe
   return g
 }
 
+/** Up to this much of a bend, an outline is taken for a curve. */
+const SMOOTH = Math.cos((35 * Math.PI) / 180)
+
+/**
+ * A solid turned about an upright axis. `outline` is what is to the right of that axis: how far out, and how high, counterclockwise.
+ * With a cut, the half on the side that `toward` points to is taken away, and `back` moves the cut face away from there by a hair.
+ */
+export function lathe(outline: readonly Vec2[], [x, y]: Vec2, cut?: Cut, back = 0): Solid {
+  type P = [number, number, number]
+  const start = cut ? Math.atan2(cut.toward[1], cut.toward[0]) + Math.PI / 2 : 0
+  const sweep = cut ? Math.PI : 2 * Math.PI
+  const unit = (i: number): Vec2 => [Math.cos(start + (sweep * i) / SEGMENTS), Math.sin(start + (sweep * i) / SEGMENTS)]
+  const [body, section] = [new Mesher(), new Mesher()]
+  const edges = outline.map((a, i) => {
+    const b = outline[(i + 1) % outline.length] as Vec2
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    return { a, b, out: [(b[1] - a[1]) / long, (a[0] - b[0]) / long] as Vec2 }
+  })
+  const blend = (p: Vec2, q: Vec2 | undefined): Vec2 => {
+    if (!q || dot(p, q) < SMOOTH) return p
+    const long = Math.hypot(p[0] + q[0], p[1] + q[1])
+    return [(p[0] + q[0]) / long, (p[1] + q[1]) / long]
+  }
+  const on = (i: number, [r, z]: Vec2): P => { const [c, s] = unit(i); return [x + r * c, y + r * s, z] }
+  const facing = (i: number, [r, z]: Vec2): P => { const [c, s] = unit(i); return [r * c, r * s, z] }
+  edges.forEach(({ a, b, out }, k) => {
+    if (a[0] < 1e-9 && b[0] < 1e-9) return
+    const [na, nb] = [blend(out, edges.at(k - 1)?.out), blend(out, edges[(k + 1) % edges.length]?.out)]
+    for (let i = 0; i < SEGMENTS; i++) {
+      if (a[0] > 1e-9) body.triangle([on(i, a), on(i + 1, a), on(i + 1, b)], [facing(i, na), facing(i + 1, na), facing(i + 1, nb)])
+      if (b[0] > 1e-9) body.triangle([on(i, a), on(i + 1, b), on(i, b)], [facing(i, na), facing(i + 1, nb), facing(i, nb)])
+    }
+  })
+  if (cut) {
+    const face: P = [...cut.toward, 0]
+    const faces = THREE.ShapeUtils.triangulateShape(outline.map(([r, z]) => new THREE.Vector2(r, z)), [])
+    for (const side of [0, SEGMENTS]) for (const f of faces) {
+      section.triangle(f.map((n): P => { const [px, py, pz] = on(side, outline[n] as Vec2); return [px - cut.toward[0] * back, py - cut.toward[1] * back, pz] }), [face, face, face])
+    }
+  }
+  return { body: body.geometry(), ...(cut && { section: section.geometry() }) }
+}
+
+/** Several solids as one, such as the lengths of a part that has holes of different depths. */
+export function together(list: readonly Solid[]): Solid {
+  const faces = list.flatMap(({ section }) => (section ? [section] : []))
+  return { body: mergeGeometries(list.map((s) => s.body)), ...(faces.length && { section: mergeGeometries(faces) }) }
+}
+
 /** The height of a face at a place on it: how far across the view, from -1 to 1, and how far out, from 0 to 1. */
 export type Height = (across: number, out: number) => number
 
@@ -469,7 +519,8 @@ export function rod(a: readonly [number, number, number], b: readonly [number, n
 
 /** A flat shape with a little height, for tinted zones. Points in front of the cut are dropped. */
 export function slab(points: readonly Vec2[], z0: number, height: number, cut?: Cut): THREE.BufferGeometry | undefined {
-  const sides = cut ? cutSides(flatSides(points), [], cut) : flatSides(points)
+  // Where it is cut it has a wall like any other, because that is the side that is looked at.
+  const sides = cut ? cutSides(flatSides(points), [], cut).map((s) => ({ ...s, cut: false })) : flatSides(points)
   return sides.length > 2 ? extrude(sides, [], z0, z0 + height).body : undefined
 }
 

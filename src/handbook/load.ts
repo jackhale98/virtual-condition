@@ -1,8 +1,9 @@
 import { parse } from 'yaml'
-import type { Part } from '../engine'
-import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
+import type { Part, Studs } from '../engine'
+import { bossWithBore, housingWithBore, plateAgainstStops, threadSize } from '../parts/bores'
 import { builtPart, housingWithTwoBores } from '../parts/built'
 import { roundCover, roundSpacer } from '../parts/discs'
+import { roundFlange } from '../parts/flanges'
 import { CRADLE, moldedHalf } from '../parts/halves'
 import { loosePin } from '../parts/pins'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -10,7 +11,7 @@ import { shaftInBearings } from '../parts/shafts'
 import { plateWithCurvedEdge, plateWithHolesAt } from '../parts/plates'
 import { toControls } from '../puzzle/load'
 import type { Answer } from '../puzzle/schema'
-import { type BoreExample, type BoresExample, type EdgeExample, type HalvesExample, type HolesExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
+import { type BoreExample, type BoresExample, type EdgeExample, type HalvesExample, type HolesExample, type LoweredExample, type OrderExample, page, type Page, type PlugExample, type RowExample, type ScrewExample, type ShaftExample, type SlabExample } from './schema'
 
 /** Reads a handbook page. Throws with a readable message if anything in it is missing or misspelled. */
 export const loadPage = (text: string): Page => page.parse(parse(text))
@@ -72,6 +73,24 @@ export function tappedPart({ screws: { thread }, callout }: ScrewExample, change
   return plateAgainstStops({ id: 'base', rect: [0, 70], thickness: { min: 12, max: 12.4 }, statedCount: count, controls }, { thread })
 }
 
+/** The flange on a page that studs stand in, the cover that comes down over them, and the studs. Datum D is the outside of the flange. */
+export function loweredParts({ lowered: { thread, stands, opening, outside, lip }, callout }: LoweredExample): { flange: Part; cover: Part; studs: Studs } {
+  const about = (size: number, by: number) => ({ min: size - by, max: size + by })
+  const shared = { index: { on: 256, size: { min: 10, max: 10.05 }, deep: about(16, 1), position: 0.2 }, profile: 1.5 }
+  const circle = { on: 320, places: callout.count ?? 1, statedCount: callout.count ?? 1 }
+  return {
+    flange: roundFlange({
+      ...shared, id: 'flange', thickness: about(80, 0.5), outside: { size: about(400, 0.5), position: outside, datum: 'D' }, middle: { bore: { min: 230, max: 230.1 }, square: 0.1 },
+      pattern: { ...circle, id: 'threads', thread, deep: about(41, 1), controls: toControls(callout, 'threads') }, behind: { kind: 'shell', across: 290 },
+    }),
+    cover: roundFlange({
+      ...shared, id: 'cover', thickness: about(50, 0.5), outside: { size: about(400, 0.5), position: 2 }, middle: { lip: { min: 229.5, max: 229.6 }, high: { min: lip - 0.5, max: lip }, square: 0.1 },
+      pattern: { ...circle, id: 'holes', size: about(opening + 0.6, 0.1), controls: toControls({ position: { value: 0.5, modifier: 'M', attach: 'size', datums: ['A', 'B', 'C'].map((letter) => ({ letter })) } }, 'holes') }, behind: { kind: 'dome', across: 270, inside: 200 },
+    }),
+    studs: { size: threadSize(thread), stands: { min: stands - 1, max: stands } },
+  }
+}
+
 /** The rod or the plate with a boss on a page, and the round feature on it. */
 export function roundPart({ round: { part, size }, callout }: PlugExample, change: { modifier?: 'M' | 'L' | undefined } = {}): { part: Part; feature: string } {
   const controls = toControls(withModifier(callout, change), part === 'boss' ? 'boss' : 'outside')
@@ -120,6 +139,7 @@ export const exampleOn = ({ example }: Page): { part: Part; feature: string } =>
     : 'pushed' in example ? { part: pushedPlate(example), feature: 'hole' }
     : 'halves' in example ? { part: splitHalf(example), feature: CRADLE }
     : 'row' in example ? { part: rowBlock(example), feature: 'face' }
+    : 'lowered' in example ? { part: loweredParts(example).flange, feature: 'threads' }
     : 'round' in example ? roundPart(example)
     : 'screws' in example ? { part: tappedPart(example), feature: 'threads' }
     : 'flat' in example ? flatPart(example)

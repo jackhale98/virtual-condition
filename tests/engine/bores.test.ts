@@ -5,7 +5,7 @@ import {
   searchBolts, searchClearance, searchOffset, searchWall, wallClosedForm,
 } from '../../src/engine'
 import type { CylinderPattern, CylinderState, Segment, Vec2 } from '../../src/engine'
-import { frame as example, housing, locatedFrom, plate, spigot } from '../../src/engine/rules/examples'
+import { flange, frame as example, housing, locatedFrom, plate, spigot } from '../../src/engine/rules/examples'
 
 const rules = (part: Parameters<typeof checkDrawing>[0]) => checkDrawing(part).map((h) => h.rule)
 const cylinders = (material: 'internal' | 'external', centers: Vec2[], min: number, max: number): CylinderPattern => ({
@@ -195,11 +195,18 @@ describe('what a single bore needs on its drawing', () => {
   })
 
   it('tells the live view what still moves', () => {
-    expect(boreHold(housing([locatedFrom('A', 'B', 'C')]), 'tested')).toEqual({ zone: 'round', free: [], square: true })
-    expect(boreHold(housing([locatedFrom('A', 'B')]), 'tested')).toEqual({ zone: 'round', free: ['x'], square: true })
-    expect(boreHold(housing([example('perpendicularity')]), 'tested')).toEqual({ zone: 'no', free: ['x', 'y'], square: true })
-    expect(boreHold(housing([]), 'tested')).toEqual({ zone: 'no', free: ['x', 'y'], square: false })
-    expect(boreHold(housing([example('position', { diameter: false, datums: ['A', 'B', 'C'].map((letter) => ({ letter })) })]), 'tested')).toEqual({ zone: 'one-way', free: [], square: true })
-    expect(boreHold(spigot([locatedFrom('A')]), 'tested')).toEqual({ zone: 'round', free: [], square: true })
+    expect(boreHold(housing([locatedFrom('A', 'B', 'C')]), 'tested')).toEqual({ zone: 'round', free: [], turns: false, square: true })
+    expect(boreHold(housing([locatedFrom('A', 'B')]), 'tested')).toEqual({ zone: 'round', free: ['x'], turns: false, square: true })
+    expect(boreHold(housing([example('perpendicularity')]), 'tested')).toEqual({ zone: 'no', free: ['x', 'y'], turns: true, square: true })
+    expect(boreHold(housing([]), 'tested')).toEqual({ zone: 'no', free: ['x', 'y'], turns: true, square: false })
+    expect(boreHold(housing([example('position', { diameter: false, datums: ['A', 'B', 'C'].map((letter) => ({ letter })) })]), 'tested')).toEqual({ zone: 'one-way', free: [], turns: false, square: true })
+    // Alone on the axis that it is measured from, it stays where it is when it turns.
+    expect(boreHold(spigot([locatedFrom('A')]), 'tested')).toEqual({ zone: 'round', free: [], turns: true, square: true })
+  })
+
+  it('tells the live view whether a circle of threads can still turn about the bore', () => {
+    const held = (...letters: string[]) => boreHold(flange([{ ...locatedFrom(...letters), target: { feature: 'tested', attach: 'size' } }]), 'tested')
+    expect(held('A', 'B')).toEqual({ zone: 'round', free: [], turns: true, square: true })
+    expect(held('A', 'B', 'C')).toEqual({ zone: 'round', free: [], turns: false, square: true })
   })
 })

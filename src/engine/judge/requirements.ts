@@ -1,8 +1,8 @@
-import { featureBounds } from '../bounds/bounds'
+import { featureBounds, lmcSize, zoneDiameter } from '../bounds/bounds'
 import { onlySegment, requireFeature } from '../model/lookup'
 import { measuredFrom } from '../model/measured'
 import { axesOf, type Reseated, sidesOf } from '../model/sides'
-import type { CylinderPattern, FeatureState, Part, Requirement } from '../model/types'
+import type { CylinderPattern, FeatureState, Part, Requirement, Studs } from '../model/types'
 import { profileZone } from '../bounds/profile'
 import { EPSILON, passesGauge } from './conform'
 import { type Aimed, aimClosedForm, missOf, searchAim, type WorstAim } from './aim'
@@ -17,6 +17,7 @@ import { rowClosedForm, searchRow, type WorstRow } from './row'
 import { clearanceClosedForm, searchClearance, type WorstPlay } from './play'
 import { fimClosedForm, indicatorMovement, searchFim, type WorstFim } from './turned'
 import { searchShells, type Shells, shellsClosedForm, shellWorks, type WorstShells } from './shells'
+import { type Lowered, loweringClosedForm, lowersOver, searchLowering, type WorstLowering } from './lowering'
 import { searchScrews, screwsClosedForm, screwsPass, type Screwed, type WorstScrews } from './screws'
 import { measured, searchSlab, searchThickness, slabClosedForm, type SlabWhat, thicknessClosedForm, thicknessWorks, type WorstSlab, type WorstThickness } from './slab'
 import { closedFormMargin, type Pair, searchWorstPair, type WorstPair } from './worst'
@@ -25,6 +26,7 @@ export type WorstCase =
   | ({ type: 'assembles' } & WorstPair)
   | ({ type: 'bolts-through' } & WorstBolts)
   | ({ type: 'screws-through' } & WorstScrews)
+  | ({ type: 'lowers-over' | 'seats-in' } & WorstLowering)
   | ({ type: 'passes-through' } & WorstEntry)
   | ({ type: 'max-clearance' } & WorstPlay)
   | ({ type: 'max-offset' } & WorstOffset)
@@ -49,6 +51,30 @@ export type Check = {
   works: (state: FeatureState) => boolean
   /** The same for what several of the player's parts do together. No one of them then works or fails by itself. */
   together?: (made: MadeParts) => boolean
+}
+
+/** What matters about two parts that come together over studs. With `seated`, the lip of the second goes into the bore of the first as well. */
+export function lowering(base: Part, over: Part, { size, stands }: Studs, seated: boolean): Lowered {
+  const pattern = (part: Part) => {
+    const found = part.features.find((f): f is CylinderPattern => f.kind === 'cylinders' && f.centers.length > 1)
+    if (!found) throw new Error(`${part.id} has no circle of holes`)
+    return found
+  }
+  const [threads, hole] = [pattern(base), pattern(over)]
+  if (!threads.thread || !over.thickness) throw new Error('Studs need tapped holes to stand in, and a part of known thickness to come down over them')
+  if (stands.min <= over.thickness.max) throw new Error(`The studs only stand ${stands.min} out, and the ${over.id} is up to ${over.thickness.max} thick, so there is no room for a nut`)
+  const frame = onlySegment(base, threads.id, 'position')
+  const lowered: Lowered = { threads, frame, depth: threadDepth(base, threads.id), stud: size, stands: stands.max, hole, holeFrame: onlySegment(over, hole.id, 'position'), through: over.thickness.max }
+  if (!seated) return lowered
+
+  // What centers each of them is datum B, square to the face. The smallest bore and the largest lip leave the least room.
+  const [bore, lip] = [base, over].map((p) => requireFeature(p, p.datumFeatures.find((d) => d.letter === p.seating[1])?.feature ?? '', 'cylinders')) as [CylinderPattern, CylinderPattern]
+  if (bore.material !== 'internal' || lip.material !== 'external' || !lip.height) throw new Error(`The ${over.id} needs a lip that goes into a bore in the ${base.id}`)
+  const play = featureBounds(bore, onlySegment(base, bore.id, 'perpendicularity')).inner.diameter - featureBounds(lip, onlySegment(over, lip.id, 'perpendicularity')).outer.diameter
+  const from = measuredFrom(base, threads.id, frame)
+  const datum = from?.by === undefined ? undefined : requireFeature(base, from.by, 'cylinders')
+  const [x, y] = from?.clock ?? [1, 0]
+  return { ...lowered, lip: { high: lip.height.max, play, shift: datum ? zoneDiameter(datum, onlySegment(base, datum.id, 'position'), lmcSize(datum)) : 0, toward: [x / Math.hypot(x, y), y / Math.hypot(x, y)] } }
 }
 
 export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string, Part>): Check {
@@ -80,13 +106,22 @@ export function prepareCheck(requirement: Requirement, parts: ReadonlyMap<string
       const [threads, hole] = [patternOn(base, 'internal'), patternOn(cover, 'internal')]
       if (!threads.thread || !cover.thickness) throw new Error('Screws need tapped holes to stand in, and a part of known thickness to go through')
       const pair: Screwed = {
-        threads, frame: onlySegment(base, threads.id, 'position'), depth: threadDepth(base),
+        threads, frame: onlySegment(base, threads.id, 'position'), depth: threadDepth(base, threads.id),
         hole, holeFrame: onlySegment(cover, hole.id, 'position'), through: cover.thickness.max,
       }
       return {
         closedForm: () => screwsClosedForm(pair),
         search: () => ({ type: 'screws-through', ...searchScrews(pair) }),
         works: (state) => (state.kind === 'cylinders' ? screwsPass(pair, state.cylinders) : wrongState(state)),
+      }
+    }
+    case 'lowers-over':
+    case 'seats-in': {
+      const pair = lowering(part(requirement.parts[0]), part(requirement.parts[1]), requirement.studs, requirement.type === 'seats-in')
+      return {
+        closedForm: () => loweringClosedForm(pair),
+        search: () => ({ type: requirement.type, ...searchLowering(pair) }),
+        works: (state) => (state.kind === 'cylinders' ? lowersOver(pair, state.cylinders) : wrongState(state)),
       }
     }
     case 'passes-through': {

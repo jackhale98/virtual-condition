@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { entries } from '../../src/app/puzzles'
 import type { Vec2 } from '../../src/engine'
 import { aileronKit, bucketKit, discBrakeKit, elevatorKit, engineKit, isKit, type Kit, reactorKit } from '../../src/parts/machines'
-import { type Fate, FATES, heights, hull, isRound, type Lying, type Now, type Piece, rightOf, slices } from '../../src/parts/machines/kit'
+import { encloses, type Fate, FATES, heights, hull, isRound, type Lying, type Now, type Piece, rightOf, sections, slices } from '../../src/parts/machines/kit'
 
 const engine = engineKit({
   size: [150, 88], high: 40, gap: 0.08, cylinders: [{ at: [-30, 0], radius: 24 }, { at: [30, 0], radius: 24 }],
@@ -45,7 +45,7 @@ it('finds the heights that the plane through the middle goes through', () => {
 it('covers every machine that is made from pieces', () => { expect(kits.length).toBeGreaterThanOrEqual(8) })
 
 describe.each(kits)('the pieces of %s', (_name, kit) => {
-  const groups = new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.flats ?? [])].map((p) => p.moves))
+  const groups = new Set([...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(kit.flats ?? [])].map((p) => p.moves))
 
   it('are solid, convex and counterclockwise, so that they can be drawn and cut open', () => {
     for (const { shape, from, to, moves, holes = [] } of kit.pieces) {
@@ -85,6 +85,15 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
     }
   })
 
+  it('have round solids that are whole, stand on the bench, and are cut open on their axis if at all', () => {
+    for (const { outline, at, moves } of [...(kit.turned ?? []), ...(kit.sheet.also ?? []).flatMap((p) => ('outline' in p ? [p] : []))]) {
+      expect(areaOf(outline), moves).toBeGreaterThan(0)
+      expect(Math.min(...outline.map(([r]) => r)), moves).toBeGreaterThanOrEqual(0)
+      expect(Math.min(...outline.map(([, z]) => z)), moves).toBeGreaterThanOrEqual(0)
+      expect(at[1], moves).toBe(0)
+    }
+  })
+
   it('only move, come in and turn in groups that are there', () => {
     const named = [...kit.fromLeft, ...(kit.spins ?? []), ...Object.keys(kit.about ?? {}), ...Object.keys(kit.hinges ?? {}), ...FATES.flatMap((fate) => moments(fate).flatMap((now) => Object.keys(kit.moves(now).groups)))]
     expect([...new Set(named)].filter((name) => !groups.has(name))).toEqual([])
@@ -118,7 +127,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
 
   it('have a sheet that points at the right things', () => {
     const { sheet } = kit
-    const cut = [...kit.pieces, ...(kit.lying ?? []), ...(sheet.also ?? [])].flatMap(slices)
+    const cut = [...kit.pieces, ...(kit.lying ?? []), ...(kit.turned ?? []), ...(sheet.also ?? [])].flatMap(sections)
     const on = (at: Vec2, list: readonly { u: Vec2; z: Vec2 }[]) => list.some(({ u, z }) => at[0] >= u[0] - 1e-6 && at[0] <= u[1] + 1e-6 && at[1] >= z[0] - 1e-6 && at[1] <= z[1] + 1e-6)
     for (const { text, at, mine, above } of sheet.names) {
       if (above) {
@@ -127,7 +136,7 @@ describe.each(kits)('the pieces of %s', (_name, kit) => {
         expect(on(at, [{ u: sheet.front.u, z: sheet.above?.v ?? [0, 0] }]), text).toBe(true)
         continue
       }
-      expect(on(at, mine ? sheet.mine : cut), text).toBe(true)
+      expect(mine ? on(at, sheet.mine) : cut.some((c) => encloses(c, at)), text).toBe(true)
       expect(on(at, [{ u: sheet.front.u, z: sheet.front.z }]), text).toBe(true)
     }
     expect(sheet.names.some((n) => n.mine)).toBe(true)

@@ -113,6 +113,30 @@ export function tappedPlate(controls: Control[], { count = 4 }: { count?: number
   return { ...stopped, id: 'tapped plate', features: [...stopped.features.filter((f) => f.id !== 'tested'), thread], thickness: { min: 16, max: 16.4 } }
 }
 
+/** A round flange with tapped holes around its bore, datum B. A small hole says which way round it goes, and its outside is datum D. */
+export function flange(controls: Control[]): Part {
+  const height = { min: 49.5, max: 50.5 }
+  const round = (id: string, limits: SizeLimits, center: Vec2 = [0, 0], more: Partial<CylinderPattern> = {}): CylinderPattern =>
+    ({ kind: 'cylinders', id, material: 'internal', centers: [center], size: limits, statedCount: 1, squareTo: 'face', ...more })
+  const threads: Partial<CylinderPattern> = { centers: [[80, 0], [0, 80], [-80, 0], [0, -80]], thread: 'M12×1.75-6H', deep: { min: 24, max: 26 }, statedCount: 4 }
+  return {
+    id: 'flange',
+    features: [
+      { kind: 'plane', id: 'face', normal: 'z' }, round('bore', { min: 100, max: 100.1 }), round('index', { min: 8, max: 8.02 }, [62, 0], { deep: { min: 12, max: 13 } }),
+      round('outside', { min: 199.8, max: 200.2 }, [0, 0], { material: 'external', height }), round('tested', { min: 12, max: 12 }, [0, 0], threads),
+    ],
+    datumFeatures: [
+      { letter: 'A', feature: 'face', attach: 'surface' }, { letter: 'B', feature: 'bore', attach: 'size' }, { letter: 'C', feature: 'index', attach: 'size' }, { letter: 'D', feature: 'outside', attach: 'size' },
+    ],
+    seating: ['A', 'B', 'C'],
+    thickness: height,
+    controls: [
+      flat('face'), frame('perpendicularity', { feature: 'bore', value: 0.05 }), frame('position', { feature: 'index', value: 0.2, datums: letters('A', 'B') }),
+      frame('position', { feature: 'outside', value: 1, datums: letters('A', 'B') }), ...controls,
+    ],
+  }
+}
+
 /** A boss with a bore through it. The boss is the datum, so the bore is measured from its axis. */
 export function spigot(controls: Control[], options: { size?: SizeLimits; boss?: SizeLimits } = {}): Part {
   const { size = { min: 12, max: 12.2 }, boss = { min: 20, max: 20.2 } } = options

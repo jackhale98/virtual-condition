@@ -7,6 +7,7 @@ import { boreDirector } from './acts/bore-bench'
 import { builtDirector } from './acts/built-bench'
 import { edgeDirector } from './acts/edge-bench'
 import { holesDirector } from './acts/holes-bench'
+import { lowerDirector } from './acts/lower-bench'
 import { mountDirector } from './acts/mount-bench'
 import { plugDirector } from './acts/plug-bench'
 import { railDirector } from './acts/rail-bench'
@@ -40,6 +41,7 @@ type Props<S> = {
 export default function Bench({ scene, ...rest }: Props<Scene>) {
   switch (scene.kind) {
     case 'aim': return <BenchView key="aim" scene={scene} director={aimDirector} {...rest} />
+    case 'lower': return <BenchView key="lower" scene={scene} director={lowerDirector} {...rest} />
     case 'holes': return <BenchView key="holes" scene={scene} director={holesDirector} {...rest} />
     case 'edge': return <BenchView key="edge" scene={scene} director={edgeDirector} {...rest} />
     case 'bore': return <BenchView key="bore" scene={scene} director={boreDirector} {...rest} />

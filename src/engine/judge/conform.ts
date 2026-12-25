@@ -26,6 +26,9 @@ function axisEnds(centers: readonly Vec2[], states: readonly CylinderState[]) {
 const perEnd = (states: readonly CylinderState[], f: (s: CylinderState) => number) =>
   states.flatMap((s) => [f(s), f(s)])
 
+type Ends = readonly [Vec2, Vec2]
+const isEach = (from: Ends | readonly Ends[]): from is readonly Ends[] => Array.isArray(from[0]?.[0])
+
 export type CheckedControl = {
   characteristic: 'position' | 'perpendicularity' | 'straightness'
   /** Straightness only: whether the frame points at the surface, and not at the size dimension. */
@@ -33,8 +36,8 @@ export type CheckedControl = {
   segment: Segment
   /** Position only: whether the datums hold the zones in place. If not, the zones settle on the pattern as well as they can. */
   fixed?: boolean
-  /** Position from another hole only: where that puts the middle of the zone, at either face. */
-  from?: readonly [Vec2, Vec2]
+  /** Position from another hole only: where that puts the middle of the zone, at either face. For a pattern there is one of these for each member. */
+  from?: Ends | readonly Ends[]
   /** Position on a thread only: how high its projected zone stands, and how deep the thread goes. The axis is then checked above the face. */
   project?: { height: number; depth: number }
 }
@@ -74,7 +77,10 @@ export function conforms(
       })
     }
     const inZone = project ? states.map((s): CylinderState => ({ ...s, ends: [threadAxis(s, project.depth, project.height), s.ends[0]] })) : states
-    if (fixed) return inZone.every(({ size, ends }) => ends.every(([x, y], k) => Math.hypot(x - (from?.[k]?.[0] ?? 0), y - (from?.[k]?.[1] ?? 0)) <= zoneDiameter(feature, segment, size) / 2 + slack))
+    if (fixed) return inZone.every(({ size, ends }, i) => {
+      const middle = from && (isEach(from) ? from[i] : from)
+      return ends.every(([x, y], k) => Math.hypot(x - (middle?.[k]?.[0] ?? 0), y - (middle?.[k]?.[1] ?? 0)) <= zoneDiameter(feature, segment, size) / 2 + slack)
+    })
     // The zones are fixed to each other but, with only a flat face as datum, slide and turn as a group.
     const { points, offsets } = axisEnds(feature.centers, inZone)
     return fits(points, offsets, perEnd(inZone, (s) => zoneDiameter(feature, segment, s.size) / 2))

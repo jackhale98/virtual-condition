@@ -18,7 +18,7 @@ import { capital } from './words'
 import type { Entry } from './puzzles'
 import { reportLink } from './report'
 import { Rule } from './Rule'
-import { drawingMax } from './rule-scale'
+import { drawingMax, heightScale } from './rule-scale'
 import { loadProgress, storeProgress, type Try } from './save'
 import { DESK, type Drawings, type Shop, useHandbook, useJudge, useShow, useSlip } from './screen-hooks'
 import { BenchSide, HandbookDialog, type PhoneView, PhoneSwitch, PuzzleHeader, Result, SendBox, Show, TryLine } from './screen-parts'
@@ -102,7 +102,9 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
   const sizeOf = (part: Part | undefined) => requireFeature(part ?? own, feature, thick ? 'slab' : 'cylinders').size
   const size = mine?.sets_size ? sizeOf(own) : undefined
   const placed = tools.filter((t) => answer[t])
+  /** Only a zone on tapped holes can stand above the face. */
   const tapped = own.features.some((f) => f.id === feature && f.kind === 'cylinders' && f.thread !== undefined)
+  const heights = tapped && own.thickness ? heightScale((own.thickness.min + own.thickness.max) / 2) : undefined
   /** Whether the size limits are being changed, where the player may set them. Without any controls to pick, they always are. */
   const sizing = size !== undefined && (picked === 'size' || !tools.length)
   const current = sizing ? undefined : picked && picked !== 'size' && answer[picked] ? picked : placed[0]
@@ -268,7 +270,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
         {sizing && size
           ? <SizeEditor size={size} thick={thick} send={edit} />
           : current && frame
-          ? <FrameEditor name={current} frame={frame} letters={letters} send={edit} onRead={readPage} tapped={tapped} agreed={agreed} />
+          ? <FrameEditor name={current} frame={frame} letters={letters} send={edit} onRead={readPage} heights={heights} agreed={agreed} />
           : <span className="frame-empty">No frame yet</span>}
       </div>
     </div>
@@ -294,7 +296,7 @@ export function PuzzleScreen({ entry }: { entry: Entry }) {
           onHold={settle} />
       )}
       {current && frame?.projected !== undefined && (
-        <Rule kind="drawing" label={small ? 'Height' : 'Height of the zone, after P'} value={Math.min(frame.projected, 24)} min={0} max={24} step={0.5}
+        <Rule kind="drawing" label={small ? 'Height' : 'Height of the zone, after P'} value={Math.min(frame.projected, heights?.max ?? 24)} min={0} max={heights?.max ?? 24} step={heights?.step ?? 0.5}
           spoken={`${formatMm(frame.projected)} millimetres above the face`} readout={<span className="reading" aria-hidden="true">{formatMm(frame.projected)}</span>}
           onChange={(projected) => { edit({ type: 'edit', frame: current, set: { projected }, gesture: 'slide-projected' }) }}
           onHold={settle} />

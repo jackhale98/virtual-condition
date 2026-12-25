@@ -72,13 +72,17 @@ a { color: inherit; }
 .thickness path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .page-top .help { margin-left: auto; }
 /* With three drawings there is no room for the tip beside their names, so it goes under them. */
-.wide .page-top.three { flex-wrap: wrap; row-gap: 4px; }
+.wide .page-top.three { flex-wrap: wrap; gap: 4px 8px; }
 .page-top.three .help { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; padding-left: 14px; }
 /* Nor is there on narrow paper, where a long tip would become a column of single words and push the drawing out. */
 @media (max-width: 1239px) {
   .wide .page-top { flex-wrap: wrap; row-gap: 0; }
   .wide .page-top .enlarge { margin-left: auto; }
   .wide .page-top .help { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; padding-left: 14px; }
+}
+/* On a low screen a finished frame needs two rows, and the drawing needs the tip's row more. It can still be heard. */
+@media (max-height: 640px) {
+  .wide .page:has(.frame-editor) .page-top.three .help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .page-top.three .tabs button { padding: 0 11px; }
 .phone .page-top.three, .tall .page-top.three { gap: 2px; padding-inline: 8px; }
@@ -212,7 +216,7 @@ a { color: inherit; }
 .made-views { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 3px; }
 .made-views button { min-height: 44px; min-width: 72px; padding: 0 12px; text-align: left; border-bottom: 4px solid rgb(246 236 216 / 0.25); white-space: nowrap; }
 /* On a narrow bench they get closer, so that four of them still make one row. */
-@media (max-width: 1100px) { .made-views { gap: 2px; } .made-views button { min-width: 0; padding: 0 7px; } }
+@media (max-width: 1180px) { .made-views { gap: 2px; } .made-views button { min-width: 0; padding: 0 7px; } }
 .made-views button:hover { background: rgb(246 236 216 / 0.1); }
 .made-views [aria-pressed='true'] { border-color: var(--brass); background: rgb(246 236 216 / 0.14); }
 .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
@@ -554,3 +558,4 @@ button.install-link:hover { background: var(--white); }
 .broken p:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .broken a { display: inline-flex; align-items: center; min-height: 44px; }
 .undrawn { padding: 18px 16px; color: var(--pencil); }
+.undrawn.low { padding-block: 0; line-height: 1.15; }

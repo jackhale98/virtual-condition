@@ -100,6 +100,7 @@ const on = (example: Page['example']) => ('pin' in example ? `a ⌀${formatMm(ex
   : 'row' in example ? `${example.row.count} blocks in a row, each ${formatMm(example.row.size.min)} to ${formatMm(example.row.size.max)} thick, with ${formatMm(example.row.room.min)} to ${formatMm(example.row.room.max)} of room allowed`
   : 'round' in example ? `a ⌀${formatMm(example.round.size.min)} to ⌀${formatMm(example.round.size.max)} ${example.round.part}${example.round.into === undefined ? '' : ` in a ⌀${formatMm(example.round.into)} hole`}`
   : 'screws' in example ? `two ${example.screws.thread} threads, with a part up to ${formatMm(example.screws.through)} thick on top whose holes leave ⌀${formatMm(example.screws.opening)} open`
+  : 'lowered' in example ? `${example.lowered.thread} studs that stand ${formatMm(example.lowered.stands)} out of a flange, under a cover whose holes leave ⌀${formatMm(example.lowered.opening)} open and that has a lip up to ${formatMm(example.lowered.lip)} high`
   : 'flat' in example ? `a ${example.flat.part}, ${formatMm(example.flat.size.min)} to ${formatMm(example.flat.size.max)} thick`
   : `⌀${formatMm(example.holes.size.min)} to ⌀${formatMm(example.holes.size.max)} holes${example.bolt ? `, with M${formatMm(example.bolt)} bolts through two of these plates` : ''}`)
 

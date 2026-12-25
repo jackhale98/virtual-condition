@@ -63,6 +63,29 @@ export type SearchOptions = {
 /** One choice of sizes: how far the two axes at each place can be pushed apart, and the play there. All on radius. */
 export type Combination = { push: number; clearance: number }
 
+/** Turns one push at a time, by less and less, for as long as that leaves more overlap. */
+export function turnUntilWorst(start: number[], overlap: (angles: number[]) => number, finestStep: number): { angles: number[]; value: number } {
+  let angles = start
+  let value = overlap(angles)
+  for (let step = Math.PI / 3; step > finestStep; step /= 2) {
+    for (let improved = true; improved; ) {
+      improved = false
+      for (let i = 0; i < angles.length; i++) {
+        for (const turn of [step, -step]) {
+          const next = angles.map((a, j) => (j === i ? a + turn : a))
+          const nextValue = overlap(next)
+          if (nextValue > value + 1e-9) {
+            angles = next
+            value = nextValue
+            improved = true
+          }
+        }
+      }
+    }
+  }
+  return { angles, value }
+}
+
 /** Which way to push each axis, and with which sizes, so that even the best movement of one part fails by most. */
 export function searchPushes<C extends Combination>(centers: readonly Vec2[], choices: readonly C[], options: SearchOptions = {}): { value: number; angles: number[]; at: C } {
   const { starts = 'informed', count = 3, finestStep = 0.05, seed = 1 } = options
@@ -81,24 +104,7 @@ export function searchPushes<C extends Combination>(centers: readonly Vec2[], ch
     const first = starts === 'informed' ? informedStarts(centers) : []
     const rest = Array.from({ length: count }, () => centers.map(() => random() * 2 * Math.PI))
     for (const start of [...first, ...rest]) {
-      let angles = start
-      let value = overlap(angles)
-      for (let step = Math.PI / 3; step > finestStep; step /= 2) {
-        for (let improved = true; improved; ) {
-          improved = false
-          for (let i = 0; i < angles.length; i++) {
-            for (const turn of [step, -step]) {
-              const next = angles.map((a, j) => (j === i ? a + turn : a))
-              const nextValue = overlap(next)
-              if (nextValue > value + 1e-9) {
-                angles = next
-                value = nextValue
-                improved = true
-              }
-            }
-          }
-        }
-      }
+      const { angles, value } = turnUntilWorst(start, overlap, finestStep)
       if (!worst || value > worst.value + 1e-9) worst = { value, angles, at }
       if (starts === 'informed' && worst.value >= limit(at) - 1e-9) break
     }
@@ -133,7 +139,8 @@ function offsetsFor(angles: number[], push: number): Vec2[] {
   return angles.map((a) => [-push * Math.cos(a), -push * Math.sin(a)])
 }
 
-function informedStarts(centers: readonly Vec2[]): number[][] {
+/** Ways to push the axes that are known to be bad: all of them outward, and the two that are furthest apart away from each other. */
+export function informedStarts(centers: readonly Vec2[]): number[][] {
   const mean = (k: 0 | 1) => centers.reduce((sum, c) => sum + c[k], 0) / centers.length
   const [mx, my] = [mean(0), mean(1)]
   const outward = centers.map(([x, y]) => Math.atan2(y - my, x - mx))

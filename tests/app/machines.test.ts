@@ -7,6 +7,8 @@ import { isKit } from '../../src/parts/machines'
 import { answerToParts } from '../../src/puzzle/load'
 import type { Fate } from '../../src/parts/machines/kit'
 import type { AimPose } from '../../src/stage/aim-film'
+import type { LowerPose } from '../../src/stage/lower-film'
+import type { ShownAxis } from '../../src/stage/screw-shape'
 import type { MountPose } from '../../src/stage/mount-film'
 import type { PlugPose } from '../../src/stage/plug-film'
 import type { RailPose } from '../../src/stage/rail-film'
@@ -18,11 +20,14 @@ import type { RotorMade } from '../../src/stage/rotor-shape'
 import type { SlabPose } from '../../src/stage/slab-film'
 
 type Pose = PlugPose | SlabPose | MountPose | AimPose | (RailPose & { part: { state: Drilled; lift: number; aside: number } }) | (RotorPose & { part: { state: RotorMade; lift: number; aside: number } })
+  | (LowerPose & { left: number; part: { state: readonly ShownAxis[]; lift: number; aside: number } })
   | (RowPose & { left: number; part: { state: RowDrawn; lift: number; aside: number } })
 /** What lies on its side has a film that says how high its feet or its axis are, instead of how far it is lifted. */
-const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose | RowPose, foot: number): Pose =>
+const poseOf = (pose: PlugPose | SlabPose | MountPose | AimPose | RailPose | RotorPose | RowPose | LowerPose, foot: number): Pose =>
   ('rail' in pose ? { ...pose, part: { state: pose.rail.bore, lift: pose.rail.foot - foot, aside: pose.rail.aside } }
     : 'rotor' in pose ? { ...pose, part: { state: pose.rotor.made, lift: pose.rotor.height - foot, aside: pose.rotor.aside } }
+    // Here the player's part stands still, and what comes down on it is what counts.
+    : 'vessel' in pose ? { ...pose, left: 0, part: { state: pose.vessel.studs, lift: pose.head.lift, aside: pose.vessel.aside } }
     // Every part of a row goes in by itself, and none of them can move once it is there.
     : 'row' in pose ? { ...pose, left: 0, part: { state: pose.row, lift: pose.plates[0], aside: pose.machine.aside } } : pose)
 
@@ -47,7 +52,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   const film = act.film(drawing, verdict, ...also)
   if (!film) throw new Error('Nothing to show')
   const scene = film.sceneAt(0, false, false)
-  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor' && scene.kind !== 'row') || scene.mode !== 'release') throw new Error('This act has no machine')
+  if ((scene.kind !== 'plug' && scene.kind !== 'slab' && scene.kind !== 'mount' && scene.kind !== 'aim' && scene.kind !== 'rail' && scene.kind !== 'rotor' && scene.kind !== 'row' && scene.kind !== 'lower') || scene.mode !== 'release') throw new Error('This act has no machine')
   const { timeline } = scene
   const poses: Pose[] = Array.from({ length: 901 }, (_, i) => poseOf(timeline.poseAt((i / 900) * timeline.duration), machine.holds.foot))
   const jams = verdict.outcome === 'jams'
@@ -58,8 +63,8 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
     const fates = new Set(poses.map((p) => p.fate))
     expect(new Set(timeline.stops.map((s) => s.label)).size).toBe(kinds.length)
     expect(timeline.stops.at(-1)?.at).toBe(timeline.duration)
-    // What does not go in never gets to run. It is only pushed or knocked.
-    const goes = machine.runs === 'after' && !fates.has('tight')
+    // What does not go in, or not all the way, never gets to run. It is only pushed or knocked.
+    const goes = machine.runs === 'after' && !fates.has('tight') && !fates.has('stuck')
     if (goes) expect(shown).toBe(true)
     if (goes) expect(kinds.some((k) => k === 'work' || k === 'close' || k === 'play')).toBe(true)
     expect(fates.has('works')).toBe(!jams)
@@ -92,7 +97,7 @@ describe.each(played.map((p) => [p.name, p] as const))('%s', (_name, { puzzle, m
   it('shows red only when it is past its limit', () => { expect(Math.max(...poses.map((p) => p.clash))).toBe(jams ? 1 : 0) })
 
   it('runs the machine only while the part is in it', () => {
-    for (const p of poses) if (p.run > 0.001 && p.run < 0.999 && machine.runs === 'after' && p.fate !== 'tight') expect([Math.abs(p.part.lift) < 0.5, Math.abs(p.part.aside) < 1e-6]).toEqual([true, true])
+    for (const p of poses) if (p.run > 0.001 && p.run < 0.999 && machine.runs === 'after' && p.fate !== 'tight' && p.fate !== 'stuck') expect([Math.abs(p.part.lift) < 0.5, Math.abs(p.part.aside) < 1e-6]).toEqual([true, true])
   })
 })
 

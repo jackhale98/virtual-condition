@@ -19,8 +19,13 @@ export type Fit = {
  *
  * The problem is convex. It is solved with Newton steps on a smoothed maximum, sharpening the
  * smoothing each round. Rotations are treated as small, which holds for tolerance-sized movements.
+ *
+ * `slides` is for a part that something else stops from sliding any further than that, whatever is in its way. A wall that
+ * is only felt close by keeps the movement inside it, and is felt later with every round.
  */
-export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clearances: readonly number[]): Fit {
+export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clearances: readonly number[], slides?: number): Fit {
+  const reach = slides === undefined ? Infinity : Math.max(slides, 1e-9)
+  const walled = reach < Infinity
   const n = points.length
   // Rotation is solved as arc length at the pattern radius, so all three unknowns are in mm.
   let radius = 0
@@ -52,6 +57,8 @@ export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clear
 
   const overlap = new Float64Array(n)
   const smoothed = (x: number, y: number, q: number, mu: number) => {
+    const left = walled ? 1 - (x * x + y * y) / (reach * reach) : 1
+    if (left <= 0) return Infinity
     let worst = -Infinity
     for (let i = 0; i < n; i++) {
       const a = ex[i]! + x + q * turnX[i]!
@@ -61,7 +68,7 @@ export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clear
     }
     let sum = 0
     for (let i = 0; i < n; i++) sum += Math.exp((overlap[i]! - worst) / mu)
-    return worst + mu * Math.log(sum)
+    return worst + mu * Math.log(sum) - (walled ? mu * Math.log(left) : 0)
   }
 
   let x = 0
@@ -74,7 +81,9 @@ export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clear
   const length = new Float64Array(n)
   const weight = new Float64Array(n)
 
-  for (let mu = largest; mu > 1e-6; mu *= 0.25) {
+  // How far it stays from a wall adds to what the smoothing leaves, so that goes on for longer.
+  const finest = walled ? 1e-8 : 1e-6
+  for (let mu = largest; mu > finest; mu *= 0.25) {
     for (let step = 0; step < 25; step++) {
       let worst = -Infinity
       for (let i = 0; i < n; i++) {
@@ -118,6 +127,14 @@ export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clear
       h01 -= (g0 * g1) / mu
       h02 -= (g0 * g2) / mu
       h12 -= (g1 * g2) / mu
+      if (walled) {
+        const near = 2 / (reach * reach - x * x - y * y)
+        g0 += mu * near * x
+        g1 += mu * near * y
+        h00 += mu * near * (1 + near * x * x)
+        h01 += mu * near * near * x * y
+        h11 += mu * near * (1 + near * y * y)
+      }
 
       // Cholesky solve of the symmetric 3 × 3 system.
       const l00 = Math.sqrt(h00)
@@ -153,6 +170,13 @@ export function bestFit(points: readonly Vec2[], offsets: readonly Vec2[], clear
       const value = exact(x, y, q)
       if (value < best.value) best = { value, x, y, q }
     }
+  }
+  // Right against the wall is as far as it goes, and the steps stop a hair short of that.
+  const far = Math.hypot(best.x, best.y)
+  if (walled && far > 0) {
+    const [atX, atY] = [(best.x * reach) / far, (best.y * reach) / far]
+    const value = exact(atX, atY, best.q)
+    if (value < best.value) best = { value, x: atX, y: atY, q: best.q }
   }
   return { value: best.value, x: best.x, y: best.y, rotation: best.q / radius }
 }

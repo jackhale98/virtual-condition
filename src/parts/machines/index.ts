@@ -20,4 +20,5 @@ export { elevatorKit } from './elevator'
 export { engineKit } from './engine'
 export { feedPumpKit } from './feed-pump'
 export { reactorKit } from './reactor'
+export { reactorVesselKit, type VesselFit, vesselScale } from './reactor-vessel'
 export type { Kit }

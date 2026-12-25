@@ -1,0 +1,24 @@
+id: going-on-in-steps
+title: Going on in steps
+order: 26
+symbol: { text: "1 2" }
+short: What can still move at each step, and what can’t any more
+says: >-
+  Some parts go on in one order only, such as a cover that comes down over its studs and then goes into a bore. Each step
+  has limits of its own. While the cover hangs free, it can move over to wherever the studs are. Once something centers
+  it, it can’t.
+example:
+  lowered: { thread: M20×2.5-6H, stands: 90, opening: 21, outside: 1.6, lip: 12 }
+  callout: { count: 8, position: { value: 0.3, projected: 90, datums: [A, D, C] } }
+  slide: head
+  try: Slide the cover down. The studs are measured from the outside, D, and that is not in line with the bore. What changes once the lip is in?
+use:
+  - Go through the steps one by one. Ask at each what touches first, and what can still move.
+  - Measure a pattern from whatever centers the other part in the end. That leaves nothing in between that can be off.
+  - Long studs meet the other part with their tips. Hold them up there, with a projected zone that is as high as they are.
+mixed_up:
+  - with: The order of the datums
+    but: Those letters say how a part is held while it is measured. The steps say how it is put on.
+  - with: Fitting once it is on
+    but: A part that fits in its place may still not get there. The worst moment can be halfway.
+see: [projected-zone, fixed-fastener]

@@ -2,7 +2,7 @@ import { controlsOn, findFeature, isRunout } from '../../model/lookup'
 import { measuredFrom } from '../../model/measured'
 import { axesOf, behindOf, sidesOf } from '../../model/sides'
 import type { Control, Part } from '../../model/types'
-import { bossPlate, curvedPlate, footed, frame, gearHousing, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
+import { bossPlate, curvedPlate, flange, footed, frame, gearHousing, housing, located, locatedFrom, plate, rod, seal, shaft, spacer, spigot, tappedPlate } from '../examples'
 import { type Able, type Rule, unconfirmed } from '../types'
 
 const threaded = (options: Parameters<typeof frame>[1] = {}) => frame('position', { datums: ['A', 'B', 'C'].map((letter) => ({ letter })), ...options })
@@ -34,7 +34,7 @@ function canJudge(part: Part, control: Control, { anyOrder = false, anySide = fa
       return characteristic === 'flatness' || characteristic === 'perpendicularity'
     case 'cylinders':
       // On a thread, a modifier would be about its pitch diameter.
-      if (tapped) return characteristic === 'position' && target.attach === 'size' && !segment.modifier && plain && seated
+      if (tapped) return characteristic === 'position' && target.attach === 'size' && !segment.modifier && plain && (seated || measuredFrom(part, feature.id, segment)?.how === 'square')
       if (characteristic === 'straightness') {
         // On its own a rod or a pin. With a frame that also holds it square, the two would have to be taken together.
         return feature.centers.length === 1 && feature.material === 'external' && letters.length === 0
@@ -62,7 +62,7 @@ export const judgedYet: Rule = {
   clause: unconfirmed,
   find: (part, able) => part.controls.filter((c) => !canJudge(part, c, able)).map((c) => ({ control: c.id })),
   examples: {
-    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), gearHousing([locatedFrom('A', 'D', 'B')]), gearHousing([locatedFrom('D', 'A', 'B')]), spigot([locatedFrom('A')]), footed([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })])],
+    valid: [plate([located, frame('perpendicularity', { value: 0.05 })]), housing([locatedFrom('A', 'B', 'C')]), gearHousing([locatedFrom('A', 'D', 'B')]), gearHousing([locatedFrom('D', 'A', 'B')]), spigot([locatedFrom('A')]), footed([locatedFrom('A')]), rod([frame('straightness', { datums: [] })]), spacer([frame('parallelism')]), tappedPlate([threaded()]), tappedPlate([threaded({ projected: 12 })]), flange([threaded({ projected: 40 })]), flange([frame('position', { datums: ['A', 'D', 'C'].map((letter) => ({ letter })) })])],
     invalid: [
       seal([frame('flatness', { attach: 'size', modifier: 'L', datums: [] })]),
       bossPlate([frame('perpendicularity'), frame('straightness', { attach: 'size', diameter: true, datums: [] })]),
@@ -72,6 +72,7 @@ export const judgedYet: Rule = {
       gearHousing([locatedFrom('A', 'B', 'D')]),
       tappedPlate([threaded({ modifier: 'M' })]),
       tappedPlate([threaded(), frame('perpendicularity')]),
+      flange([frame('position', { datums: ['D', 'A', 'C'].map((letter) => ({ letter })) })]),
       spigot([frame('position', { datums: [{ letter: 'A', boundary: 'L' }] })]),
       footed([locatedFrom('A')], [frame('profile-of-a-surface', { feature: 'foot', datums: [{ letter: 'A', boundary: 'M' }] })]),
       footed([locatedFrom('A')], [frame('profile-of-a-surface', { feature: 'foot', datums: [{ letter: 'B' }] })]),

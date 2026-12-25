@@ -32,8 +32,8 @@ function Entry<T>({ label, value, show, read, onChange, className = '', empty, n
 
 type Common = { label: string; className?: string }
 
-export const MmEntry = ({ value, onChange, ...rest }: Common & { value: number; onChange: (value: number) => void }) =>
-  <Entry value={value} show={formatMm} read={readMm} onChange={onChange} {...rest} />
+export const MmEntry = ({ value, onChange, most, ...rest }: Common & { value: number; onChange: (value: number) => void; /** The largest value that makes sense here. */ most?: number }) =>
+  <Entry value={value} show={formatMm} read={(text) => readMm(text, most)} onChange={onChange} {...rest} />
 
 export const CountEntry = ({ value, onChange, ...rest }: Common & { value: number | undefined; onChange: (value: number | undefined) => void }) =>
   <Entry value={value} show={(n) => (n === undefined ? '' : `${n}X`)} read={readCount} onChange={onChange} empty="–" {...rest} />

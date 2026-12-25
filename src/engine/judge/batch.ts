@@ -26,7 +26,7 @@ export function makeBatch(spec: BatchSpec, feature: Feature): FeatureState[] {
       return {
         kind: 'cylinders',
         cylinders: feature.centers.map(() => drilled(from, size, spec.locationSpread, spec.tiltSpread)),
-        ...(after && first && { others: { [after.feature]: first } }),
+        ...(((after && first) ?? spec.beside) && { others: { ...(after && first && { [after.feature]: first }), ...(spec.beside && { [spec.beside.feature]: drilled([0, 0], between(spec.beside.size), spec.beside.locationSpread, 0) }) } }),
         ...(spec.side && { sides: { [spec.side.feature]: bell(random) * spec.side.spread } }),
       }
     }

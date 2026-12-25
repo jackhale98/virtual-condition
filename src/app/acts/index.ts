@@ -7,6 +7,7 @@ import { boreAct } from './bore'
 import { builtAct } from './built'
 import { edgeAct } from './edge'
 import { holesAct } from './holes'
+import { lowerAct } from './lower'
 import { mountAct } from './mount'
 import { plugAct } from './plug'
 import { railAct } from './rail'
@@ -26,6 +27,7 @@ export function actFor(puzzle: Puzzle): Act {
   if (puzzle.problem.requirements.some((r) => r.type === 'lines-up')) return mountAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'aims-at')) return aimAct(puzzle)
   if (puzzle.problem.requirements.some((r) => r.type === 'leaves-room')) return rowAct(puzzle)
+  if (puzzle.problem.requirements.some((r) => r.type === 'seats-in')) return lowerAct(puzzle)
   if (railOf(reference)) return railAct(puzzle)
   if (steppedOf(reference)) return rotorAct(puzzle)
   if (isBuilt(reference) && kind === 'cylinders') return builtAct(puzzle)

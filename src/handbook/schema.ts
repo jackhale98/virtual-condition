@@ -112,6 +112,15 @@ const rowExample = z.strictObject({
   slide: z.literal('size'),
   try: sentence,
 })
+/** A live flange with studs in it, and the outline of a cover that comes down over them. The rule lowers the cover, until its lip is in the bore. */
+const loweredExample = z.strictObject({
+  /** The studs stand this far out, and every hole in the cover leaves this much open. `outside` is how well the outside is placed from the bore, and `lip` how high the lip is. */
+  lowered: z.strictObject({ thread: z.string().regex(THREAD), stands: z.number().positive(), opening: z.number().positive(), outside: z.number().positive(), lip: z.number().positive() }),
+  callout: answer,
+  slide: z.literal('head'),
+  try: sentence,
+})
+export type LoweredExample = z.output<typeof loweredExample>
 export type RowExample = z.output<typeof rowExample>
 export type HalvesExample = z.output<typeof halvesExample>
 export type OrderExample = z.output<typeof orderExample>
@@ -138,7 +147,7 @@ export const page = z.strictObject({
   /** One line for the list of pages. */
   short: z.string().min(1).max(70),
   says: z.string().min(1).max(420),
-  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample]),
+  example: z.union([holesExample, edgeExample, pinExample, shaftExample, boreExample, plugExample, slabExample, screwExample, boresExample, orderExample, halvesExample, rowExample, loweredExample]),
   use: z.array(sentence).min(1).max(4),
   mixed_up: z.array(z.strictObject({ with: z.string().min(1).max(40), but: sentence })).min(1).max(3),
   see: z.array(z.string()).default([]),

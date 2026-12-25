@@ -13,24 +13,35 @@ const single = (part: Part, id: string): CylinderPattern | undefined => {
   return feature?.kind === 'cylinders' && feature.centers.length === 1 ? feature : undefined
 }
 
-/** Another hole that is a datum of this one, somewhere else on the part. */
+/** Another hole or round outside that is a datum of this one, somewhere else on the part. A pattern can be all around it. */
 function otherHole(part: Part, featureId: string, letter: string): CylinderPattern | undefined {
   const datum = part.datumFeatures.find((d) => d.letter === letter && d.attach === 'size')
-  const [own, other] = [single(part, featureId), datum && !part.seating.includes(letter) ? single(part, datum.feature) : undefined]
-  if (!own || !other || own === other) return undefined
+  const own = findFeature(part, featureId)
+  const other = datum && !part.seating.includes(letter) ? single(part, datum.feature) : undefined
+  if (own?.kind !== 'cylinders' || !other || own === other) return undefined
+  if (own.centers.length > 1) return other
   return own.centers.join() === other.centers.join() ? undefined : other
 }
 
+/** `clock` is where the hole is that says which way round a pattern goes, seen from the middle of what it is measured from. */
+export type From = { how: Measured; by?: string; clock?: Vec2 }
+
 /** Nothing if the game does not know yet what the datums in this order would do. `by` is the hole it is measured from. */
-export function measuredFrom(part: Part, featureId: string, segment: Segment): { how: Measured; by?: string } | undefined {
+export function measuredFrom(part: Part, featureId: string, segment: Segment): From | undefined {
   const letters = segment.datums.map((d) => d.letter)
   if (letters.join() === part.seating.slice(0, letters.length).join()) return { how: 'apart' }
   const [first = '', second = '', ...rest] = letters
   const seats = (...some: string[]) => some.every((l) => part.seating.includes(l)) && new Set(some).size === some.length
   const leading = otherHole(part, featureId, first)
-  if (leading) return seats(...(second ? [second, ...rest] : [])) ? { how: 'along', by: leading.id } : undefined
+  const pattern = single(part, featureId) === undefined
+  if (leading) return pattern ? undefined : seats(...(second ? [second, ...rest] : [])) ? { how: 'along', by: leading.id } : undefined
   const following = otherHole(part, featureId, second)
-  return first === part.seating[0] && following && rest.length < 2 && seats(...rest) && !rest.includes(first) ? { how: 'square', by: following.id } : undefined
+  if (first !== part.seating[0] || !following || rest.length >= 2 || !seats(...rest) || rest.includes(first)) return undefined
+  if (!pattern) return { how: 'square', by: following.id }
+  // Around one axis, a pattern still needs something to say which way round it goes.
+  const other = part.datumFeatures.find((d) => d.letter === rest[0] && d.attach === 'size')
+  const [clock, middle] = [other && single(part, other.feature)?.centers[0], following.centers[0]]
+  return clock && middle && (clock[0] !== middle[0] || clock[1] !== middle[1]) ? { how: 'square', by: following.id, clock: [clock[0] - middle[0], clock[1] - middle[1]] } : undefined
 }
 
 /**
@@ -41,4 +52,14 @@ export function zoneShift(how: Measured, { ends: [a, b] }: CylinderState): reado
   if (how === 'along') return [a, b]
   const middle: Vec2 = how === 'apart' ? [0, 0] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   return [middle, middle]
+}
+
+/**
+ * The same for one member of a pattern. The line from the middle of the datum to the hole that says which way round it goes
+ * turns as the datum moves off to the side, and the pattern turns with it.
+ */
+export function patternShift({ clock }: From, [a, b]: readonly [Vec2, Vec2], [x, y]: Vec2): readonly [Vec2, Vec2] {
+  if (!clock) return [a, b]
+  const turned = ([dx, dy]: Vec2): Vec2 => { const turn = (dx * clock[1] - dy * clock[0]) / (clock[0] ** 2 + clock[1] ** 2); return [dx - turn * y, dy + turn * x] }
+  return [turned(a), turned(b)]
 }

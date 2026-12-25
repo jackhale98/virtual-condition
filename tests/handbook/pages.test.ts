@@ -5,7 +5,7 @@ import { checkDrawing } from '../../src/engine'
 import { pages, RULE_PAGES } from '../../src/app/handbook'
 import { entries } from '../../src/app/puzzles'
 import { rules } from '../../src/engine'
-import { boredPart, edgePlate, exampleOn, holesPlate, loadPage, roundPart, tappedPart, turnedShaft } from '../../src/handbook/load'
+import { boredPart, edgePlate, exampleOn, holesPlate, loadPage, loweredParts, roundPart, tappedPart, turnedShaft } from '../../src/handbook/load'
 import { topicsOf } from '../../src/puzzle/load'
 
 const root = join(import.meta.dirname, '../../handbook')
@@ -30,6 +30,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
     else if ('round' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(roundPart(example, { modifier }).part)).toEqual([])
     else if ('screws' in example) for (const projected of [4, example.screws.through + 4]) expect(checkDrawing(tappedPart(example, { projected }))).toEqual([])
     else if ('holes' in example && example.modifiers) for (const modifier of ['M', 'L', undefined] as const) expect(checkDrawing(holesPlate(example, { modifier }))).toEqual([])
+    else if ('lowered' in example) expect(checkDrawing(loweredParts(example).cover)).toEqual([])
   })
 
   it('only points to pages that exist, and not to itself', () => {
@@ -48,6 +49,7 @@ describe.each(all.map((p) => [p.folder, p] as const))('handbook page %s', (folde
       if ('round' in page.example) expect(sizes).not.toContain(page.example.round.size.max)
       if ('bores' in page.example) expect(sizes).not.toContain(page.example.bores.size.min)
       if ('screws' in page.example) expect(puzzle.problem.parts.flatMap((p) => p.features.map((f) => ('thread' in f ? f.thread : undefined)))).not.toContain(page.example.screws.thread)
+      if ('lowered' in page.example) expect([page.example.lowered.stands, page.example.callout.position?.projected]).not.toContain(theirs.position?.projected)
       if ('row' in page.example) expect([...sizes, ...puzzle.problem.requirements.flatMap((r) => (r.type === 'leaves-room' ? r.links.map((l) => l.times) : []))]).not.toEqual(expect.arrayContaining([page.example.row.count]))
       if ('holes' in page.example) expect(sizes).not.toContain(page.example.holes.size.min)
     }

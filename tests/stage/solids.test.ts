@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../src/engine'
-import { bow, curvedPlate, pin, plate, type Solid } from '../../src/stage/solids'
+import { bow, curvedPlate, lathe, pin, plate, slab, type Solid, together } from '../../src/stage/solids'
 import { volume } from './volume'
 
 const square: Vec2[] = [[-60, -60], [60, -60], [60, 60], [-60, 60]]
@@ -65,11 +65,47 @@ describe('solid shapes', () => {
     expect(volume(solid)).toBeCloseTo(10 * (7200 - segment), -1)
   })
 
+  // Whatever overlaps is shown on the cut face, so a tinted shape needs a wall there too.
+  it('closes a tinted shape where it is cut', () => {
+    const half = slab(square, 2, 10, { through: [0, 0], toward: [0, -1] })
+    if (!half) throw new Error('Nothing left')
+    expect(volume({ body: half })).toBeCloseTo(10 * 7200, 2)
+    expect(slab(square, 2, 10, { through: [0, 61], toward: [0, -1] })).toBeUndefined()
+  })
+
   it('halves a pin on the cut, keeps one behind it and removes one in front', () => {
     const cut = { through: [0, 0] as Vec2, toward: [1, 0] as Vec2 }
     const at = (x: number) => pin([x, 0], 5, 0, 10, cut)
     expect(volume(at(0) as Solid)).toBeCloseTo(5 * disc(5), 3)
     expect(volume(at(-20) as Solid)).toBeCloseTo(10 * disc(5), 3)
     expect(at(20)).toBeUndefined()
+  })
+})
+
+describe('what is turned about an upright axis', () => {
+  // A tube with a wall from 8 to 10, 20 high, and a ball of 10 on the axis.
+  const tube: Vec2[] = [[8, 0], [10, 0], [10, 20], [8, 20]]
+  const ball: Vec2[] = Array.from({ length: 49 }, (_, i) => { const a = ((i / 48) * 180 - 90) * (Math.PI / 180); return [10 * Math.max(0, Math.cos(a)), 10 * Math.sin(a)] })
+  const cut = { through: [30, 0] as Vec2, toward: [0, -1] as Vec2 }
+  const area = (s: Solid) => { const p = s.section?.getAttribute('position'); let sum = 0; for (let i = 0; p && i < p.count; i += 3) sum += Math.abs((p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)) - (p.getX(i + 2) - p.getX(i)) * (p.getZ(i + 1) - p.getZ(i))) / 2; return sum }
+
+  it('is closed, hollow or not', () => {
+    expect(volume(lathe(tube, [30, 0]))).toBeCloseTo(20 * (disc(10) - disc(8)), 2)
+    expect(volume(lathe(ball, [0, 0])) / ((4 / 3) * Math.PI * 1000)).toBeCloseTo(1, 2)
+  })
+
+  it('shows both walls where it is cut open, and nothing of the nearer half', () => {
+    const half = lathe(tube, [30, 0], cut, 0.1)
+    expect(area(half)).toBeCloseTo(2 * 2 * 20, 4)
+    const at = half.body.getAttribute('position')
+    for (let i = 0; i < at.count; i++) expect(at.getY(i)).toBeGreaterThanOrEqual(-1e-4)
+    // The face lies a hair further back than the cut.
+    expect(half.section?.getAttribute('position').getY(0)).toBeCloseTo(0.1, 5)
+  })
+
+  it('takes several solids for one', () => {
+    const both = together([lathe(tube, [30, 0], cut), lathe(ball, [30, 0], cut)])
+    expect(area(both)).toBeCloseTo(80 + area(lathe(ball, [30, 0], cut)), 4)
+    expect(together([lathe(tube, [0, 0])]).section).toBeUndefined()
   })
 })

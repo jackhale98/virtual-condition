@@ -41,6 +41,10 @@ export type ReleaseStep =
   | { kind: 'lay' }
   /** Screws go through it into the worst legal threads, the way those point. `off` is how far from true position they are where they come out on top. */
   | { kind: 'screws'; off: number; margin: number }
+  /** Studs go into the worst legal threads and stand where those point. */
+  | { kind: 'studs' }
+  /** The worst legal head comes down over them, until its lip is about to go in or it hangs on their tips. Then the lip goes in, or stands on the rim. */
+  | ({ kind: 'lower' | 'seat-in' } & LowerResult)
   /** The worst legal parts go together. `loose` when they are the loosest pair, not the tightest. */
   | { kind: 'assemble'; loose?: boolean }
   /** The worst legal parts meet. `overlap` is on diameter. */
@@ -92,6 +96,8 @@ export type ReleaseStep =
   /** Parts that were turned down before are measured again: how many of them this drawing takes back, and how many really work. */
   | { kind: 'sort'; back: number; fine: number; of: number }
 
+/** `off` is how far a stud is from true position at its tip. `stops` is how high above its seat the head stays, if it does. */
+export type LowerResult = { off: number; stops?: number; margin: number }
 /** `room` is what is left over in the row. Less than nothing means that they overlap by that much. */
 export type RoomResult = { why: 'tight' | 'loose'; room: number; from: number; to: number; margin: number }
 export type StepResult = { step: number; allowed: StepLimit; margin: number }
@@ -132,6 +138,15 @@ export function releaseSteps(drawing: Part, featureId: string, verdict: Verdict)
     case 'screws-through': return [
       { kind: 'lay' }, { kind: 'screws', off: Math.max(...worst.pins.map((p) => Math.hypot(...p.ends[0]))), margin }, { kind: 'section', margin, contacts: worst.contacts }, ...scrap,
     ]
+    case 'lowers-over':
+    case 'seats-in': {
+      const jams = outcome === 'jams'
+      const off = Math.max(...worst.studs.map((s) => Math.hypot(...s.ends[0])))
+      // The first step works in every assembly that gets to the second.
+      const [over, seated] = ['lowers-over', 'seats-in'].map((type) => verdict.needs?.find((n) => n.worst.type === type)?.margin)
+      const down = (kind: 'lower' | 'seat-in', at: 'lowers-over' | 'seats-in', own: number | undefined): ReleaseStep[] => (own === undefined ? [] : [{ kind, off, margin: own, ...(jams && worst.type === at && { stops: worst.at }) }])
+      return [{ kind: 'studs' }, ...down('lower', 'lowers-over', over), ...down('seat-in', 'seats-in', seated), ...(jams ? [] : [{ kind: 'work' as const, margin }]), { kind: 'section', margin, contacts: worst.contacts }, ...scrap]
+    }
     // A pin by itself is held by the hole it goes into, so there is nothing for it to come to rest on first.
     case 'max-clearance': return [...(pattern(drawing, featureId) ? seats(drawing).slice(0, 1) : []), { kind: 'assemble', loose: true }, ...twice('play', { clearance: worst.clearance, limit: worst.limit, margin }), ...scrap]
     case 'max-offset': return [...seats(drawing), ...twice('offset', { offset: worst.limit - margin, limit: worst.limit, margin }), ...scrap]

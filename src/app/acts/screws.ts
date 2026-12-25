@@ -24,7 +24,7 @@ export function screwPlan(part: Part, feature: string, over: Part | undefined): 
   }
   const hole = round(over)
   const frame = over && hole && over.controls.find((c) => c.target.feature === hole.id && c.characteristic === 'position')
-  const depth = threadDepth(part)
+  const depth = threadDepth(part, feature)
   const body: ScrewBody = { size, centers: requireFeature(part, feature, 'cylinders').centers, thickness: (part.thickness.min + part.thickness.max) / 2, depth, cover: over?.thickness?.max ?? 12 }
   return { feature, body, letters, cover: over?.id ?? 'cover', ...(hole && { hole: hole.size, ...(frame && { opening: featureBounds(hole, firstSegment(frame)).inner.diameter }) }) }
 }

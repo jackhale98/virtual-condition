@@ -1,7 +1,7 @@
 import { type Edge, firstSegment, type Part, patternHold, requireFeature, zoneDiameter, controlsOn } from '../../engine'
 import { formatMm } from '../../drawing/format'
-import { boredPart, edgePlate, flatPart, holesPlate, roundPart, rowBlock, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
-import type { BoreExample, BoresExample, EdgeExample, HalvesExample, HolesExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
+import { boredPart, edgePlate, flatPart, holesPlate, loweredParts, roundPart, rowBlock, splitHalf, tappedPart, turnedShaft, pushedPlate, twoBores } from '../../handbook/load'
+import type { BoreExample, BoresExample, EdgeExample, HalvesExample, HolesExample, LoweredExample, OrderExample, Page, PinExample, PlugExample, RowExample, ScrewExample, ShaftExample, SlabExample } from '../../handbook/schema'
 import { loosePin } from '../../parts/pins'
 import { CRADLE } from '../../parts/halves'
 import { edgeMiddle, edgeZone } from '../../stage/edge-example'
@@ -18,6 +18,9 @@ import { builtExampleWords } from './built-words'
 import { edgeSliders, lettersOn, usualEdge } from './edge'
 import { edgeNotes } from './edge-words'
 import { boltedWords, exampleWords } from './holes-words'
+import { lowerPlan, lowerShapeFor, lowerSliders, usualLower } from './lower'
+import { readLower } from './lower-live'
+import { lowerExampleWords } from './lower-words'
 import { pushedPlan } from './mount'
 import { seatsOf, usualMount } from './mount-live'
 import { orderWords } from './mount-words'
@@ -49,7 +52,7 @@ export type Example = {
 }
 
 /** The live example on a page of the handbook, played by the same acts as the puzzles. */
-export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : holesOn(example))
+export const exampleFor = ({ example }: Page): Example => ('pin' in example ? pinOn(example) : 'bore' in example ? boreOn(example) : 'bores' in example ? boresOn(example) : 'row' in example ? rowOn(example) : 'pushed' in example ? orderOn(example) : 'halves' in example ? halvesOn(example) : 'round' in example ? plugOn(example) : 'edge' in example ? edgeOn(example) : 'shaft' in example ? shaftOn(example) : 'flat' in example ? slabOn(example) : 'screws' in example ? screwsOn(example) : 'lowered' in example ? loweredOn(example) : holesOn(example))
 
 function pinOn({ pin: { size } }: PinExample): Example {
   const part = loosePin(size)
@@ -262,6 +265,25 @@ function screwsOn(example: ScrewExample): Example {
           spoken: `${readout} millimetres`, readout: slide === 'value' ? `⌀${readout}` : readout,
         },
         scene: { kind: 'screws', plan, shape, mode: 'live', part, feature: 'threads', made: { ...usualScrews(part, 'threads'), lean: 1 }, view: 'screws', alone: true },
+      }
+    },
+  }
+}
+
+function loweredOn(example: LoweredExample): Example {
+  const { flange, cover, studs } = loweredParts(example)
+  const plan = lowerPlan(flange, 'threads', cover, studs)
+  const shape = lowerShapeFor(flange, plan)
+  const usual = { ...usualLower(flange, plan), out: 1 }
+  return {
+    feature: 'threads', modifiers: false, start: { value: Math.round(studs.stands.max / 2), modifier: undefined },
+    show(head) {
+      const made = { ...usual, head }
+      const [slider] = lowerSliders('lowering', flange, made, plan, false)
+      return {
+        part: flange, words: lowerExampleWords(example.lowered.outside / 2, head, readLower(flange, 'threads', made, 'lowering', plan, shape, 0), plan),
+        slider: { kind: 'part', ...(slider as Slider), label: 'Cover, on its way down' },
+        scene: { kind: 'lower', plan, shape, mode: 'live', part: flange, feature: 'threads', made, view: 'lowering' },
       }
     },
   }

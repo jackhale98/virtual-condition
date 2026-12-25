@@ -36,6 +36,8 @@ export type BoreHold = {
   zone: 'round' | 'one-way' | 'no'
   /** The ways the hole can still slide, because no datum in the frame stops it. */
   free: Freedom[]
+  /** Whether a pattern of them can still turn as a whole. Around a bore, it takes one more datum to stop that. */
+  turns: boolean
   /** Whether a frame holds the axis square to the face, or along the axis it is measured from. */
   square: boolean
 }
@@ -44,7 +46,7 @@ export function boreHold(part: Part, featureId: string): BoreHold {
   const { located, square } = patternHold(part, featureId)
   const positions = controlsOn(part, featureId).filter((c) => c.target.attach === 'size' && c.characteristic === 'position').flatMap((c) => c.segments)
   const stopped = stoppedBy(part, positions.flatMap(datumLetters))
-  return { zone: located, free: (['x', 'y'] as const).filter((f) => !stopped.has(f)), square: square !== 'no' }
+  return { zone: located, free: (['x', 'y'] as const).filter((f) => !stopped.has(f)), turns: !stopped.has('w'), square: square !== 'no' }
 }
 
 /**

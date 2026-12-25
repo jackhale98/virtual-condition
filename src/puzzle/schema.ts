@@ -80,6 +80,21 @@ const part = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('plate-against-stops'), layout: stopped, holes: pattern }),
   /** Four holes tapped right through such a plate, called `threads`. Screws go into them. */
   z.strictObject({ use: z.literal('plate-with-threads'), layout: stopped, threads: z.strictObject({ thread: z.string().regex(THREAD, 'A thread and its class, such as M8×1.25-6H'), count: count.optional(), controls: controls.optional() }) }),
+  /**
+   * A round flange on its face, datum A, with holes on a circle. A bore or a lip in the middle is datum B, and a small hole
+   * in line with the first of them, which says which way round it goes, is C. See `src/parts/flanges.ts`. Its pattern is
+   * `threads`, which do not go through, or `holes`, which do. `behind` is only drawn, and `profile` is for every surface without a frame of its own.
+   */
+  z.strictObject({
+    use: z.literal('round-flange'), thickness: range, profile: z.number().positive(),
+    outside: z.strictObject({ size: range, position: z.number().positive(), datum: z.string().regex(/^[D-H]$/, 'A letter after C').optional() }),
+    middle: z.union([z.strictObject({ bore: range, square: z.number().positive() }), z.strictObject({ lip: range, high: range, square: z.number().positive() })]),
+    index: z.strictObject({ on: z.number().positive(), size: range, deep: range, position: z.number().positive() }),
+    circle: z.strictObject({ on: z.number().positive(), places: z.number().int().min(3).max(24) }),
+    threads: z.strictObject({ thread: z.string().regex(THREAD, 'A thread and its class, such as M8×1.25-6H'), deep: range, count: count.optional(), controls: controls.optional() }).optional(),
+    holes: pattern.optional(),
+    behind: z.strictObject({ kind: z.enum(['shell', 'dome']), across: z.number().positive(), inside: z.number().positive().optional() }),
+  }).refine((f) => Boolean(f.threads) !== Boolean(f.holes), 'A flange has either threads or holes'),
   z.strictObject({ use: z.literal('housing-with-bore'), layout: housing.default({ size: [90, 70], at: [50, 40] }), bore: pattern.omit({ count: true }) }),
   /** The layout has usual values in `src/parts/bores.ts`: how far the boss stands out, how wide the flange is, and its thickness. */
   z.strictObject({ use: z.literal('boss-with-bore'), layout: z.strictObject({ height: range, flange: range, thickness: range }).optional(), boss: z.strictObject({ size: range }), bore: pattern.omit({ count: true }) }),
@@ -137,6 +152,7 @@ const part = z.discriminatedUnion('use', [
 
 const pair = z.tuple([z.string(), z.string()])
 const limit = z.number().positive()
+const over = z.strictObject({ parts: pair, studs: z.strictObject({ size: limit, stands: range }) })
 const reaches = z.strictObject({ part: z.string(), from: z.string(), to: z.string(), times: count.default(1) })
 /** What the part works in, with a sheet of its own. What it needs is in `must_hold`. */
 const machine = z.discriminatedUnion('use', [
@@ -162,6 +178,8 @@ const machine = z.discriminatedUnion('use', [
   z.strictObject({ use: z.literal('cordless-drill') }),
   /** For `leaves_room` with a `built` base that has two bores, two `built` end plates and any number of `built` cells. `cells_vary` is how much their thickness differs as they come off the line. */
   z.strictObject({ use: z.literal('battery-module'), cells_vary: z.number().positive() }),
+  /** For `lowers_over` and `seats_in` with two `round-flange` parts: a vessel and its head, which hangs from a crane. */
+  z.strictObject({ use: z.literal('reactor-vessel') }),
 ])
 const requirement = z.union([
   /** Between the axes of two bores of one part, at either face. What it should be is on the drawing, and `limit` is how far off it may be. */
@@ -177,6 +195,13 @@ const requirement = z.union([
   z.strictObject({ bolts_through: z.strictObject({ parts: pair, bolt: limit }) }),
   /** The part with the tapped holes comes first, then the one that the screws go through. */
   z.strictObject({ screws_through: pair }),
+  /**
+   * Studs in the tapped holes of the first part, and the second comes down over them. `size` is the thickest a stud can be,
+   * and `stands` how far it can stand out. `seats_in` is the last of the way for the same two, once the lip of the
+   * second is in the bore of the first. The two go together, with `in_order`.
+   */
+  z.strictObject({ lowers_over: over }),
+  z.strictObject({ seats_in: over }),
   /** `opening` is the hole in another part, or a size it always has. That one has no drawing, so `called` says what it is. */
   z.strictObject({ passes_through: z.strictObject({ part: z.string(), feature: z.string(), opening: z.union([limit, z.string()]), called: z.string().regex(/^[a-z]+$/, 'One word, such as guide').optional() }) }),
   z.strictObject({ max_clearance: z.strictObject({ parts: pair, limit }) }),
@@ -210,8 +235,8 @@ const requirement = z.union([
 const sampling = { seed: z.number().int(), count: count.default(2000) }
 const spread = z.number().nonnegative()
 const batch = z.discriminatedUnion('kind', [
-  /** With `after`, another bore of the part is made first and this one from there. With `side`, so is a side that it could be measured from. */
-  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread, after: z.strictObject({ feature: z.string(), size: range, location_spread: spread, tilt_spread: spread }).optional(), side: z.strictObject({ feature: z.string(), spread }).optional() }),
+  /** With `after`, another bore of the part is made first and this one from there. With `side`, so is a side that it could be measured from. `beside` is another round feature that it could be measured from, which is made by itself. */
+  z.strictObject({ kind: z.literal('cylinders'), ...sampling, size: range, location_spread: spread, tilt_spread: spread, after: z.strictObject({ feature: z.string(), size: range, location_spread: spread, tilt_spread: spread }).optional(), beside: z.strictObject({ feature: z.string(), size: range, location_spread: spread }).optional(), side: z.strictObject({ feature: z.string(), spread }).optional() }),
   z.strictObject({ kind: z.literal('pin'), ...sampling, size: range, bend_spread: spread.default(0), lean_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('slab'), ...sampling, size: range, bend_spread: spread.default(0), tilt_spread: spread.default(0) }),
   z.strictObject({ kind: z.literal('edge'), ...sampling, offset_mean: z.number().default(0), offset_spread: spread, waviness: spread }),
@@ -249,6 +274,8 @@ const fileOf = <Player extends z.ZodType, Drawn extends z.ZodType, Batch extends
   parts: z.record(z.string(), part),
   player,
   must_hold: z.array(requirement).min(1),
+  /** Whether those are the steps of an assembly, one after the other. It then stops at the first one that fails, and the shop only reports that. */
+  in_order: z.boolean().optional(),
   machine: machine.optional(),
   batch: batches,
   solved_at: z.number().min(0).max(1).default(0.95),

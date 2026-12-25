@@ -92,6 +92,7 @@ export function Sheet({ own, parts = [], quotes = [], mate, machine, features, a
         </button>
       </div>
       <div className="page-view" id="sheet-view" role="tabpanel" aria-labelledby={`tab-${sheet}`} ref={box}>
+        {width > 200 && height > 0 && height <= 60 && <p className="undrawn low">No room for the drawing. Make it larger, with the button above.</p>}
         {width > 200 && height > 60 && <Guard watch={`${sheet} ${width} ${height}`} instead={() => <p className="undrawn">This drawing did not fit here. Try it larger, with the button above.</p>}><div className="page-zoom" style={paper.zoom !== 1 ? { transform: `scale(${paper.zoom})`, width: paper.width } : undefined}>{shown === 'own'
           ? <PartDrawing part={own} width={paper.width} height={paper.height} own={features} active={active} placing={placing} selected={selected} sizable={sizable} framed={framed} onAttach={onAttach} {...(onSelect && { onSelect })} onLook={onLook} rings={rings} />
           : shown === 'mate' && mate ? <PartDrawing part={mate} width={paper.width} height={paper.height} />

@@ -11,6 +11,7 @@ import { edgeDirector } from './acts/edge-bench'
 import { exampleFor } from './acts/example'
 import { holesDirector } from './acts/holes-bench'
 import { pinDirector } from './acts/pin-bench'
+import { lowerDirector } from './acts/lower-bench'
 import { mountDirector } from './acts/mount-bench'
 import { plugDirector } from './acts/plug-bench'
 import { railDirector } from './acts/rail-bench'
@@ -53,6 +54,7 @@ export default function BookExample({ page, calm }: { page: Page; calm: boolean 
         : scene.kind === 'edge' ? <Picture scene={scene} director={edgeDirector} calm={calm} />
         : scene.kind === 'bore' ? <Picture scene={scene} director={boreDirector} calm={calm} />
         : scene.kind === 'built' ? <Picture scene={scene} director={builtDirector} calm={calm} />
+        : scene.kind === 'lower' ? <Picture scene={scene} director={lowerDirector} calm={calm} />
         : scene.kind === 'mount' ? <Picture scene={scene} director={mountDirector} calm={calm} />
         : scene.kind === 'plug' ? <Picture scene={scene} director={plugDirector} calm={calm} />
         : scene.kind === 'rail' ? <Picture scene={scene} director={railDirector} calm={calm} />
@@ -105,7 +107,7 @@ function Picture<S extends Scene | PinScene, L>({ scene, director, calm }: { sce
       return
     }
     // An indicator stands on the shaft, so that needs more room above it. A rod or a boss by itself stands taller than a plate.
-    const [close, down] = scene.kind === 'shaft' ? [0.84, 5] : tall ? [1, -31] : [1, -13]
+    const [close, down] = scene.kind === 'shaft' ? [0.84, 5] : scene.kind === 'lower' ? [0.92, -6] : tall ? [1, -31] : [1, -13]
     const zoom = close * Math.min(width / 225, height / 130)
     const [w, h] = [zoom * 215, zoom * 188]
     stage.resize(width, height, { x: width * 0.37 - w / 2, y: height * 0.5 + down * zoom - h / 2, width: w, height: h })

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { formatLimits, formatMm, readCount, readMm } from '../../src/drawing/format'
+import { formatLimits, formatMm, HIGHEST, readCount, readMm } from '../../src/drawing/format'
 
 describe('metric style', () => {
   it.each([[0.2, '0.2'], [0, '0'], [10, '10'], [0.125, '0.125'], [0.1 + 0.2, '0.3'], [99.999, '99.999'], [-0.1, '-0.1']])('writes %d as %s', (value, text) => {
@@ -19,6 +19,11 @@ describe('typed values', () => {
 
   it.each([['', /type a value/i], ['abc', /number/i], ['-1', /0 to 99.999/], ['100', /0 to 99.999/], ['0.0005', /0.001/], ['1.2.3', /number/i]])('explains what is wrong with "%s"', (text, message) => {
     expect(readMm(text)).toEqual({ problem: expect.stringMatching(message) as string })
+  })
+
+  it('reads a height that is more than any tolerance', () => {
+    expect(readMm('240', HIGHEST)).toEqual({ value: 240 })
+    expect(readMm('1000', HIGHEST)).toEqual({ problem: expect.stringMatching(/0 to 999.999/) as string })
   })
 
   it('reads back every value it writes', async () => {

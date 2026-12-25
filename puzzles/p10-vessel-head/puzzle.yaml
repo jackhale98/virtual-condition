@@ -1,0 +1,78 @@
+id: p10-vessel-head
+title: Reactor vessel head
+standard: ASME-Y14.5-2018
+teaches: [projected-zone, going-on-in-steps, fixed-fastener, pattern-count, datum-reference-frame]
+brief: "A crane lowers the reactor's head over twelve studs and into its seat. Last time it got stuck. Place the threads so that every head comes all the way down."
+
+parts:
+  vessel:
+    use: round-flange
+    thickness: [199, 201]
+    profile: 4
+    # Nothing goes on the outside. But it is a datum on the drawing, and the one that is easiest to reach.
+    outside: { size: [999, 1001], position: 3, datum: D }
+    middle: { bore: [600, 600.2], square: 0.2 }
+    index: { on: 660, size: [20, 20.1], deep: [40, 42], position: 0.4 }
+    circle: { on: 820, places: 12 }
+    threads:
+      thread: M64×4-6H
+      deep: [120, 124]
+      # The count is left for the player to add.
+    behind: { kind: shell, across: 760 }
+  head:
+    use: round-flange
+    thickness: [158, 160]
+    profile: 4
+    outside: { size: [998, 1002], position: 4 }
+    middle: { lip: [599.2, 599.4], high: [28, 30], square: 0.2 }
+    index: { on: 660, size: [20, 20.1], deep: [40, 42], position: 0.4 }
+    circle: { on: 820, places: 12 }
+    holes:
+      size: [68, 68.6]
+      count: 12
+      controls: { position: { value: 2, modifier: M, datums: [A, B, C] } }
+    behind: { kind: dome, across: 640, inside: 520 }
+
+player:
+  part: vessel
+  feature: threads
+  tools: [position]
+
+# In this order. The head first has to come over the studs, and only then does its lip go into the bore.
+in_order: true
+must_hold:
+  - lowers_over: { parts: [vessel, head], studs: { size: 64, stands: [238, 240] } }
+  - seats_in: { parts: [vessel, head], studs: { size: 64, stands: [238, 240] } }
+machine: { use: reactor-vessel }
+
+# Simulated vessels used for the score. An assumption for the game, not real process data.
+# Spreads are one standard deviation, in mm, for each axis: where the middle of the thread is, and how far each end is off from that.
+# The outside of each is somewhere as well, for a drawing that measures from it.
+batch: { kind: cylinders, seed: 12, size: [64, 64], location_spread: 0.3, tilt_spread: 0.03, beside: { feature: outside, size: [999, 1001], location_spread: 0.4 } }
+
+reference: { count: 12, position: { value: 2, projected: 240, datums: [A, B, C] } }
+
+# margin is on diameter: how much smaller every hole in the head could be. Negative means that the head does not come down.
+expect:
+  # As high as the head is thick. But the tips of the studs go through it before any other part of them does.
+  - { answer: { count: 12, position: { value: 2, projected: 160, datums: [A, B, C] } }, outcome: jams, margin: -2 }
+  # Inside the metal, only as long as the thread.
+  - { answer: { count: 12, position: { value: 2, datums: [A, B, C] } }, outcome: jams, margin: -8 }
+  # The shortest that a stud can be is not enough.
+  - { answer: { count: 12, position: { value: 2, projected: 238, datums: [A, B, C] } }, outcome: jams }
+  # From the outside. While it hangs, the head can move over to where the studs are. Once its lip is in the bore, it can't.
+  - { answer: { count: 12, position: { value: 2, projected: 240, datums: [A, D, C] } }, outcome: jams, margin: -2.8 }
+  # The whole clearance, as if the studs were loose bolts.
+  - { answer: { count: 12, position: { value: 4, projected: 240, datums: [A, B, C] } }, outcome: jams, margin: -2 }
+  # Tight enough to make up for the lean, or for nothing at all. Both throw good vessels away.
+  - { answer: { count: 12, position: { value: 0.4, datums: [A, B, C] } }, outcome: wasteful, margin: 0 }
+  - { answer: { count: 12, position: { value: 1, projected: 240, datums: [A, B, C] } }, outcome: wasteful, margin: 1 }
+  - { answer: { position: { value: 2, projected: 240, datums: [A, B, C] } }, outcome: sent-back, rule: count-matches }
+  # Nothing says which way round the pattern goes.
+  - { answer: { count: 12, position: { value: 2, projected: 240, datums: [A, B] } }, outcome: sent-back, rule: uncontrolled }
+  - { answer: { count: 12, position: { value: 2, projected: 240, modifier: M, datums: [A, B, C] } }, outcome: sent-back, rule: judged-yet }
+
+hints:
+  - Go through it in the order in which it happens. What does the head meet first, and what does it meet last?
+  - A stud leans as its thread does. Where is it furthest off, and is that inside the head at some moment on the way down?
+  - While it hangs from the crane, the head can move over to wherever all the studs are. What stops it from doing that at the end?

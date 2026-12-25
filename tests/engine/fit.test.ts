@@ -5,7 +5,7 @@ import { createRandom } from '../../src/engine/judge/random'
 import type { Vec2 } from '../../src/engine/model/types'
 
 /** Slow, simple reference: three nested ternary searches. Valid because the objective is convex. */
-function bruteForce(points: Vec2[], offsets: Vec2[], clearances: number[]): number {
+function bruteForce(points: Vec2[], offsets: Vec2[], clearances: number[], slides = 0.4 * Math.SQRT2): number {
   const flat = points.map(([px, py], i) => {
     const [ex, ey] = offsets[i] as Vec2
     return { px, py, ex, ey, c: clearances[i] as number }
@@ -31,7 +31,8 @@ function bruteForce(points: Vec2[], offsets: Vec2[], clearances: number[]): numb
     }
     return f((lo + hi) / 2)
   }
-  return minimise((x) => minimise((y) => minimise((t) => objective(x, y, t), 0.02), 0.4), 0.4)
+  const wide = Math.min(0.4, slides)
+  return minimise((x) => minimise((y) => minimise((t) => objective(x, y, t), 0.02), Math.min(0.4, Math.sqrt(slides ** 2 - x ** 2))), wide)
 }
 
 const patterns: Record<string, Vec2[]> = {
@@ -57,6 +58,29 @@ describe('bestFit', () => {
       if (unmoved - value > 1e-3) hadToMove++
     }
     expect(hadToMove).toBeGreaterThan(20)
+  })
+
+  it.each(Object.entries(patterns))('never slides further than it can, and does as well as that allows: %s', (_name, points) => {
+    const random = createRandom(12)
+    let stopped = 0
+    for (let k = 0; k < 24; k++) {
+      const [ox, oy] = [(random() - 0.5) * 0.4, (random() - 0.5) * 0.4]
+      const offsets = points.map((): Vec2 => [ox + (random() - 0.5) * 0.2, oy + (random() - 0.5) * 0.2])
+      const clearances = points.map(() => random() * 0.1)
+      const slides = random() * 0.15
+      const { value, x, y } = bestFit(points, offsets, clearances, slides)
+      expect(Math.hypot(x, y)).toBeLessThanOrEqual(slides + 1e-9)
+      expect(Math.abs(value - bruteForce(points, offsets, clearances, slides))).toBeLessThan(1e-5)
+      if (value - bestFit(points, offsets, clearances).value > 1e-3) stopped++
+    }
+    expect(stopped).toBeGreaterThan(8)
+  })
+
+  it('stands still when it cannot slide at all, and with room to spare is not held', () => {
+    const [points, offsets] = [patterns['square of four'] as Vec2[], [[0.3, 0], [0.3, 0], [0.3, 0], [0.3, 0]] as Vec2[]]
+    expect(bestFit(points, offsets, [0, 0, 0, 0], 0).value).toBeCloseTo(0.3, 6)
+    expect(bestFit(points, offsets, [0, 0, 0, 0], 0.1).value).toBeCloseTo(0.2, 9)
+    expect(bestFit(points, offsets, [0, 0, 0, 0], 1).value).toBeLessThan(1e-5)
   })
 
   it('returns the movement that achieves the reported value', () => {

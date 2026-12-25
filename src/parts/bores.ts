@@ -35,7 +35,7 @@ export function plateAgainstStops({ id, rect: [w, h], thickness, statedCount, co
 /** Such as M8×1.25-6H: the size, the pitch, and the class of an internal thread. */
 export const THREAD = /^M(\d+(?:\.\d+)?)×\d+(?:\.\d+)?-\d[GH]$/
 /** The diameter of the screw that goes in. */
-function threadSize(thread: string): number {
+export function threadSize(thread: string): number {
   const size = THREAD.exec(thread)?.[1]
   if (!size) throw new Error(`"${thread}" is not a thread such as M8×1.25-6H`)
   return Number(size)

@@ -4,8 +4,9 @@ import type { BatchSpec, ChainLink, Characteristic, Control, CylinderPattern, Fe
 import { bossWithBore, housingWithBore, plateAgainstStops } from '../parts/bores'
 import { builtPart, cutAcross, layersOf, openingsOf, outlineOf } from '../parts/built'
 import { halfOf, moldedHalf } from '../parts/halves'
-import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, type Machine, moduleKit, reactorKit } from '../parts/machines'
+import { aileronKit, bucketKit, dieselKit, discBrakeKit, elevatorKit, engineKit, feedPumpKit, isKit, type Machine, moduleKit, reactorKit, reactorVesselKit } from '../parts/machines'
 import { roundCover, roundSpacer } from '../parts/discs'
+import { roundFlange, vesselOf } from '../parts/flanges'
 import { plateWithCurvedEdge, plateWithHoles, plateWithPins } from '../parts/plates'
 import { pressureRail, railOf } from '../parts/rails'
 import { plateWithBoss, roundRod } from '../parts/rods'
@@ -89,6 +90,14 @@ function buildPart(id: string, spec: PuzzleFile['parts'][string]): Part {
       const { thread, count = 1, controls = {} } = spec.threads
       return plateAgainstStops({ id, ...spec.layout, statedCount: count, controls: toControls(controls, 'threads') }, { thread })
     }
+    case 'round-flange': {
+      const { use: _, outside, circle, index, threads, holes, ...rest } = spec
+      const { count = 1, controls = {} } = threads ?? holes ?? {}
+      const feature = threads ? 'threads' : 'holes'
+      const cut = threads ? { thread: threads.thread, deep: threads.deep } : holes
+      if (!cut) throw new Error(`${id} has no holes`)
+      return roundFlange({ id, ...rest, outside, index, pattern: { id: feature, ...circle, statedCount: count, controls: toControls(controls, feature), ...('thread' in cut ? cut : { size: cut.size }) } })
+    }
     case 'plate-with-curved-edge':
       return plateWithCurvedEdge({ id, ...spec.layout, controls: toControls(spec.edge.controls ?? {}, 'edge') })
     case 'housing-with-bore':
@@ -147,6 +156,8 @@ function toRequirement(spec: PuzzleFile['must_hold'][number], parts: readonly Pa
   if ('assembles' in spec) return { type: 'assembles', parts: spec.assembles }
   if ('bolts_through' in spec) return { type: 'bolts-through', ...spec.bolts_through }
   if ('screws_through' in spec) return { type: 'screws-through', parts: spec.screws_through }
+  if ('lowers_over' in spec) return { type: 'lowers-over', ...spec.lowers_over }
+  if ('seats_in' in spec) return { type: 'seats-in', ...spec.seats_in }
   if ('passes_through' in spec) return { type: 'passes-through', part: spec.passes_through.part, feature: spec.passes_through.feature, opening: spec.passes_through.opening }
   if ('max_clearance' in spec) return { type: 'max-clearance', ...spec.max_clearance }
   if ('max_offset' in spec) return { type: 'max-offset', ...spec.max_offset }
@@ -165,7 +176,7 @@ function toBatch(spec: OneBatch): BatchSpec {
   switch (spec.kind) {
     case 'cylinders':
       return { kind: spec.kind, seed, count, size: spec.size, locationSpread: spec.location_spread, tiltSpread: spec.tilt_spread,
-        ...(spec.after && { after: { feature: spec.after.feature, size: spec.after.size, locationSpread: spec.after.location_spread, tiltSpread: spec.after.tilt_spread } }), ...(spec.side && { side: spec.side }) }
+        ...(spec.after && { after: { feature: spec.after.feature, size: spec.after.size, locationSpread: spec.after.location_spread, tiltSpread: spec.after.tilt_spread } }), ...(spec.beside && { beside: { feature: spec.beside.feature, size: spec.beside.size, locationSpread: spec.beside.location_spread } }), ...(spec.side && { side: spec.side }) }
     case 'pin':
       return { kind: spec.kind, seed, count, size: spec.size, bendSpread: spec.bend_spread, leanSpread: spec.lean_spread }
     case 'slab':
@@ -258,6 +269,13 @@ function toMachine(spec: MachineSpec, parts: readonly Part[], needs: PuzzleFile[
       const steps = (part && steppedOf(part)?.steps) ?? []
       if (!seal || !drum || steps.length !== 5 || steps[1]?.feature !== seal.feature || steps[3]?.feature !== drum.feature) throw new Error('A feed pump needs a stepped-shaft with a seat for a seal, a length for the impellers and a drum, and max_fim for one ring of the first and all of the last')
       return feedPumpKit({ shaft: steps, seal, drum })
+    }
+    case 'reactor-vessel': {
+      const [over, seat] = [needs.flatMap((r) => ('lowers_over' in r ? [r.lowers_over] : []))[0], needs.flatMap((r) => ('seats_in' in r ? [r.seats_in] : []))[0]]
+      const [vessel, head] = (over?.parts ?? []).map((id) => parts.find((p) => p.id === id))
+      const fit = over && vessel && head && vesselOf(vessel, head, over.studs)
+      if (!fit || JSON.stringify(over) !== JSON.stringify(seat)) throw new Error('The vessel of a reactor needs lowers_over and seats_in for the same two round flanges, one with a bore and one with a lip, and the same studs')
+      return reactorVesselKit(fit)
     }
     case 'cordless-drill': {
       const shut = needs.flatMap((r) => ('closes_on' in r ? [r.closes_on] : []))[0]
@@ -465,6 +483,7 @@ export function loadPuzzle(text: string): Puzzle {
       parts,
       player,
       requirements: must_hold.map((need) => toRequirement(need, parts)),
+      ...(file.in_order && { inOrder: true }),
       batch: toBatches(file.batch, features),
       reference: withAnswers(blank, player, reference),
       ...(also.length && { also: also.map((o, i) => ({ ...o, reference: withAnswers(blanks[i] as Part, o, reference) })) }),
@@ -490,7 +509,7 @@ export const topicsOf = ({ teaches, player }: Pick<Puzzle, 'teaches' | 'player'>
 
 /** Whether this version can draw a puzzle and act it out. */
 export const canShow = ({ problem }: Puzzle): boolean => problem.requirements.every((r) => SHOWN[r.type])
-const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'closes-on': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true, 'leaves-room': true }
+const SHOWN: Readonly<Record<Requirement['type'], boolean>> = { assembles: true, 'bolts-through': true, 'screws-through': true, 'lowers-over': true, 'seats-in': true, 'passes-through': true, 'max-clearance': true, 'max-offset': true, 'min-wall': true, 'center-distance': true, 'lines-up': true, 'aims-at': true, 'closes-on': true, 'max-step': true, 'max-fim': true, 'max-gap': true, 'max-variation': true, 'thickness-within': true, 'leaves-room': true }
 
 /** Whether the size on the player's callout is a thickness and not a diameter. Without a name it is about the first of their features. */
 export const ofThickness = ({ problem: { reference, player, also = [] } }: Pick<Puzzle, 'problem'>, feature: string = player.features[0]): boolean =>

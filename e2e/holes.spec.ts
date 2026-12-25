@@ -98,16 +98,6 @@ test.describe('puzzle 9, bolts through two plates', () => {
   ])
 })
 
-test.describe('puzzle 10, screws that go where the threads point', () => {
-  const frame = { count: '4', value: '0.3', datums: ['A', 'B', 'C'] }
-  tries('p10-tapped-base', 'Tapped base', [
-    ['a zone that stands in the cover is the answer', { ...frame, projected: '12' }, 'They all fit', /just touch the worst cover/],
-    ['a zone inside the base lets the screws lean too far', frame, 'Fails by 0.45', /0\.375 off at the top/],
-    ['a tighter zone inside the base is wasteful', { ...frame, value: '0.12' }, 'wasteful', /of every 100/],
-    ['no height is sent back', { ...frame, projected: '0' }, 'Sent back', /./],
-  ])
-})
-
 test.describe('with the 3D bench', () => {
   test.use({ solid: true })
 
@@ -162,22 +152,5 @@ test.describe('with the 3D bench', () => {
     await expect(page.locator('.lens-caption')).toHaveText('Side C: 0.050')
     await page.getByRole('button', { name: 'Place', exact: true }).click()
     await expect(glass).toHaveCount(0)
-  })
-
-  test('a projected zone can be raised and seen, and every row of the drawing stays in sight', async ({ page }) => {
-    await open(page, 'p10-tapped-base', 'Tapped base')
-    await draw(page, { count: '4', value: '0.3', projected: '5', datums: ['A', 'B', 'C'] })
-    await expect(page.getByRole('img', { name: /drawing/i }).or(page.locator('#sheet-view svg')).first()).toBeVisible()
-    await toBench(page)
-    await expect(page.getByText('⌀0.3 zone, 5 up')).toBeVisible()
-    await page.getByRole('slider', { name: /^Height/ }).press('End')
-    await expect(page.getByText('⌀0.3 zone, 24 up')).toBeVisible()
-    for (const [view, slider] of [['Face A', 'Thickness'], ['Sides B, C', 'Side B'], ['Outline', 'Outline']] as const) {
-      await page.getByRole('button', { name: view, exact: true }).click()
-      await expect(page.getByRole('slider', { name: slider })).toBeVisible()
-    }
-    await send(page)
-    await expect(note(page)).toContainText('wasteful')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
 })

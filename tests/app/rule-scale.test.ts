@@ -1,12 +1,17 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { drawingMax, stepScale, ticks } from '../../src/app/rule-scale'
+import { drawingMax, heightScale, stepScale, ticks } from '../../src/app/rule-scale'
 
 describe('rule scale', () => {
   it('keeps the usual tolerance range until a larger value is typed', () => {
     expect([0, 0.2, 0.6].map(drawingMax)).toEqual([0.6, 0.6, 0.6])
     expect(drawingMax(0.61)).toBe(1.2)
     expect(drawingMax(99.999)).toBe(100)
+  })
+
+  it('slides the height of a zone as far as the part is large', () => {
+    expect(heightScale(16.2)).toEqual({ max: 24, step: 0.5, first: 5 })
+    expect(heightScale(200)).toEqual({ max: 300, step: 5, first: 50 })
   })
 
   it('marks the usual ranges the way a rule is marked', () => {

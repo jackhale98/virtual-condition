@@ -28,13 +28,22 @@ export type Piece = {
 export type Lying = { moves: string; u: Vec2; section: readonly Vec2[] | { at: Vec2; radius: number; bore?: number }; color: string }
 
 /**
+ * A solid turned about an upright axis, such as a dome. Its outline is what is to the right of that axis: how far out,
+ * and how high. It is one outline without crossings, counterclockwise, and does not have to be convex, so it can be hollow.
+ */
+export type Turned = { moves: string; at: Vec2; outline: readonly Vec2[]; color: string }
+
+/**
  * A flat shape that faces the viewer, such as a flame. Its outline runs across and up, convex and counterclockwise, and
  * `v` is how far away it stands. It is never cut in two: what is nearer than the cut goes with it. It is not on the sheet.
  */
 export type Flat = { moves: string; outline: readonly Vec2[]; v: number; color: string }
 
-/** How it turns out: it works, the part does not go in, there is too much room, it shakes, something gets out past the part, the part rubs, or both of these last two. */
-export const FATES = ['works', 'tight', 'loose', 'shakes', 'leaks', 'rubs', 'wrecks'] as const
+/**
+ * How it turns out: it works, the part does not go in, it goes in but not all the way to its seat, there is too much room, it
+ * shakes, something gets out past the part, the part rubs, or both of these last two.
+ */
+export const FATES = ['works', 'tight', 'stuck', 'loose', 'shakes', 'leaks', 'rubs', 'wrecks'] as const
 export type Fate = (typeof FATES)[number]
 
 /** `start` is what happens before the part moves, and `run` what happens once it has. Both from 0 to 1. */
@@ -54,8 +63,10 @@ export type Now = {
   line?: { at: Vec2; through: number; deep?: number } | undefined
   /** Of something that shines: how far from the middle of its mark the beam lands, as drawn. */
   miss?: Vec2 | undefined
-  /** Of a shaft: how high it still is above where it runs. Whatever has been put on it is as high. */
+  /** Of a shaft, or of what is lowered onto the player's part: how high it still is above where it belongs. Whatever has been put on it is as high. */
   lift?: number | undefined
+  /** Of what is lowered: how far it has been moved over, as drawn. */
+  slid?: Vec2 | undefined
 }
 
 /** Where a group is, against where its pieces were drawn. `turn` is about something upright and `roll` in the picture, about its hinge. `spin` is about the axis of a part that lies along the view. All in radians. */
@@ -81,7 +92,7 @@ export type KitSheet = {
   front: { u: Vec2; z: Vec2 }
   above?: { v: Vec2; z: number; /** The player's part in it, as outlines, where that is not just round. */ mine?: readonly (readonly Vec2[])[] } | undefined
   /** What the player's part goes into, where the machine itself does not draw it. */
-  also?: readonly (Piece | Lying)[]
+  also?: readonly (Piece | Lying | Turned)[]
   /** The player's part, as boxes in the front view: from and to across, then up. */
   mine: readonly { u: Vec2; z: Vec2 }[]
   /** What is what, in the front view, with any size of the machine itself. With `above`, in the view from above, across and then away. */
@@ -98,6 +109,8 @@ export type Kit = {
   pieces: readonly Piece[]
   /** What lies along the view, such as a pipe or the housing around a shaft. */
   lying?: readonly Lying[]
+  /** What is round about something upright. Its axis is in the plane of the cut, or it is cut open on its own. */
+  turned?: readonly Turned[]
   /**
    * For a shaft: what each of the player's surfaces runs in, by its name. A lip touches it at one ring, and a sleeve goes
    * around all of it. `opening` is the radius, as drawn, of the sleeve or of what holds the lip, `called` finishes "against
@@ -221,6 +234,25 @@ export function crossed({ shape, holes = [] }: Piece): Vec2[] {
     const gap = round(hole)
     return !gap ? parts : parts.flatMap(([a, b]): Vec2[] => (gap[1] <= a || gap[0] >= b ? [[a, b]] : [[a, gap[0]], [gap[1], b]])).filter(([a, b]) => b - a > 1e-6)
   }, [whole])
+}
+
+/** What the plane through the middle shows of a solid that it cuts open, as outlines across and up. */
+export function sections(p: Piece | Lying | Turned): Vec2[][] {
+  if (!('outline' in p)) return slices(p).map(({ u: [u0, u1], z: [z0, z1] }) => [[u0, z0], [u1, z0], [u1, z1], [u0, z1]])
+  const { at: [u], outline } = p
+  return [outline.map(([r, z]): Vec2 => [u + r, z]), outline.map(([r, z]): Vec2 => [u - r, z]).reverse()]
+}
+
+/** Whether a place is inside an outline without crossings, or on its edge. */
+export function encloses(outline: readonly Vec2[], [x, y]: Vec2): boolean {
+  let inside = false
+  for (const [i, [bx, by]] of outline.entries()) {
+    const [ax, ay] = outline.at(i - 1) as Vec2
+    const off = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+    if (Math.abs(off) < 1e-6 && Math.min(ax, bx) - 1e-6 <= x && x <= Math.max(ax, bx) + 1e-6 && Math.min(ay, by) - 1e-6 <= y && y <= Math.max(ay, by) + 1e-6) return true
+    if ((ay > y) !== (by > y) && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) inside = !inside
+  }
+  return inside
 }
 
 /** Where the plane through the middle cuts a solid: across, and up. */
