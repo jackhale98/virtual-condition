@@ -38,6 +38,7 @@ test.describe('at every size of screen', () => {
       }
       // Every view on the bench where its sliders are at their shortest.
       await page.setViewportSize({ width: 744, height: 1133 })
+      await page.waitForTimeout(150)
       const views = page.getByRole('group', { name: /as made$/ }).getByRole('button')
       for (let i = 0; i < await views.count(); i++) {
         await views.nth(i).click()
@@ -45,10 +46,11 @@ test.describe('at every size of screen', () => {
       }
       // The other sheets on the lowest page there is.
       await page.setViewportSize({ width: 1100, height: 610 })
+      await page.waitForTimeout(150)
       const tabs = page.getByRole('tab')
       for (let i = 0; i < await tabs.count(); i++) {
         await tabs.nth(i).click()
-        expect(await roomFor(page)).toEqual([true, true, true])
+        await expect.poll(() => roomFor(page), `sheet ${i + 1}`).toEqual([true, true, true])
       }
       expect(broken).toEqual([])
     })
