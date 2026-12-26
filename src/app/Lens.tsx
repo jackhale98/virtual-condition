@@ -2,6 +2,7 @@ import { type PointerEvent, type Ref, useId, useRef } from 'react'
 import type { Vec2 } from '../engine'
 import { type Circle, crescent } from '../stage/exaggerate'
 import { RIGHT } from '../stage/view'
+import { scrollsPast, sideways } from './thumb'
 
 /**
  * What the lens shows, drawn like the stage. Everything is in mm on the stage. It is seen from straight above and
@@ -269,7 +270,8 @@ export function Lens({ view, place, at, radius, room, onMove, onDrop, onNext, tu
   const move = (e: PointerEvent) => {
     const g = grab.current
     if (!g) return
-    if (!g.moved && Math.hypot(e.clientX - g.from[0], e.clientY - g.from[1]) < 5) return
+    const by: Vec2 = [e.clientX - g.from[0], e.clientY - g.from[1]]
+    if (!g.moved && (scrollsPast(e) ? !sideways(by) : Math.hypot(...by) < 5)) return
     g.moved = true
     onMove([e.clientX + g.offset[0], e.clientY + g.offset[1]])
   }

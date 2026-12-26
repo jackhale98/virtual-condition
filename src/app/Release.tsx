@@ -3,6 +3,7 @@ import type { ReleaseStep } from '../engine'
 import type { Film } from './acts/types'
 import { useSize } from './hooks'
 import { stepScale } from './rule-scale'
+import { useThumb } from './thumb'
 import type { ShopNote } from './words'
 
 type Reel = Pick<Film, 'duration' | 'stops'>
@@ -56,6 +57,7 @@ export function ReleaseBar({ words, timeline, time, playing, left, onSeek, onTog
   const { width } = useSize(box)
   const { stops, duration } = timeline
   const scale = stepScale(stops, duration, width - 2 * INSET)
+  const thumb = useThumb((place) => { onSeek(scale.time(place)) })
   const x = (t: number) => INSET + (scale.place(t) / duration) * (width - 2 * INSET)
   const now = stops.findIndex((s) => time <= s.at + 1e-6)
   const step = stops[now < 0 ? stops.length - 1 : now]
@@ -68,9 +70,10 @@ export function ReleaseBar({ words, timeline, time, playing, left, onSeek, onTog
         <p className="release-words">{step ? words(step.step) : ''}</p>
         <div className="rule by-part" ref={box}>
           <div className="rule-body">
-            <input type="range" min={0} max={duration} step={0.05} value={scale.place(time)} aria-label="Move through the release" aria-valuetext={step?.label} onChange={(e) => { onSeek(scale.time(Number(e.target.value))) }}
-              onPointerDown={(e) => { pressed.current = e.clientX }}
+            <input type="range" min={0} max={duration} step={0.05} value={scale.place(time)} aria-label="Move through the release" aria-valuetext={step?.label} onChange={thumb.onChange}
+              onPointerDown={(e) => { thumb.onPointerDown(e); pressed.current = e.clientX }} onPointerMove={thumb.onPointerMove} onPointerCancel={thumb.onPointerCancel}
               onPointerUp={(e) => {
+                thumb.onPointerUp()
                 // A tap on a label plays that step. Anything that moves is a drag along the rule.
                 const area = e.currentTarget.getBoundingClientRect()
                 if (Math.abs(e.clientX - pressed.current) > 4 || e.clientY - area.top < 27) return

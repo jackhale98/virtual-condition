@@ -660,6 +660,8 @@ The code that drew the mock-ups is in `spike/mock-ups/`. It is reference materia
 
 **Layouts:** desktop and landscape tablet show drawing and stage side by side. Portrait tablet stacks them. Phone shows one at a time with a switch, with the frame editor and the rules below.
 
+**A phone scrolls the page, and nothing else may move with it.** Heights that a drawing or the bench depend on are given in `svh`, not `dvh`, so nothing is laid out again when the bar of the browser hides. Whatever a finger can drag, such as a slider or the lens, moves only once the finger goes sideways (`src/app/thumb.ts`). A puzzle opens at its drawing, however far down the list was, and the list is still there on the way back.
+
 ## 11. Progress, hosting and privacy
 
 - Save progress in the browser with a version number and tested migrations. Provide export and import as a file, since browsers can clear stored data.
@@ -711,6 +713,7 @@ The owner accepted it on 23 December 2026. The other test players are still to t
 - The exaggerated scene agrees with the engine on contact.
 - Browser tests that solve and fail each published puzzle through the real interface, at desktop, tablet and phone sizes (`e2e/`, run with `npm run build && npm run e2e`).
 - `e2e/sizes.spec.ts` opens every puzzle and every sheet at a dozen tight screen sizes, such as a small tablet and a laptop window under its bars. On 24 December 2026 the robot wrist crashed at seven of 28 sizes, because its layout gave up where it found no room. A layout may now make a sheet smaller but never refuse, and `Guard.tsx` shows a message where anything else goes wrong, never an empty page.
+- `e2e/phone.spec.ts` swipes over the sliders, the lens, the bench and the film, and hides the bar of the browser. The page scrolls, and nothing on the sheet or the bench may move or change.
 - Screenshot comparison for drawings, frames and symbols.
 
 ## 13. Name and domain (checked 23 December 2026)

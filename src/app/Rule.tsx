@@ -2,6 +2,7 @@ import { type ReactNode, useRef } from 'react'
 import { textWidth, wordWidth } from '../drawing/glyphs'
 import { useSize } from './hooks'
 import { ticks } from './rule-scale'
+import { useThumb } from './thumb'
 
 type Props = {
   /** The drawing's rule is white with a blue pointer. The part's rules are boxwood with a dark bar. */
@@ -37,6 +38,7 @@ const exactly = (step: number) => Number(step.toFixed(6))
 export function Rule({ kind, label, value, min, max, step, readout, ends, spoken, disabled = false, onChange, onHold }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { width } = useSize(box)
+  const thumb = useThumb(onChange)
   const at = (v: number) => INSET + ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * (width - 2 * INSET)
   const all = ends ? step === 1 ? ticks(min, max, 1) : Array.from({ length: 11 }, (_, i) => ({ value: min + ((max - min) * i) / 10, label: i % 5 === 0 ? ' ' : undefined })) : ticks(min, max, step)
   // On a narrow rule the small ticks would run together.
@@ -58,8 +60,10 @@ export function Rule({ kind, label, value, min, max, step, readout, ends, spoken
       <div className="rule-head"><span className="rule-name">{label}</span>{readout}</div>
       <div className="rule-body" ref={box}>
         <input type="range" min={min} max={max} step={exactly(step)} value={value} disabled={disabled} aria-label={label} aria-valuetext={spoken}
-          onChange={(e) => { onChange(Number(e.target.value)) }}
-          onPointerDown={() => { onHold?.(true) }} onPointerUp={() => { onHold?.(false) }} onPointerCancel={() => { onHold?.(false) }} />
+          onChange={thumb.onChange} onPointerMove={thumb.onPointerMove}
+          onPointerDown={(e) => { thumb.onPointerDown(e); onHold?.(true) }}
+          onPointerUp={() => { thumb.onPointerUp(); onHold?.(false) }}
+          onPointerCancel={() => { thumb.onPointerCancel(); onHold?.(false) }} />
         {width > 0 && (
           <svg width={width} height={68} aria-hidden="true">
             <rect className="wood" x={1} y={27} width={width - 2} height={39} rx={4} />

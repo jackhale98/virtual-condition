@@ -108,7 +108,7 @@ a { color: inherit; }
 .large .panel .help { grid-column: 1 / -1; }
 .phone .enlarge span { display: none; }
 .large.wide .rail.bottom, .large.tall .rail.bottom { display: none; }
-.large.phone .table { height: clamp(400px, 74dvh, 760px); }
+.large.phone .table { height: clamp(400px, 74svh, 760px); }
 .large.phone .page-view { overflow: auto; }
 .red-ring { fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; opacity: 0.9; stroke-dasharray: 1; animation: ring 0.7s ease-out; }
 @keyframes ring { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -423,9 +423,11 @@ a { color: inherit; }
 }
 .phone .fresh { margin-left: 5px; padding: 1px 5px; min-width: 19px; }
 .phone .header-slip { right: 12px; left: 12px; top: 100%; width: auto; }
-.phone .table { height: clamp(320px, 46dvh, 460px); }
+/* The height with the bar of the browser in view. One that followed the bar would lay everything out again while the page scrolls. */
+.phone .table { height: clamp(320px, 46svh, 460px); }
 .phone .bench-side, .phone .paper { position: absolute; inset: 0; }
-.phone .bench canvas { touch-action: pan-y; }
+/* A thumb that starts on any of these may be on its way down the page. Only along them does it move them. */
+.phone .bench canvas, .phone .lens button, .phone .rule-body input, .book .rule-body input { touch-action: pan-y; }
 .phone.show-bench .paper, .phone.show-sheet .bench-side { visibility: hidden; }
 .switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); border-bottom: 1px solid var(--pencil); }
 .switch button { min-height: 44px; font: 1.1rem/1 var(--drawn); border-bottom: 4px solid transparent; color: var(--pencil); }
@@ -537,7 +539,7 @@ a { color: inherit; }
   .leaf { overflow: visible; padding: 16px 18px 12px; }
   .example { flex: none; }
   .leaf.right { border-left: 0; box-shadow: none; border-top: 1.6px solid var(--pencil); }
-  .example-stage { flex: none; height: clamp(230px, 34dvh, 400px); }
+  .example-stage { flex: none; height: clamp(230px, 34svh, 400px); }
   .book-bar { position: sticky; top: 0; z-index: 2; }
   .book-bar > :not(b) { min-width: 0; min-height: 44px; }
 }
