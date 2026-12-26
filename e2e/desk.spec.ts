@@ -179,7 +179,7 @@ test('the first load stays under 1 MB', async ({ page }) => {
 })
 
 // Each puzzle and each page is a test of its own, so that more of them do not run into the time limit of one.
-for (const id of readdirSync('puzzles')) {
+for (const id of readdirSync('puzzles').filter((name) => !name.endsWith('.yaml'))) {
   test(`what ${id} asks for can be read on a small desk`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 })
     await page.goto(`./#/${id}`)

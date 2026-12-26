@@ -7,7 +7,7 @@ import { type Checked, checkPuzzle, fingerprint, reviewProblems } from './check'
 
 export const root = join(import.meta.dirname, '..')
 const read = (...path: string[]) => readFileSync(join(root, ...path), 'utf8')
-const folders = (name: string) => readdirSync(join(root, name)).sort()
+const folders = (name: string) => readdirSync(join(root, name), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name).sort()
 
 export const puzzleFolders = (): string[] => folders('puzzles')
 

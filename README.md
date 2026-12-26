@@ -28,5 +28,5 @@ npm run check
 
 - [PLAN.md](PLAN.md) covers the design, architecture and milestones.
 - `src/engine` decides pass or fail and has no dependencies.
-- `puzzles` holds one folder per puzzle, and `handbook` one per reference page.
+- `puzzles` holds one folder per puzzle, and `handbook` one per reference page. `puzzles/order.yaml` says in which order the puzzles are played.
 - `npm run puzzle:check` checks them all. PLAN.md section 8 explains how to write and review one.

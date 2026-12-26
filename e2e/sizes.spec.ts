@@ -19,7 +19,7 @@ const crammed = (page: Page) => page.evaluate(() => [...document.querySelectorAl
 test.describe('at every size of screen', () => {
   test.skip(({ viewport }) => viewport?.width !== 1440, 'It sets its own sizes.')
 
-  for (const id of readdirSync('puzzles')) {
+  for (const id of readdirSync('puzzles').filter((name) => !name.endsWith('.yaml'))) {
     test(`${id} opens with its drawing`, async ({ page }) => {
       const broken: string[] = []
       page.on('pageerror', (e) => broken.push(e.message))

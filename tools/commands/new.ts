@@ -19,6 +19,6 @@ export default function run([id, title, kind = 'plates']: string[]): number {
     console.log(error instanceof Error ? error.message : String(error))
     return 1
   }
-  console.log(`Made puzzles/${id}. It works as it is. Write the parts marked TODO, change the numbers, then run:\n  npm run puzzle:check -- ${id.slice(0, 3)}`)
+  console.log(`Made puzzles/${id}. It works as it is. Write the parts marked TODO, change the numbers, then run:\n  npm run puzzle:check -- ${id.slice(0, 3)}\nIt is the last in the list until puzzles/order.yaml names it.`)
   return 0
 }

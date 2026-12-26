@@ -511,6 +511,8 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 
 `puzzle:check` should warn when a brief contains the reference value, and when two puzzles use the same shape. It does neither yet.
 
+**The order is kept in `puzzles/order.yaml`**, and the # below is a puzzle's place in it. To move a puzzle, move its line there. The number in a folder's name is not its place, and it stays as it is: the address, the saved tries and the owner's approval all go by that name. A puzzle that the file leaves out comes after the others.
+
 **Learn**
 
 | # | Part | What goes wrong | The decision | From |
@@ -518,24 +520,24 @@ The first drafts were 15 lessons on about seven plain shapes. The owner found th
 | 1 | Excavator bucket pin | It won't go in, or the bucket rattles | Two size limits, each set by the other end of the bushing's size. Straightness is offered and not needed. **Built** | Draft 1 |
 | 2 | Reactor control rod | It sticks halfway down its guide tube | Straightness of the surface or of the axis, and at MMC. **Built** | Draft 2 |
 | 3 | Cylinder head | The gasket blows | *Correct a colleague's drawing.* The frame points at the thickness, so no value is small enough. **Built** | Draft 3 |
-| 4 | Brake disc | The pedal kicks back, or the caliper doesn't go on | Flat, parallel, or a tighter thickness, and the limits for the thickness itself. **Built**, as a draft in the place of puzzle 6 until the set is numbered | Draft 6 |
+| 4 | Brake disc | The pedal kicks back, or the caliper doesn't go on | Flat, parallel, or a tighter thickness, and the limits for the thickness itself. **Built** (`p06`) | Draft 6 |
 | 5 | Survey laser on its mount | The beam misses a mark 20 m away | Aim. A tiny lean at the base is a big miss far away, so the player works back from the miss to the frame | New, in place of draft 5. **Built** |
 | 6 | Dowel cover | It doesn't drop on | Unchanged, approved as puzzle 8 | Puzzle 8 |
-| 7 | Aileron hinge: three brackets on a wing and one long pin | The pin doesn't go in, although every bracket passed inspection | *Only the datums can be changed*, and their order must be the order the bracket seats in. **Built**, as a draft in the place of puzzle 4 until the set is numbered | New |
-| 8 | Laser printer drum | A dark band at every turn, or a page that gets paler toward one side | Two faults to tell apart on the page. Which control stops both: one section at a time, the shape alone, or the whole surface. **Built**, as a draft in the place of puzzle 15 until the set is numbered | Draft 15 |
-| 9 | Wing access panel | It stands up into the airflow | *Correct a colleague's drawing.* The air may drop off a step of 0.8 but run into one of only 0.4. The width of the zones is right, and they are in the wrong place, in opposite ways at the two ends. Shrinking them is safe and wasteful. **Built** as draft 13 until the set is numbered | Drafts 13 and 14 |
+| 7 | Aileron hinge: three brackets on a wing and one long pin | The pin doesn't go in, although every bracket passed inspection | *Only the datums can be changed*, and their order must be the order the bracket seats in. **Built** (`p04`) | New |
+| 8 | Laser printer drum | A dark band at every turn, or a page that gets paler toward one side | Two faults to tell apart on the page. Which control stops both: one section at a time, the shape alone, or the whole surface. **Built** (`p15`) | Draft 15 |
+| 9 | Wing access panel | It stands up into the airflow | *Correct a colleague's drawing.* The air may drop off a step of 0.8 but run into one of only 0.4. The width of the zones is right, and they are in the wrong place, in opposite ways at the two ends. Shrinking them is safe and wasteful. **Built** (`p13`) | Drafts 13 and 14 |
 
 **Apply**
 
 | # | Part | What goes wrong | The decision | From |
 |---|---|---|---|---|
-| 10 | Diesel fuel rail | The thin side bursts | *Choose between three quotes*, and show with a rail which one bursts and which one wastes parts. **Built**, as a draft in the place of puzzle 12 until the set is numbered | Draft 12 |
+| 10 | Diesel fuel rail | The thin side bursts | *Choose between three quotes*, and show with a rail which one bursts and which one wastes parts. **Built** (`p12`) | Draft 12 |
 | 11 | Cordless drill: two molded halves around a motor | It won't shut, or the motor rattles | *Empty the reject pallet:* two parts form the space for a third, and good halves must not be scrapped | New, in place of draft 11. **Built** |
-| 12 | Reactor vessel head on its studs | It hangs up on leaning studs, or gets past them and doesn't reach its seat | *It goes on in a stated order.* The height of a projected zone, which is how far the studs stand out and not how thick the head is, and the datum that centers the head in the end. **Built**, as a draft in the place of puzzle 10 until the set is numbered | Draft 10 |
-| 13 | Gearbox in a robot's wrist | The gears bind, or the gripper twitches and drops its egg | Which datum. Measured from the edges, no value is small enough. It has to be the other bore, and with that one first the zone leans along with it. **Built**, as a draft in the place of puzzle 7 until the set is numbered | Draft 7 |
-| 14 | Boiler feed pump shaft | The seal leaks, or the balance drum rubs | Two surfaces with different needs on one shaft, so the control that is right for one is wrong for the other. **Built**, as a draft in the place of puzzle 16 until the set is numbered | Draft 16 |
-| 15 | Battery module | The lid doesn't close, or the cells rattle | Share one overall length between twelve cells and two plates, and place the holes from the side that the cells touch. **Built** as draft 17 until the set is numbered | New |
-| 16 | Turbocharger | The blades touch, or there is no boost | Three frames on three parts, with one gap to share. Each part has to be measured from what centers it, and a bonus doesn't help where the gap may not get too wide either. **Built** as draft 18 until the set is numbered | New |
+| 12 | Reactor vessel head on its studs | It hangs up on leaning studs, or gets past them and doesn't reach its seat | *It goes on in a stated order.* The height of a projected zone, which is how far the studs stand out and not how thick the head is, and the datum that centers the head in the end. **Built** (`p10`) | Draft 10 |
+| 13 | Gearbox in a robot's wrist | The gears bind, or the gripper twitches and drops its egg | Which datum. Measured from the edges, no value is small enough. It has to be the other bore, and with that one first the zone leans along with it. **Built** (`p07`) | Draft 7 |
+| 14 | Boiler feed pump shaft | The seal leaks, or the balance drum rubs | Two surfaces with different needs on one shaft, so the control that is right for one is wrong for the other. **Built** (`p16`) | Draft 16 |
+| 15 | Battery module | The lid doesn't close, or the cells rattle | Share one overall length between twelve cells and two plates, and place the holes from the side that the cells touch. **Built** (`p17`) | New |
+| 16 | Turbocharger | The blades touch, or there is no boost | Three frames on three parts, with one gap to share. Each part has to be measured from what centers it, and a bonus doesn't help where the gap may not get too wide either. **Built** (`p18`) | New |
 
 **Three of these were changed on 24 December 2026.** The owner asked whether the set was falling back into pins in holes and flat faces on flat faces. It was: the crown, the hinge bracket by itself and the flanges asked for no new skill. The laser is about aim, the hinge about parts that line up so that a third one fits, and the drill about two parts that make the space for a third.
 
